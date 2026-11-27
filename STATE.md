@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T18:25:24Z (build-loop: S09 done)
+Last run: 2026-11-27T22:16:14Z (build-loop: S10 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,11 +14,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S10 · attempt 1/3 · checkers: pending
+- S11 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S10 · Application review & account creation
+- S11 · Member management
 - S12 · Member portal shell
 - S13 · Financial accounts & transaction ledger core
 
@@ -43,6 +43,7 @@ _none_
 - S07 · App shell & dashboard framework · `137eb0e` · verified 2026-11-27 · pr/S07.md
 - S08 · System settings · `a493ed8` · verified 2026-11-27 · pr/S08.md
 - S09 · Membership application (public) · `fc02e20` · verified 2026-11-27 · pr/S09.md
+- S10 · Application review & account creation · `211bf10` · verified 2026-11-27 · pr/S10.md
 
 
 ## Escalated (human required)
@@ -66,6 +67,7 @@ _none_
 
 ## Watch List
 
+- From S10 audit (proposed hardening slice, needs human OK to add to BACKLOG): re-check application status before compensating in approve-application; whitespace-only reject remarks.
 - From S05 audit: every new table migration must `revoke all` from API roles and call `audit.attach()`; checkers must verify this per slice.
 - From S04 audit: future self-service profile edits must use SECURITY DEFINER RPCs (not policies); member deletes must be blocked once financial tables exist; last-admin demotion guard is a product decision.
 

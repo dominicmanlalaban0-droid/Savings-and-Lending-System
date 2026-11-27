@@ -1,6 +1,1 @@
-{
-  "goal": "S10: Application review & account creation",
-  "pattern": "pr-babysitter",
-  "level": "L2",
-  "attempts": []
-}
+{ "goal": "S11: Member management", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }

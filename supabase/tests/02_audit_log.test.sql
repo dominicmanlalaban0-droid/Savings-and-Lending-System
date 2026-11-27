@@ -112,25 +112,25 @@ set local role authenticated;
 set local request.jwt.claims =
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}';
 
-insert into public.members (full_name, notes) values ('Audit Fake Person', 'audit-probe-1');
+insert into public.members (full_name, contact_number) values ('Audit Fake Person', 'audit-probe-1');
 
 select results_eq(
   $$select actor_id, actor_role, action, old_data is null, new_data ->> 'full_name',
            changed_fields is null
       from public.audit_logs
-     where table_name = 'public.members' and record_id = (select id::text from public.members where notes = 'audit-probe-1')$$,
+     where table_name = 'public.members' and record_id = (select id::text from public.members where contact_number = 'audit-probe-1')$$,
   $$values ('11111111-1111-4111-8111-111111111111'::uuid, 'admin'::text, 'INSERT'::text, true,
             'Audit Fake Person'::text, true)$$,
   'members INSERT audited with admin actor id/role and new_data'
 );
 
 update public.members set full_name = 'Audit Fake Renamed'
-  where notes = 'audit-probe-1';
+  where contact_number = 'audit-probe-1';
 
 select results_eq(
   $$select actor_id, action, old_data ->> 'full_name', new_data ->> 'full_name', changed_fields
       from public.audit_logs
-     where table_name = 'public.members' and record_id = (select id::text from public.members where notes = 'audit-probe-1')
+     where table_name = 'public.members' and record_id = (select id::text from public.members where contact_number = 'audit-probe-1')
        and action = 'UPDATE'$$,
   $$values ('11111111-1111-4111-8111-111111111111'::uuid, 'UPDATE'::text,
             'Audit Fake Person'::text, 'Audit Fake Renamed'::text, array['full_name']::text[])$$,
@@ -138,29 +138,29 @@ select results_eq(
 );
 
 update public.members set full_name = full_name
-  where notes = 'audit-probe-1';
+  where contact_number = 'audit-probe-1';
 select is(
   (select count(*)::int from public.audit_logs
-    where table_name = 'public.members' and record_id = (select id::text from public.members where notes = 'audit-probe-1')),
+    where table_name = 'public.members' and record_id = (select id::text from public.members where contact_number = 'audit-probe-1')),
   2,
   'no-op UPDATE (only updated_at bumped) writes no audit row'
 );
 
 select throws_ok(
-  $$delete from public.members where notes = 'audit-probe-1'$$,
+  $$delete from public.members where contact_number = 'audit-probe-1'$$,
   '42501', null,
   'admin cannot hard-DELETE a member'
 );
 
 select isnt_empty(
   $$update public.members set status = 'inactive'
-     where notes = 'audit-probe-1' returning 1$$,
+     where contact_number = 'audit-probe-1' returning 1$$,
   'admin can deactivate a member with status = inactive'
 );
 select results_eq(
   $$select actor_id, old_data ->> 'status', new_data ->> 'status', changed_fields
       from public.audit_logs
-     where table_name = 'public.members' and record_id = (select id::text from public.members where notes = 'audit-probe-1')
+     where table_name = 'public.members' and record_id = (select id::text from public.members where contact_number = 'audit-probe-1')
      order by id desc limit 1$$,
   $$values ('11111111-1111-4111-8111-111111111111'::uuid, 'active'::text, 'inactive'::text,
             array['status']::text[])$$,
@@ -168,7 +168,7 @@ select results_eq(
 );
 select is(
   (select count(*)::int from public.audit_logs
-    where table_name = 'public.members' and record_id = (select id::text from public.members where notes = 'audit-probe-1')
+    where table_name = 'public.members' and record_id = (select id::text from public.members where contact_number = 'audit-probe-1')
       and action = 'DELETE'),
   0,
   'the blocked DELETE left no audit row'
@@ -200,7 +200,7 @@ select results_eq(
   'profiles INSERT audited with admin actor'
 );
 
-update public.profiles set must_change_password = true, member_id = (select id from public.members where notes = 'audit-probe-1')
+update public.profiles set must_change_password = true, member_id = (select id from public.members where contact_number = 'audit-probe-1')
   where id = '44444444-4444-4444-8444-444444444444';
 select results_eq(
   $$select actor_id, changed_fields, new_data ->> 'member_id'
@@ -209,7 +209,7 @@ select results_eq(
        and action = 'UPDATE'$$,
   $$values ('11111111-1111-4111-8111-111111111111'::uuid,
             array['member_id', 'must_change_password']::text[],
-            (select id::text from public.members where notes = 'audit-probe-1'))$$,
+            (select id::text from public.members where contact_number = 'audit-probe-1'))$$,
   'profiles UPDATE audited with both changed fields'
 );
 
@@ -240,7 +240,7 @@ select throws_ok($$delete from public.audit_logs$$,
   '42501', null, 'member cannot DELETE audit_logs');
 select is_empty(
   $$update public.members set full_name = 'Hacked'
-     where notes = 'audit-probe-1' returning 1$$,
+     where contact_number = 'audit-probe-1' returning 1$$,
   'member cannot update a members row'
 );
 
@@ -266,7 +266,7 @@ select throws_ok($$delete from public.audit_logs$$,
 select throws_ok($$truncate public.audit_logs$$,
   '42501', null, 'service_role cannot TRUNCATE audit_logs');
 select throws_ok(
-  $$delete from public.members where notes = 'audit-probe-1'$$,
+  $$delete from public.members where contact_number = 'audit-probe-1'$$,
   '42501', null, 'service_role cannot hard-DELETE a member');
 
 -- ===========================================================================

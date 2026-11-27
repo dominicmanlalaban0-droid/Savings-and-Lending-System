@@ -37,12 +37,18 @@ where u.email in ('admin@example.test', 'member.one@example.test', 'member.two@e
 -- ---------------------------------------------------------------------------
 -- S04 · members (obviously fake people) and profile links
 -- ---------------------------------------------------------------------------
-insert into public.members (id, full_name, contact_number, email, date_joined, notes)
+insert into public.members (id, full_name, contact_number, email, date_joined)
 values
   ('00000000-0000-4000-8000-0000000c0001', 'Test Member One', '+00 000 000 0001',
-   'member.one@example.test', '2026-01-05', 'Seed data (fake).'),
+   'member.one@example.test', '2026-01-05'),
   ('00000000-0000-4000-8000-0000000c0002', 'Test Member Two', '+00 000 000 0002',
-   'member.two@example.test', '2026-02-10', 'Seed data (fake).');
+   'member.two@example.test', '2026-02-10');
+
+-- S12 · admin-only notes live in member_notes (members cannot read them).
+insert into public.member_notes (member_id, notes)
+values
+  ('00000000-0000-4000-8000-0000000c0001', 'Seed data (fake).'),
+  ('00000000-0000-4000-8000-0000000c0002', 'Seed data (fake).');
 
 update public.profiles set role = 'admin'
 where id = '00000000-0000-4000-8000-00000000a001';

@@ -133,16 +133,43 @@ describe('MemberProfilePage', () => {
       full_name: 'Fake Ana Reyes-Lim',
       contact_number: null,
       email: 'fake.ana.lim@example.test',
-      notes: null,
     })
     const payload = fake.update.mock.calls[0]![0]
-    expect(Object.keys(payload).sort()).toEqual(['contact_number', 'email', 'full_name', 'notes'])
+    // Notes are admin-only (S12): never written to `members`, only via the set_member_notes RPC.
+    expect(Object.keys(payload).sort()).toEqual(['contact_number', 'email', 'full_name'])
+    await waitFor(() => expect(fake.rpc).toHaveBeenCalledTimes(1))
+    expect(fake.rpc).toHaveBeenCalledWith('set_member_notes', { p_member_id: ANA.id, p_notes: '' })
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Edit member' })).not.toBeInTheDocument(),
     )
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Fake Ana Reyes-Lim' }),
     ).toBeVisible()
+  })
+
+  it('saves edited notes through set_member_notes and shows them', async () => {
+    const fake = renderProfile()
+    const modal = await openEdit()
+    fireEvent.change(within(modal).getByLabelText('Notes'), {
+      target: { value: ' Prefers e-wallet ' },
+    })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(fake.rpc).toHaveBeenCalledWith('set_member_notes', {
+        p_member_id: ANA.id,
+        p_notes: 'Prefers e-wallet',
+      }),
+    )
+    expect(fake.update.mock.calls[0]![0]).not.toHaveProperty('notes')
+    const details = screen.getByRole('region', { name: 'Member details' })
+    expect(await within(details).findByText('Prefers e-wallet')).toBeInTheDocument()
+  })
+
+  it('shows a notes save error and keeps the edit form open', async () => {
+    renderProfile(ANA.id, fakeMembersClient({ notesError: { message: 'only admins' } }))
+    const modal = await openEdit()
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+    expect(await within(modal).findByRole('alert')).toHaveTextContent('only admins')
   })
 
   it('shows a database error and keeps the edit form open', async () => {
@@ -175,6 +202,7 @@ describe('MemberProfilePage', () => {
     expect(confirm).toHaveTextContent(`deactivate ${ANA.full_name} (${ANA.member_code})`)
     fireEvent.click(within(confirm).getByRole('button', { name: 'Deactivate' }))
     await waitFor(() => expect(fake.update).toHaveBeenCalledWith({ status: 'inactive' }))
+    expect(fake.rpc).not.toHaveBeenCalled()
     const details = screen.getByRole('region', { name: 'Member details' })
     expect(await within(details).findByText('Inactive')).toBeInTheDocument()
     expect(

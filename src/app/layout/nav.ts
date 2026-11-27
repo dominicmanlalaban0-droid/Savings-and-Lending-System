@@ -44,7 +44,7 @@ export const MEMBER_NAV: readonly NavItem[] = [
   { label: 'Contributions', to: '/portal/contributions', icon: PiggyBank },
   { label: 'Loans', to: '/portal/loans', icon: HandCoins },
   { label: 'Profit Share', to: '/portal/profit-share', icon: Wallet },
-  { label: 'Profile', to: '/portal/profile', icon: UserRound },
+  { label: 'Profile', to: '/portal/profile', icon: UserRound, implemented: true },
 ]
 
 export function navFor(role: AppRole): readonly NavItem[] {

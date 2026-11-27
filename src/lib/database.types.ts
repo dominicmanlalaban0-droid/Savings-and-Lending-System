@@ -37,16 +37,36 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"members": {
+                },"member_notes": {
                   Row: {
-                    "contact_number": string | null,"created_at": string,"date_joined": string,"email": string | null,"full_name": string,"id": string,"member_code": string,"notes": string | null,"status": Database["public"]['Enums']["member_status"],"updated_at": string
+                    "created_at": string,"member_id": string,"notes": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_number"?: string | null,"created_at"?: string,"date_joined"?: string,"email"?: string | null,"full_name": string,"id"?: string,"member_code"?: string,"notes"?: string | null,"status"?: Database["public"]['Enums']["member_status"],"updated_at"?: string
+                    "created_at"?: string,"member_id": string,"notes"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "contact_number"?: string | null,"created_at"?: string,"date_joined"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"member_code"?: string,"notes"?: string | null,"status"?: Database["public"]['Enums']["member_status"],"updated_at"?: string
+                    "created_at"?: string,"member_id"?: string,"notes"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_notes_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"members": {
+                  Row: {
+                    "contact_number": string | null,"created_at": string,"date_joined": string,"email": string | null,"full_name": string,"id": string,"member_code": string,"status": Database["public"]['Enums']["member_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_number"?: string | null,"created_at"?: string,"date_joined"?: string,"email"?: string | null,"full_name": string,"id"?: string,"member_code"?: string,"status"?: Database["public"]['Enums']["member_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "contact_number"?: string | null,"created_at"?: string,"date_joined"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"member_code"?: string,"status"?: Database["public"]['Enums']["member_status"],"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -128,6 +148,9 @@ isOneToOne: true
                            },
 "reject_application":
 { Args: { "p_application_id": string,"p_remarks": string }; Returns: undefined
+                           },
+"set_member_notes":
+{ Args: { "p_member_id": string,"p_notes": string }; Returns: string
                            }
           }
           Enums: {

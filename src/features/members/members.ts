@@ -26,8 +26,22 @@ export type Member = {
   notes: string | null
 }
 
-export const MEMBER_COLUMNS =
-  'id, member_code, full_name, contact_number, email, date_joined, status, notes'
+/** Columns of `members` itself. Notes are NOT here: they live in admin-only `member_notes`. */
+export const MEMBER_BASE_COLUMNS =
+  'id, member_code, full_name, contact_number, email, date_joined, status'
+
+/**
+ * Admin read: member columns plus the embedded admin-only notes (S12: `member_notes`, RLS
+ * admin-only — a member's session gets `member_notes: null`).
+ */
+export const MEMBER_COLUMNS = `${MEMBER_BASE_COLUMNS}, member_notes(notes)`
+
+/** Row shape returned by `MEMBER_COLUMNS`. */
+export type MemberRow = Omit<Member, 'notes'> & { member_notes: { notes: string | null } | null }
+
+export function toMember({ member_notes, ...row }: MemberRow): Member {
+  return { ...row, notes: member_notes?.notes ?? null }
+}
 
 export const memberPath = (member: Pick<Member, 'id'>) => `/admin/members/${member.id}`
 
@@ -44,7 +58,7 @@ export async function fetchMembers(client: TypedSupabaseClient): Promise<Member[
     .select(MEMBER_COLUMNS)
     .order('member_code', { ascending: true })
   if (error) throw new Error(error.message)
-  return (data ?? []) as Member[]
+  return ((data ?? []) as MemberRow[]).map(toMember)
 }
 
 export async function fetchMember(client: TypedSupabaseClient, id: string): Promise<Member | null> {
@@ -54,7 +68,7 @@ export async function fetchMember(client: TypedSupabaseClient, id: string): Prom
     .eq('id', id)
     .maybeSingle()
   if (error) throw new Error(error.message)
-  return (data ?? null) as Member | null
+  return data ? toMember(data as MemberRow) : null
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -125,19 +139,38 @@ export function toMemberUpdate(values: MemberEditValues): MemberUpdate {
   }
 }
 
+/**
+ * Updates `members` columns, then (when `notes` is in the patch) the admin-only notes through
+ * the `set_member_notes` RPC (admin check, trim and audit happen in the database).
+ */
 export async function updateMember(
   client: TypedSupabaseClient,
   id: string,
   patch: MemberUpdate,
 ): Promise<Member> {
-  const { data, error } = await client
-    .from('members')
-    .update(patch)
-    .eq('id', id)
-    .select(MEMBER_COLUMNS)
-    .single()
+  const { notes, ...fields } = patch
+  const hasNotes = 'notes' in patch
+  let member: Member | null
+  if (Object.keys(fields).length > 0) {
+    const { data, error } = await client
+      .from('members')
+      .update(fields)
+      .eq('id', id)
+      .select(MEMBER_COLUMNS)
+      .single()
+    if (error) throw new Error(error.message)
+    member = toMember(data as MemberRow)
+  } else {
+    member = await fetchMember(client, id)
+    if (!member) throw new Error('Member not found.')
+  }
+  if (!hasNotes) return member
+  const { data: saved, error } = await client.rpc('set_member_notes', {
+    p_member_id: id,
+    p_notes: notes ?? '',
+  })
   if (error) throw new Error(error.message)
-  return data as Member
+  return { ...member, notes: saved ?? null }
 }
 
 /* ---------------------------------------------------------------------------------------------- */

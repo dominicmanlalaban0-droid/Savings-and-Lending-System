@@ -6,11 +6,13 @@ import { ApplyPage } from '@/features/membership/ApplyPage'
 import { MemberProfilePage } from '@/features/members/MemberProfilePage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
+import { MyProfilePage } from '@/features/portal/MyProfilePage'
+import { PortalDashboardPage } from '@/features/portal/PortalDashboardPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
 import { AppLayout } from './layout/AppLayout'
 import { ADMIN_NAV, MEMBER_NAV, relativePath, type NavItem } from './layout/nav'
-import { AreaNotFound, ComingSoon, NotFound, PortalHome } from './pages'
+import { AreaNotFound, ComingSoon, NotFound } from './pages'
 
 /** Routes for nav items that have no page yet → "Coming soon". */
 function comingSoonRoutes(items: readonly NavItem[]) {
@@ -47,7 +49,8 @@ export function AppRoutes() {
         </Route>
         <Route element={<RequireRole role="member" />}>
           <Route path="/portal" element={<AppLayout area="member" />}>
-            <Route index element={<PortalHome />} />
+            <Route index element={<PortalDashboardPage />} />
+            <Route path="profile" element={<MyProfilePage />} />
             {comingSoonRoutes(MEMBER_NAV)}
             <Route path="*" element={<AreaNotFound home="/portal" />} />
           </Route>

@@ -15,7 +15,7 @@ select enum_has_labels('public', 'member_status', array['active', 'inactive', 's
 
 select has_table('public', 'members', 'members table exists');
 select columns_are('public', 'members', array[
-  'id', 'member_code', 'full_name', 'contact_number', 'email', 'date_joined', 'status', 'notes',
+  'id', 'member_code', 'full_name', 'contact_number', 'email', 'date_joined', 'status',
   'created_at', 'updated_at'
 ], 'members has exactly the spec M2 columns');
 select col_is_pk('public', 'members', 'id', 'members.id is the primary key');
@@ -137,7 +137,7 @@ select throws_ok(
 );
 
 -- updated_at triggers (now() is fixed inside a transaction, so set an old value and expect now())
-update public.members set updated_at = '2000-01-01', notes = 'touched'
+update public.members set updated_at = '2000-01-01', contact_number = 'touched'
   where id = '33333333-3333-4333-8333-33333333333b';
 select is(
   (select updated_at from public.members where id = '33333333-3333-4333-8333-33333333333b'),

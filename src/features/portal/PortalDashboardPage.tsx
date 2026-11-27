@@ -1,0 +1,137 @@
+import { Receipt } from 'lucide-react'
+import { PageHeader } from '@/app/pages'
+import { Card, StatCard } from '@/components/ui/cards'
+import { formatDateJoined, loadClient, type GetClient } from '@/features/members/members'
+import { formatPHP } from '@/lib/money'
+import { useMyMember } from './hooks'
+import {
+  CONTRIBUTIONS_NOTE,
+  LOANS_NOTE,
+  MY_MEMBER_LOAD_FAILED,
+  MY_MEMBER_NOT_LINKED,
+  PLACEHOLDER_PORTAL_SUMMARY,
+  TRANSACTIONS_NOTE,
+  type PortalSummary,
+} from './portal'
+
+const countFormat = new Intl.NumberFormat('en-PH')
+
+function Greeting({ getClient }: { getClient: GetClient }) {
+  const me = useMyMember(getClient)
+  if (me.isPending) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading your details…
+      </p>
+    )
+  }
+  if (me.isError) {
+    return (
+      <p role="alert" className="text-sm text-danger">
+        {MY_MEMBER_LOAD_FAILED}
+      </p>
+    )
+  }
+  if (!me.data) {
+    return (
+      <p role="alert" className="text-sm text-danger">
+        {MY_MEMBER_NOT_LINKED}
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-0.5" data-testid="portal-greeting">
+      <p className="text-lg font-medium">Welcome, {me.data.full_name}</p>
+      <p className="text-sm text-muted-foreground">Member ID {me.data.member_code}</p>
+    </div>
+  )
+}
+
+export function PortalDashboardPage({
+  getClient = loadClient,
+  summary = PLACEHOLDER_PORTAL_SUMMARY,
+}: {
+  getClient?: GetClient
+  /** Figures are placeholders until S17 / S26 / S33 provide verified-only totals. */
+  summary?: PortalSummary
+}) {
+  const s = summary
+  const next = s.nextPaymentDue
+  return (
+    <>
+      <PageHeader
+        title="Member portal"
+        description="Your savings, contributions and loans at a glance."
+      />
+      <Greeting getClient={getClient} />
+
+      <section aria-labelledby="portal-summary" className="flex flex-col gap-3">
+        <h2
+          id="portal-summary"
+          className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+        >
+          My account
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <StatCard
+            label="Total Contributions"
+            value={formatPHP(s.totalContributions)}
+            hint={CONTRIBUTIONS_NOTE}
+          />
+          <StatCard
+            label="Total Savings"
+            value={formatPHP(s.totalSavings)}
+            hint={CONTRIBUTIONS_NOTE}
+          />
+          <StatCard
+            label="Active Loans"
+            value={countFormat.format(s.activeLoans)}
+            hint={LOANS_NOTE}
+          />
+          <StatCard
+            label="Outstanding Principal"
+            value={formatPHP(s.outstandingPrincipal)}
+            hint={LOANS_NOTE}
+          />
+          <StatCard
+            label="Outstanding Interest"
+            value={formatPHP(s.outstandingInterest)}
+            hint={LOANS_NOTE}
+          />
+          <StatCard
+            label="Next Payment Due"
+            value={next ? formatDateJoined(next.date) : 'None'}
+            hint={next ? `${formatPHP(next.amount)} · ${LOANS_NOTE}` : LOANS_NOTE}
+          />
+        </div>
+      </section>
+
+      <Card className="flex flex-col gap-3 p-4" aria-labelledby="recent-transactions">
+        <div>
+          <h2 id="recent-transactions" className="text-sm font-semibold">
+            Recent Transactions
+          </h2>
+          <p className="text-xs text-muted-foreground">{TRANSACTIONS_NOTE}</p>
+        </div>
+        {s.recentTransactions.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-sm text-muted-foreground">
+            <Receipt className="size-5" aria-hidden="true" />
+            <p>No transactions yet.</p>
+          </div>
+        ) : (
+          <ul className="divide-y" aria-label="Recent transactions list">
+            {s.recentTransactions.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <span>
+                  <span className="block font-medium">{t.description}</span>
+                  <span className="text-xs text-muted-foreground">{formatDateJoined(t.date)}</span>
+                </span>
+                <span className="tabular-nums">{formatPHP(t.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  )
+}

@@ -7,6 +7,23 @@ import { AuthContext, type AuthContextValue, type AppRole } from '@/app/auth/aut
 import { AppRoutes } from '@/app/router'
 import { ADMIN_NAV, MEMBER_NAV, ORG_NAME } from './nav'
 
+// /portal renders the S12 dashboard, which queries the caller's member. Give it a resolved fake
+// client: without one the query would lazily import the real (env-less) supabase module and
+// retry on real timers after the test ends — leaked async work that made the suite flaky.
+vi.mock('@/lib/supabase', () => {
+  const member = {
+    id: 'mem-layout',
+    member_code: 'M-000042',
+    full_name: 'Fake Layout Member',
+    contact_number: null,
+    email: 'member@example.test',
+    date_joined: '2026-01-01',
+    status: 'active',
+  }
+  const maybeSingle = async () => ({ data: { member_id: member.id, member }, error: null })
+  return { supabase: { from: () => ({ select: () => ({ maybeSingle }) }) } }
+})
+
 beforeAll(() => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -37,7 +54,9 @@ function Path() {
 function renderAt(path: string, role: AppRole) {
   const auth = authFor(role)
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <AuthContext.Provider value={auth}>
         <MemoryRouter initialEntries={[path]}>
           <AppRoutes />
@@ -76,8 +95,9 @@ describe('AppLayout', () => {
     expect(auth.signOut).toHaveBeenCalledTimes(1)
   })
 
-  it('member sees only the member navigation', () => {
+  it('member sees only the member navigation', async () => {
     renderAt('/portal', 'member')
+    expect(await screen.findByText('Welcome, Fake Layout Member')).toBeInTheDocument()
     expect(linkLabels(sidebar())).toEqual([
       'Dashboard',
       'Contributions',

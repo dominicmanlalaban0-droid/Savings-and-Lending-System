@@ -13,14 +13,29 @@ import {
 import { AppRoutes } from '@/app/router'
 
 // <App /> loads the real client lazily; give it a signed-out fake so no env vars are needed.
-vi.mock('@/lib/supabase', () => ({
-  supabase: {
-    auth: {
-      getSession: async () => ({ data: { session: null }, error: null }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+// `from` resolves the S12 portal query (profiles → members) so /portal never leaves a failing,
+// retrying query running after a test ends.
+vi.mock('@/lib/supabase', () => {
+  const member = {
+    id: 'mem-1',
+    member_code: 'M-000001',
+    full_name: 'Fake Routed Member',
+    contact_number: null,
+    email: null,
+    date_joined: '2026-01-01',
+    status: 'active',
+  }
+  const maybeSingle = async () => ({ data: { member_id: member.id, member }, error: null })
+  return {
+    supabase: {
+      auth: {
+        getSession: async () => ({ data: { session: null }, error: null }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      },
+      from: () => ({ select: () => ({ maybeSingle }) }),
     },
-  },
-}))
+  }
+})
 
 beforeAll(() => {
   // jsdom has no ResizeObserver (Recharts' ResponsiveContainer on the admin dashboard).
@@ -73,7 +88,8 @@ function LocationProbe() {
 }
 
 function withQuery(ui: React.ReactNode) {
-  return <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return <QueryClientProvider client={client}>{ui}</QueryClientProvider>
 }
 
 function renderAt(path: string, value: AuthContextValue) {
@@ -112,10 +128,11 @@ describe('routing & guards', () => {
     expect(currentPath()).toBe('/admin')
   })
 
-  it('member hitting /admin is redirected to /portal', () => {
+  it('member hitting /admin is redirected to /portal', async () => {
     renderAt('/admin/settings', authValue(MEMBER))
     expect(currentPath()).toBe('/portal')
     expect(screen.getByRole('heading', { name: /member portal/i })).toBeInTheDocument()
+    expect(await screen.findByText('Welcome, Fake Routed Member')).toBeInTheDocument()
     expect(screen.queryByRole('heading', adminHeading)).not.toBeInTheDocument()
   })
 
@@ -173,13 +190,16 @@ describe('routing & guards', () => {
   })
 
   it('signed-in user on /login is never sent off-site', () => {
+    // The member lands on /portal, whose dashboard queries data → needs a QueryClient (S12).
     render(
-      <AuthContext.Provider value={authValue(MEMBER)}>
-        <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '//evil.test' } }]}>
-          <AppRoutes />
-          <LocationProbe />
-        </MemoryRouter>
-      </AuthContext.Provider>,
+      withQuery(
+        <AuthContext.Provider value={authValue(MEMBER)}>
+          <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '//evil.test' } }]}>
+            <AppRoutes />
+            <LocationProbe />
+          </MemoryRouter>
+        </AuthContext.Provider>,
+      ),
     )
     expect(currentPath()).toBe('/portal')
   })

@@ -77,7 +77,10 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "current_member_id":
+            "complete_password_change":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"current_member_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "is_admin":

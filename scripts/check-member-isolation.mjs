@@ -197,6 +197,45 @@ async function main() {
       reject.error?.code === '42501',
       reject.error?.code ?? 'no error',
     )
+    // S14 · contributions: own rows only, totals only for self, no recording.
+    const contribs = await me.client.from('contributions').select('id, member_id')
+    check(
+      `${who}: contributions → only own rows (and at least one seeded)`,
+      !contribs.error &&
+        contribs.data.length > 0 &&
+        contribs.data.every((c) => c.member_id === me.memberId),
+      contribs.error?.message ?? JSON.stringify(contribs.data?.map((c) => c.member_id)),
+    )
+    const otherContribs = await me.client
+      .from('contribution_details')
+      .select('id')
+      .eq('member_id', other.memberId)
+    check(
+      `${who}: other member's contribution_details → 0 rows`,
+      !otherContribs.error && otherContribs.data.length === 0,
+      otherContribs.error?.message ?? `${otherContribs.data?.length} rows`,
+    )
+    const totals = await me.client
+      .from('member_contribution_totals')
+      .select('member_id, total_savings_centavos::text')
+    check(
+      `${who}: member_contribution_totals → exactly own row`,
+      !totals.error && totals.data.length === 1 && totals.data[0].member_id === me.memberId,
+      totals.error?.message ?? JSON.stringify(totals.data),
+    )
+    const recordContribution = await me.client.rpc('record_contribution', {
+      p_member_id: me.memberId,
+      p_txn_date: '2026-04-01',
+      p_amount_centavos: 100,
+      p_payment_method: 'cash',
+      p_account_id: randomUUID(),
+    })
+    check(
+      `${who}: record_contribution refused`,
+      recordContribution.error?.code === '42501',
+      recordContribution.error?.code ?? 'no error',
+    )
+
     const code = await me.client.rpc('next_member_code')
     check(
       `${who}: next_member_code refused`,
@@ -224,6 +263,19 @@ async function main() {
     !adminNotes.error && adminNotes.data.length === 2,
     adminNotes.error?.message ?? `${adminNotes.data?.length} rows`,
   )
+  const adminContribs = await admin.client
+    .from('contributions')
+    .select('member_id')
+    .in(
+      'member_id',
+      sessions.map((s) => s.memberId),
+    )
+  check(
+    'admin: reads the seeded contributions of both members',
+    !adminContribs.error &&
+      sessions.every((s) => adminContribs.data.some((c) => c.member_id === s.memberId)),
+    adminContribs.error?.message ?? `${adminContribs.data?.length} rows`,
+  )
   await admin.client.auth.signOut()
 
   console.log('# anon')
@@ -234,6 +286,9 @@ async function main() {
     'membership_applications',
     'audit_logs',
     'member_notes',
+    'contributions',
+    'contribution_details',
+    'member_contribution_totals',
   ]) {
     const r = await anon.from(table).select('*')
     check(

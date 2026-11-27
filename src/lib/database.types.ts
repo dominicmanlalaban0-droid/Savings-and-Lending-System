@@ -37,6 +37,74 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"contributions": {
+                  Row: {
+                    "account_id": string,"amount_centavos": number,"contribution_code": string,"created_at": string,"id": string,"kind": Database["public"]['Enums']["contribution_kind"],"ledger_transaction_id": string | null,"member_id": string,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by": string,"reference_no": string | null,"remarks": string | null,"reverses_contribution_id": string | null,"status": Database["public"]['Enums']["contribution_status"],"txn_date": string,"verified_at": string | null,"verified_by": string | null,"contributions_check_ledger_link": undefined | null
+                  }
+                  ComputedFields: "contributions_check_ledger_link"
+                  Insert: {
+                    "account_id": string,"amount_centavos": number,"contribution_code"?: string,"created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["contribution_kind"],"ledger_transaction_id"?: string | null,"member_id": string,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by": string,"reference_no"?: string | null,"remarks"?: string | null,"reverses_contribution_id"?: string | null,"status": Database["public"]['Enums']["contribution_status"],"txn_date": string,"verified_at"?: string | null,"verified_by"?: string | null
+                  }
+                  Update: {
+                    "account_id"?: string,"amount_centavos"?: number,"contribution_code"?: string,"created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["contribution_kind"],"ledger_transaction_id"?: string | null,"member_id"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"recorded_by"?: string,"reference_no"?: string | null,"remarks"?: string | null,"reverses_contribution_id"?: string | null,"status"?: Database["public"]['Enums']["contribution_status"],"txn_date"?: string,"verified_at"?: string | null,"verified_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contributions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "contributions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "contributions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_reverses_contribution_id_fkey"
+      columns: ["reverses_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_reverses_contribution_id_fkey"
+      columns: ["reverses_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contributions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_verified_by_fkey"
+      columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"financial_accounts": {
                   Row: {
                     "account_number_last4": string | null,"created_at": string,"id": string,"institution": string | null,"is_active": boolean,"name": string,"type": Database["public"]['Enums']["account_type"],"updated_at": string
@@ -85,6 +153,12 @@ isOneToOne: false
       foreignKeyName: "financial_transactions_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "financial_transactions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["id"]
     },{
@@ -123,6 +197,12 @@ isOneToOne: true
       foreignKeyName: "member_notes_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: true
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "member_notes_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: true
       referencedRelation: "members"
       referencedColumns: ["id"]
     }
@@ -157,6 +237,12 @@ isOneToOne: true
       foreignKeyName: "membership_applications_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "membership_applications_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["id"]
     }
@@ -174,6 +260,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "profiles_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: true
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
       foreignKeyName: "profiles_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: true
@@ -206,6 +298,76 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"contribution_details": {
+                  Row: {
+                    "account_id": string,"account_name": string | null,"amount_centavos": number,"contribution_code": string,"created_at": string,"id": string,"kind": Database["public"]['Enums']["contribution_kind"],"ledger_transaction_id": string | null,"ledger_txn_code": string | null,"member_code": string,"member_id": string,"member_name": string,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by": string,"reference_no": string | null,"remarks": string | null,"reverses_contribution_id": string | null,"status": Database["public"]['Enums']["contribution_status"],"txn_date": string,"verified_at": string | null,"verified_by": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "contributions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "contributions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "contributions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_reverses_contribution_id_fkey"
+      columns: ["reverses_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_reverses_contribution_id_fkey"
+      columns: ["reverses_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contributions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_verified_by_fkey"
+      columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"member_contribution_totals": {
+                  Row: {
+                    "member_code": string,"member_id": string,"member_name": string,"pending_count": number | null,"total_contributions_centavos": number | null,"total_savings_centavos": number | null,"total_withdrawals_centavos": number | null,"verified_count": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Functions: {
@@ -214,6 +376,9 @@ isOneToOne: true
                            },
 "complete_password_change":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"contributions_check_ledger_link":
+{ Args: { "p_row": Omit<Database["public"]['Tables']["contributions"]['Row'], Database["public"]['Tables']["contributions"]['ComputedFields']> }; Returns: undefined
                            },
 "current_member_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -226,6 +391,9 @@ isOneToOne: true
                            },
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"record_contribution":
+{ Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
                            },
 "record_transaction":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_approve"?: boolean,"p_category"?: Database["public"]['Enums']["txn_category"],"p_description": string,"p_direction": Database["public"]['Enums']["txn_direction"],"p_member_id"?: string,"p_reference_no"?: string,"p_txn_date": string,"p_txn_type": Database["public"]['Enums']["txn_type"] }; Returns: string
@@ -244,7 +412,7 @@ isOneToOne: true
                            }
           }
           Enums: {
-            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","member_status": "active"|"inactive"|"suspended","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
+            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","contribution_kind": "contribution"|"withdrawal","contribution_status": "pending"|"verified"|"rejected","member_status": "active"|"inactive"|"suspended","payment_method": "cash"|"bank_transfer"|"e_wallet"|"other","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -364,7 +532,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"member_status": ["active", "inactive", "suspended"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
+            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"contribution_kind": ["contribution", "withdrawal"],"contribution_status": ["pending", "verified", "rejected"],"member_status": ["active", "inactive", "suspended"],"payment_method": ["cash", "bank_transfer", "e_wallet", "other"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
           }
         }
 } as const

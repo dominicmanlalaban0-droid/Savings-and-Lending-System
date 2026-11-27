@@ -61,6 +61,8 @@ where id = '00000000-0000-4000-8000-00000000b002';
 
 -- ---------------------------------------------------------------------------
 -- S13 · fund locations and a few FAKE ledger rows (amounts in centavos).
+-- (S14: txn_type 'contribution' is reserved for record_contribution(), so the opening rows
+-- are plain receipts; real contributions are seeded further below.)
 -- Only the last 4 digits of the (fake) bank account number are stored.
 -- ---------------------------------------------------------------------------
 insert into public.financial_accounts (id, name, type, institution, account_number_last4)
@@ -75,9 +77,9 @@ insert into public.financial_transactions (
   category, recorded_by, member_id, approval_status, approved_by, approved_at
 )
 values
-  ('00000000-0000-4000-8000-0000000fb001', '2026-01-05', 'contribution', 'in', 150000,
-   '00000000-0000-4000-8000-0000000fa001', 'OR-0001', 'Seed: fake opening contribution',
-   'none', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-0000000c0001',
+  ('00000000-0000-4000-8000-0000000fb001', '2026-01-05', 'receipt', 'in', 150000,
+   '00000000-0000-4000-8000-0000000fa001', 'OR-0001', 'Seed: fake opening cash receipt',
+   'none', '00000000-0000-4000-8000-00000000a001', null,
    'approved', '00000000-0000-4000-8000-00000000a001', now()),
   ('00000000-0000-4000-8000-0000000fb002', '2026-01-10', 'deposit', 'in', 100000,
    '00000000-0000-4000-8000-0000000fa002', 'DEP-0001', 'Seed: fake bank deposit',
@@ -87,7 +89,29 @@ values
    '00000000-0000-4000-8000-0000000fa002', null, 'Seed: fake monthly bank charge',
    'bank_charge', '00000000-0000-4000-8000-00000000a001', null,
    'approved', '00000000-0000-4000-8000-00000000a001', now()),
-  ('00000000-0000-4000-8000-0000000fb004', '2026-02-10', 'contribution', 'in', 50050,
-   '00000000-0000-4000-8000-0000000fa003', 'GC-REF-0001', 'Seed: fake e-wallet contribution',
-   'none', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-0000000c0002',
+  ('00000000-0000-4000-8000-0000000fb004', '2026-02-10', 'receipt', 'in', 50050,
+   '00000000-0000-4000-8000-0000000fa003', 'GC-REF-0001', 'Seed: fake pending e-wallet receipt',
+   'none', '00000000-0000-4000-8000-00000000a001', null,
    'pending', null, null);
+
+-- ---------------------------------------------------------------------------
+-- S14 · a few FAKE verified contributions (amounts in centavos), recorded through
+-- record_contribution() as the seed admin so each one posts its approved ledger row
+-- atomically (and gets audited), exactly as in the app.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a001","role":"authenticated"}', false);
+
+select public.record_contribution('00000000-0000-4000-8000-0000000c0001', '2026-02-01', 100000,
+  'cash', '00000000-0000-4000-8000-0000000fa001', 'OR-0101', 'Seed: fake monthly contribution');
+select public.record_contribution('00000000-0000-4000-8000-0000000c0001', '2026-03-01', 100000,
+  'bank_transfer', '00000000-0000-4000-8000-0000000fa002', 'BT-0102', null);
+select public.record_contribution('00000000-0000-4000-8000-0000000c0001', '2026-03-20', 25000,
+  'cash', '00000000-0000-4000-8000-0000000fa001', 'OR-0103', 'Seed: fake savings withdrawal',
+  'withdrawal');
+select public.record_contribution('00000000-0000-4000-8000-0000000c0002', '2026-02-15', 50000,
+  'e_wallet', '00000000-0000-4000-8000-0000000fa003', 'GC-REF-0102', null);
+select public.record_contribution('00000000-0000-4000-8000-0000000c0002', '2026-03-15', 75050,
+  'cash', '00000000-0000-4000-8000-0000000fa001', null, 'Seed: fake contribution');
+
+select set_config('request.jwt.claims', '', false);

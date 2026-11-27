@@ -572,7 +572,14 @@ select throws_ok(
 -- the owner tests (trigger) and the missing UPDATE grant.
 reset role;
 
--- Owner cannot bypass the reversal rules either
+-- Owner cannot bypass the reversal rules either.
+-- (S14 fixture: fund the vault so the D12 overdraft guard, which also covers reversals, does not
+-- pre-empt the unique-key check this assertion is about.)
+insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
+  amount_centavos, account_id, description, recorded_by, approval_status, approved_by, approved_at)
+values ('TX-900029', '2026-03-03', 'receipt', 'in', 10000, 'fa000000-0000-4000-8000-000000000001',
+  'S14 fixture: funds for the D12 guard', 'f1111111-1111-4111-8111-111111111111', 'approved',
+  'f1111111-1111-4111-8111-111111111111', now());
 select throws_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by, approval_status, approved_by,

@@ -1,0 +1,346 @@
+import { useMemo, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Plus } from 'lucide-react'
+import { PageHeader } from '@/app/pages'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/cards'
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
+import { FormModal } from '@/components/ui/dialogs'
+import { Input } from '@/components/ui/input'
+import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
+import { todayInManila } from '@/lib/dates'
+import { formatPHP, negate } from '@/lib/money'
+import { useContributionFormOptions, useContributions, useRecordContribution } from './hooks'
+import {
+  CONTRIBUTION_KINDS,
+  formatTxnDate,
+  KIND_LABELS,
+  loadClient,
+  membersFor,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
+  recordContributionSchema,
+  REMARKS_MAX,
+  STATUS_FILTERS,
+  toRecordArgs,
+  type Contribution,
+  type GetClient,
+  type RecordContributionArgs,
+  type RecordContributionValues,
+  type StatusFilter,
+} from './contributions'
+
+export const CONTRIBUTIONS_LOAD_FAILED = 'Could not load contributions.'
+export const OPTIONS_LOAD_FAILED = 'Could not load members and fund locations.'
+
+const SELECT_CLASS =
+  'flex h-9 w-full rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm aria-invalid:border-destructive'
+const TEXTAREA_CLASS =
+  'flex min-h-20 w-full rounded-md border border-border bg-transparent px-3 py-2 text-base shadow-xs md:text-sm aria-invalid:border-destructive'
+
+/** Signed display: withdrawals are money out of the member's savings. */
+const displayAmount = (c: Contribution) =>
+  formatPHP(c.kind === 'withdrawal' ? negate(c.amount) : c.amount)
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string
+  label: string
+  error?: string | undefined
+  children: React.ReactNode
+}) {
+  return (
+    <div className="space-y-2">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+const invalidProps = (id: string, error: unknown) =>
+  error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-error` } : {}
+
+const emptyValues = (): RecordContributionValues => ({
+  member_id: '',
+  txn_date: todayInManila(),
+  amount: '',
+  payment_method: 'cash',
+  account_id: '',
+  reference_no: '',
+  remarks: '',
+  kind: 'contribution',
+})
+
+function RecordContributionModal({
+  open,
+  onOpenChange,
+  onSave,
+  getClient,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSave: (args: RecordContributionArgs) => Promise<void>
+  getClient: GetClient
+}) {
+  const options = useContributionFormOptions(open, getClient)
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    setValue,
+    formState: { errors },
+  } = useForm<RecordContributionValues>({
+    resolver: zodResolver(recordContributionSchema),
+    defaultValues: emptyValues(),
+  })
+
+  const kind = useWatch({ control, name: 'kind' })
+
+  const change = (next: boolean) => {
+    reset(emptyValues())
+    onOpenChange(next)
+  }
+
+  return (
+    <FormModal
+      open={open}
+      onOpenChange={change}
+      title="Record contribution"
+      description="Recorded by the treasurer as Verified; it posts to the fund location immediately."
+      submitLabel="Record"
+      submitDisabled={!options.data}
+      onSubmit={handleSubmit(async (values) => {
+        await onSave(toRecordArgs(values))
+        change(false)
+      })}
+    >
+      {options.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {OPTIONS_LOAD_FAILED}
+        </p>
+      ) : null}
+      <Field id="rc-kind" label="Type" error={errors.kind?.message}>
+        <select
+          id="rc-kind"
+          className={SELECT_CLASS}
+          {...register('kind', {
+            // D13: the member list depends on the kind; clear a choice that may no longer apply.
+            onChange: () => setValue('member_id', ''),
+          })}
+        >
+          {CONTRIBUTION_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {KIND_LABELS[k]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field id="rc-member" label="Member" error={errors.member_id?.message}>
+        <select
+          id="rc-member"
+          className={SELECT_CLASS}
+          {...invalidProps('rc-member', errors.member_id)}
+          {...register('member_id')}
+        >
+          <option value="">Choose a member…</option>
+          {membersFor(options.data?.members ?? [], kind).map((m) => (
+            <option key={m.id} value={m.id}>
+              {`${m.member_code} · ${m.full_name}${m.status === 'active' ? '' : ` (${statusLabel(m.status)})`}`}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="rc-date" label="Transaction date" error={errors.txn_date?.message}>
+          <Input
+            id="rc-date"
+            type="date"
+            {...invalidProps('rc-date', errors.txn_date)}
+            {...register('txn_date')}
+          />
+        </Field>
+        <Field id="rc-amount" label="Amount (PHP)" error={errors.amount?.message}>
+          <Input
+            id="rc-amount"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0.00"
+            {...invalidProps('rc-amount', errors.amount)}
+            {...register('amount')}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="rc-method" label="Payment method" error={errors.payment_method?.message}>
+          <select id="rc-method" className={SELECT_CLASS} {...register('payment_method')}>
+            {PAYMENT_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {PAYMENT_METHOD_LABELS[m]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field id="rc-account" label="Fund location" error={errors.account_id?.message}>
+          <select
+            id="rc-account"
+            className={SELECT_CLASS}
+            {...invalidProps('rc-account', errors.account_id)}
+            {...register('account_id')}
+          >
+            <option value="">Choose a fund location…</option>
+            {(options.data?.accounts ?? []).map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <Field id="rc-reference" label="Reference number" error={errors.reference_no?.message}>
+        <Input
+          id="rc-reference"
+          autoComplete="off"
+          {...invalidProps('rc-reference', errors.reference_no)}
+          {...register('reference_no')}
+        />
+      </Field>
+      <Field id="rc-remarks" label="Remarks" error={errors.remarks?.message}>
+        <textarea
+          id="rc-remarks"
+          className={TEXTAREA_CLASS}
+          {...invalidProps('rc-remarks', errors.remarks)}
+          {...register('remarks')}
+        />
+        <p className="text-xs text-muted-foreground">Up to {REMARKS_MAX} characters.</p>
+      </Field>
+    </FormModal>
+  )
+}
+
+export function ContributionsPage({ getClient = loadClient }: { getClient?: GetClient }) {
+  const [status, setStatus] = useState<StatusFilter>('all')
+  const [recording, setRecording] = useState(false)
+  const contributions = useContributions(getClient)
+  const record = useRecordContribution(getClient)
+
+  const rows = useMemo(() => {
+    const all = contributions.data ?? []
+    return status === 'all' ? all : all.filter((c) => c.status === status)
+  }, [contributions.data, status])
+
+  const columns: DataTableColumn<Contribution>[] = [
+    { id: 'code', header: 'Transaction ID', accessor: (c) => c.code, sortable: true },
+    { id: 'member_code', header: 'Member ID', accessor: (c) => c.memberCode, sortable: true },
+    { id: 'member_name', header: 'Member name', accessor: (c) => c.memberName, sortable: true },
+    {
+      id: 'txn_date',
+      header: 'Date',
+      accessor: (c) => c.txnDate,
+      cell: (c) => formatTxnDate(c.txnDate),
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'kind',
+      header: 'Type',
+      accessor: (c) => KIND_LABELS[c.kind],
+      searchable: false,
+    },
+    {
+      id: 'amount',
+      header: 'Amount',
+      accessor: (c) => c.amount,
+      cell: displayAmount,
+      sortable: true,
+      searchable: false,
+      align: 'right',
+    },
+    {
+      id: 'payment_method',
+      header: 'Method',
+      accessor: (c) => PAYMENT_METHOD_LABELS[c.paymentMethod],
+      searchable: false,
+    },
+    { id: 'account', header: 'Fund location', accessor: (c) => c.accountName ?? '' },
+    { id: 'reference_no', header: 'Reference no.', accessor: (c) => c.referenceNo ?? '' },
+    {
+      id: 'status',
+      header: 'Status',
+      accessor: (c) => c.status,
+      cell: (c) => <StatusBadge status={c.status} />,
+      sortable: true,
+      searchable: false,
+    },
+    { id: 'remarks', header: 'Remarks', accessor: (c) => c.remarks ?? '', searchable: false },
+  ]
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Contributions"
+        description="Member contributions and savings withdrawals. Only verified records count in totals."
+        actions={
+          <Button onClick={() => setRecording(true)}>
+            <Plus aria-hidden="true" />
+            Record contribution
+          </Button>
+        }
+      />
+      <Card className="p-4 sm:p-6">
+        {contributions.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {CONTRIBUTIONS_LOAD_FAILED}
+          </p>
+        ) : null}
+        <DataTable
+          caption="Contributions"
+          searchPlaceholder="Search Transaction ID, member, reference…"
+          data={rows}
+          columns={columns}
+          getRowId={(c) => c.id}
+          loading={contributions.isLoading}
+          initialSort={{ columnId: 'txn_date', direction: 'desc' }}
+          emptyMessage="No contributions."
+          toolbar={
+            <label className="flex items-center gap-2 text-sm">
+              <span className="font-medium">Status</span>
+              <select
+                aria-label="Filter by status"
+                className="flex h-9 rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as StatusFilter)}
+              >
+                {STATUS_FILTERS.map((s) => (
+                  <option key={s} value={s}>
+                    {statusLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+        />
+      </Card>
+      <RecordContributionModal
+        open={recording}
+        onOpenChange={setRecording}
+        getClient={getClient}
+        onSave={async (args) => {
+          await record.mutateAsync(args)
+        }}
+      />
+    </div>
+  )
+}

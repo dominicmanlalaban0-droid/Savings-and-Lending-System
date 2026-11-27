@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { ContributionsPage } from '@/features/contributions/ContributionsPage'
 import { ApplicationsPage } from '@/features/membership/ApplicationsPage'
 import { ApplyPage } from '@/features/membership/ApplyPage'
 import { MemberProfilePage } from '@/features/members/MemberProfilePage'
@@ -42,6 +43,7 @@ export function AppRoutes() {
             <Route path="members" element={<MembersPage />} />
             <Route path="members/:id" element={<MemberProfilePage />} />
             <Route path="applications" element={<ApplicationsPage />} />
+            <Route path="contributions" element={<ContributionsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />

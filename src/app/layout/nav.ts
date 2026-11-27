@@ -30,7 +30,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: 'Dashboard', to: '/admin', icon: LayoutDashboard, implemented: true },
   { label: 'Members', to: '/admin/members', icon: Users, implemented: true },
   { label: 'Applications', to: '/admin/applications', icon: ClipboardCheck, implemented: true },
-  { label: 'Contributions', to: '/admin/contributions', icon: PiggyBank },
+  { label: 'Contributions', to: '/admin/contributions', icon: PiggyBank, implemented: true },
   { label: 'Loans', to: '/admin/loans', icon: HandCoins },
   { label: 'Finance', to: '/admin/finance', icon: ArrowLeftRight },
   { label: 'Profit Sharing', to: '/admin/profit-sharing', icon: Wallet },

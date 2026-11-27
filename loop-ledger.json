@@ -1,12 +1,6 @@
 {
-  "goal": "S12: Member portal shell",
+  "goal": "S13: Financial accounts & transaction ledger core",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": [
-    {
-      "iteration": 1,
-      "action": "build+verify",
-      "outcome": "success"
-    }
-  ]
+  "attempts": []
 }

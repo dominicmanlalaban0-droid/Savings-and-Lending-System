@@ -1,40 +1,39 @@
-# Goal: S13 · Financial accounts & transaction ledger core
+# Goal: S14 · Admin records a contribution
 
 **Status:** IN_PROGRESS
-**Slice:** S13
+**Slice:** S14
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-27
 
 ## Objective
-Create the organisation's fund locations and an append-only money ledger: every movement of money is one `financial_transactions` row in integer centavos with an approval status; approved rows can never be edited or deleted, corrections are reversal rows linked to the original, and each account's balance is a SQL view derived from approved rows only. This is the foundation every money slice (contributions, loans, transfers, profit) posts into.
+Let the treasurer record a member's contribution. An admin-recorded contribution is created `Verified` and, in the same DB transaction, posts exactly one approved ledger receipt into the chosen fund location. Official contribution totals (and D9 savings totals) count verified rows only.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_ledger_core.sql`: enum `account_type ('cash','bank','e_wallet','other')`; table `financial_accounts(id uuid pk, name text unique not null, type account_type not null, institution text, account_number_last4 text check 4 digits or null, is_active boolean default true, created_at, updated_at)` — no full account numbers stored.
-- [ ] Enums `txn_direction ('in','out')`, `txn_type ('receipt','disbursement','deposit','withdrawal','transfer','contribution','loan_release','loan_repayment','adjustment','reversal')`, `approval_status ('pending','approved','rejected')`, `txn_category` (D6 income: `loan_interest`,`penalty`,`fee`,`other_income`; expense: `operating`,`bank_charge`,`other_expense`; plus `none`).
-- [ ] Table `financial_transactions(id uuid pk, txn_code text unique not null default generated 'TX-000001' style, txn_date date not null, txn_type txn_type not null, direction txn_direction not null, amount_centavos bigint not null check (amount_centavos > 0), account_id uuid not null references financial_accounts, reference_no text, description text not null, category txn_category not null default 'none', recorded_by uuid not null, recorded_at timestamptz default now(), approval_status approval_status not null default 'pending', approved_by uuid, approved_at timestamptz, rejection_reason text, reverses_transaction_id uuid null references financial_transactions unique, member_id uuid null references members, source_table text null, source_id uuid null)` with checks tying approval fields to status. All M6 fields present (Transaction ID, Date, Type, Amount, Fund Location, Reference Number, Description, Recorded By, Approval Status).
-- [ ] Immutability enforced by trigger for every role incl. owner: approved/rejected rows cannot be UPDATEd at all; pending rows may only transition to approved/rejected (no amount/account/date/direction change after insert); DELETE and TRUNCATE always rejected. A reversal row must be approved-at-insert, have the opposite direction, same amount and account as an approved original, and an original can be reversed at most once (unique) and a reversal cannot itself be reversed.
-- [ ] Admin-only SECURITY DEFINER functions (`search_path=''`, `is_admin()` check, EXECUTE to authenticated, revoked from anon/public): `record_transaction(...)` returns id (status pending, or approved when `p_approve = true`, stamping approver), `approve_transaction(id)`, `reject_transaction(id, reason)` (reason required), `reverse_transaction(id, reason)` (creates the linked approved reversal atomically). Direct INSERT/UPDATE/DELETE revoked from authenticated/service_role on both ledger tables (writes only via functions); admins may INSERT/UPDATE `financial_accounts` (no DELETE; deactivate instead).
-- [ ] View `account_balances` (security_invoker = true) = per account: Σ approved in − Σ approved out (bigint centavos), plus counts; pending/rejected rows contribute zero. Members cannot read accounts, transactions or balances (RLS admin-only SELECT); anon nothing. `audit.attach` on both tables.
-- [ ] pgTAP: schema/columns; amount must be > 0; balance math over a fixture (approved in/out, pending ignored, rejected ignored, reversal nets to zero); approved row UPDATE/DELETE fails for admin, service_role and owner; pending → approved works once; double approve fails; reverse twice fails; reversal of reversal fails; reject requires reason; member/anon cannot read or call functions; audit rows written.
-- [ ] Seed: 3 accounts (Cash on Hand, Bank – Demo Savings ****1234, GCash Demo) and a few fake approved/pending transactions.
-- [ ] Minimal TS: `src/features/finance/ledger.ts` typed helpers mapping rows (bigint centavos via string → `Centavos`, never `Number()` beyond safe range check) + unit test. No UI in this slice.
-- [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db` pass. Changed files ≤ 20; earlier migrations unedited.
+- [ ] New migration `<ts>_contributions.sql`: enums `contribution_status ('pending','verified','rejected')`, `contribution_kind ('contribution','withdrawal')` (D9 savings withdrawals), `payment_method ('cash','bank_transfer','e_wallet','other')`; table `contributions(id uuid pk, contribution_code text unique not null generated 'CT-000001', member_id uuid not null references members, txn_date date not null, amount_centavos bigint not null check (> 0 and <= 1e14), kind contribution_kind not null default 'contribution', payment_method not null, account_id uuid not null references financial_accounts (Fund Location), reference_no text, status contribution_status not null, verified_by uuid, verified_at timestamptz, remarks text, ledger_transaction_id uuid unique references financial_transactions, reverses_contribution_id uuid null unique references contributions, recorded_by uuid not null, created_at)`. Member name is derived via join (not duplicated). All M3 fields covered: Transaction ID, Member ID, Member Name (view), Transaction Date, Amount, Payment Method, Fund Location, Reference Number, Status, Verified By, Verification Date, Remarks.
+- [ ] `public.record_contribution(p_member_id, p_txn_date, p_amount_centavos, p_payment_method, p_account_id, p_reference_no, p_remarks, p_kind default 'contribution')` — admin-only SECURITY DEFINER (`search_path=''`): in one transaction inserts the contribution as `verified` (verified_by/at = caller/now) and posts one approved ledger row via the S13 ledger (txn_type `contribution`, direction `in` for contribution / `out` for withdrawal, category `none`, member_id, source_table='contributions', source_id) and links `ledger_transaction_id`. Member must exist and be active. A withdrawal cannot exceed the member's current verified savings balance (D9).
+- [ ] Verified contributions are immutable (trigger, every role incl. owner): no UPDATE of amount/member/account/date/kind/status once verified; no DELETE/TRUNCATE ever. `revoke all` direct writes from authenticated/service_role (writes only via functions). RLS: admin reads all; a member reads only own contributions; anon none. `audit.attach`.
+- [ ] Views (security_invoker): `contribution_details` (adds member_code, member full_name, account name); `member_contribution_totals` per member: `total_contributions_centavos` = Σ verified contributions, `total_withdrawals_centavos` = Σ verified withdrawals, `total_savings_centavos` = contributions − withdrawals (D9) — sums as exact `numeric`; pending/rejected rows contribute zero. Members see only their own totals row.
+- [ ] pgTAP: record posts exactly one approved ledger row with matching amount/account/direction and the account balance moves by that amount; contribution + ledger row are atomic (forced failure in ledger posting rolls back the contribution); totals count verified only (insert a pending/rejected row as owner to prove zero effect); withdrawal over balance rejected; inactive member rejected; verified row immutable for admin/service_role/owner; member A cannot see member B's contributions or totals; member/anon cannot call record_contribution; audit rows written.
+- [ ] Admin UI `/admin/contributions`: DataTable of `contribution_details` (search, status filter, date sort) and "Record contribution" FormModal (member picker, date, amount entered as pesos string → `fromPesos`, method, fund location, reference no., remarks, kind). Money via `formatPHP`; no float math. Component tests with mocked client (payload uses centavos string/integer, validation).
+- [ ] Seed: a few fake verified contributions for the 2 seed members.
+- [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20; earlier migrations unedited.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Transaction entry UI (S27), transfers pairing (S28), reconciliation (S29), contributions posting (S14).
+- Member payment submissions (S15), verification queue (S16), member-facing history UI (S17), reversal/adjustment of contributions (S18) — but the `reverses_contribution_id` column is created now.
 
 ## Allowed Paths
-- `supabase/migrations/*_ledger_core.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`, `src/features/finance/**`
+- `supabase/migrations/*_contributions.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/contributions/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
-money, security, migration
+money, migration
 
 ## Context
-- Spec: docs/SPEC.md §4 M6, §6, §8 (Financial Accounts, Financial Transactions), §11
-- Decisions: D1 (bigint centavos), D6 (categories)
-- Rules: AGENTS.md money rules 1–5; docs/audit.md; pr/S04–S12 auditor notes
+- Spec: docs/SPEC.md §4 M3 (IMPORTANT rules), §6
+- Decisions: D1 (bigint centavos), D9 (savings = contributions − withdrawals)
+- Ledger API from S13 (`record_transaction` etc.) and pr/S13.md notes: select money columns as `::text`, parse with `parseExactCentavos`.
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

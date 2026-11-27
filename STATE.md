@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T23:26:56Z (build-loop: S12 done)
+Last run: 2026-11-27T23:45:09Z (build-loop: S13 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,11 +14,12 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S13 · attempt 2/3 · attempt 1: loop-verifier APPROVE, finance-auditor REJECT (no amount cap → balance overflow); fixing with ₱1T technical cap (human to confirm)
+- S14 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S13 · Financial accounts & transaction ledger core
+- S14 · Admin records a contribution
+- S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
 
@@ -44,6 +45,7 @@ _none_
 - S10 · Application review & account creation · `211bf10` · verified 2026-11-27 · pr/S10.md
 - S11 · Member management · `b9d9a59` · verified 2026-11-27 · pr/S11.md
 - S12 · Member portal shell · `4b48da3` · verified 2026-11-27 · pr/S12.md
+- S13 · Financial accounts & transaction ledger core · `1f35a4a` · verified 2026-11-27 · pr/S13.md
 
 
 ## Escalated (human required)

@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27 (build-loop tick: S01)
+Last run: 2026-11-27T17:15:54Z (build-loop: S01 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,19 +14,18 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S01 · attempt 1/3 · verifier: pending
+- S02 · attempt 1/3 · verifier: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S01 · Project scaffold & CI  (D10 only affects the CI workflow; build may start without it)
+- S02 · Supabase local environment
+- S03 · Money & date primitives
 
 ## Blocked
 
 | Slice | Blocked on |
 |-------|-----------|
-| S03, S08 | D1, D2, D4, D7 |
-| S19, S21, S24 | D2, D3 |
-| everything else | dependencies (see BACKLOG.md) |
+| all remaining | dependencies only (D1–D10 answered) — see BACKLOG.md deps |
 
 ## Awaiting Human Review (draft PR open, loop does not merge)
 
@@ -34,7 +33,8 @@ _none_
 
 ## Done (merged)
 
-_none_
+- S01 · Project scaffold & CI · `3039cd0` · verified 2026-11-27 · pr/S01.md
+
 
 ## Escalated (human required)
 

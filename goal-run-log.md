@@ -5,3 +5,5 @@ Append a short entry here whenever you start or resume work on a goal.
 ## Log
 
 - [Date]: [Brief description of what was worked on]
+
+- 2026-11-27: S01 Project scaffold & CI — built, loop-verifier APPROVE, finance-auditor n/a, goal-verifier PASS → Done (`3039cd0`)

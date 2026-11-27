@@ -26,6 +26,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
   cancelled: 'neutral',
   canceled: 'neutral',
   inactive: 'neutral',
+  suspended: 'danger',
   reversed: 'neutral',
   closed: 'neutral',
   draft: 'neutral',

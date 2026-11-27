@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DataTable, type DataTableColumn } from './data-table'
 
 type Row = { id: string; name: string; amount: number; status: string }
@@ -121,5 +121,21 @@ describe('DataTable', () => {
       columns: [{ id: 'x', header: 'X', accessor: (r) => r.name, cell: (r) => <b>{r.id}</b> }],
     })
     expect(screen.getByText('m-1').tagName).toBe('B')
+  })
+
+  it('calls onRowClick on click and Enter; rows are not focusable without it', () => {
+    const onRowClick = vi.fn()
+    const { unmount } = renderTable({ onRowClick, rowLabel: (r) => `Open ${r.name}` })
+    const row = screen.getByRole('row', { name: 'Open Member 02' })
+    expect(row).toHaveAttribute('tabindex', '0')
+    fireEvent.click(row)
+    expect(onRowClick).toHaveBeenLastCalledWith(ROWS[1])
+    fireEvent.keyDown(screen.getByRole('row', { name: 'Open Member 03' }), { key: 'Enter' })
+    expect(onRowClick).toHaveBeenLastCalledWith(ROWS[2])
+    expect(onRowClick).toHaveBeenCalledTimes(2)
+    unmount()
+    renderTable()
+    const [, body] = screen.getAllByRole('rowgroup')
+    expect(within(body!).getAllByRole('row')[0]).not.toHaveAttribute('tabindex')
   })
 })

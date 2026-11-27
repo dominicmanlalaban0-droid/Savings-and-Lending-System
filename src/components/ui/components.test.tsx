@@ -30,6 +30,7 @@ describe('StatusBadge', () => {
     ['Rejected', 'danger'],
     ['Overdue', 'danger'],
     ['Inactive', 'neutral'],
+    ['Suspended', 'danger'],
     ['Something new', 'neutral'],
   ])('%s → %s', (status, tone) => {
     expect(statusTone(status)).toBe(tone)

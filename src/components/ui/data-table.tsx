@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Search } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -39,6 +39,10 @@ export type DataTableProps<T> = {
   loading?: boolean
   toolbar?: ReactNode
   className?: string
+  /** Makes rows clickable (and keyboard-activatable with Enter) — e.g. open a detail page. */
+  onRowClick?: (row: T) => void
+  /** Accessible label for a clickable row (defaults to none). */
+  rowLabel?: (row: T) => string
 }
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
@@ -76,6 +80,8 @@ export function DataTable<T>({
   loading = false,
   toolbar,
   className,
+  onRowClick,
+  rowLabel,
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortState>(initialSort)
@@ -213,7 +219,27 @@ export function DataTable<T>({
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={getRowId(row)} className="border-b last:border-0 hover:bg-muted/40">
+                <tr
+                  key={getRowId(row)}
+                  className={cn(
+                    'border-b last:border-0 hover:bg-muted/40',
+                    onRowClick &&
+                      'cursor-pointer focus-visible:bg-muted/40 focus-visible:outline-none',
+                  )}
+                  {...(onRowClick
+                    ? {
+                        tabIndex: 0,
+                        'aria-label': rowLabel?.(row),
+                        onClick: () => onRowClick(row),
+                        onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => {
+                          if (e.key === 'Enter' && e.target === e.currentTarget) {
+                            e.preventDefault()
+                            onRowClick(row)
+                          }
+                        },
+                      }
+                    : {})}
+                >
                   {columns.map((col) => (
                     <td
                       key={col.id}

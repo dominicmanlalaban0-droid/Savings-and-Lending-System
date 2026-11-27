@@ -3,6 +3,8 @@ import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ApplicationsPage } from '@/features/membership/ApplicationsPage'
 import { ApplyPage } from '@/features/membership/ApplyPage'
+import { MemberProfilePage } from '@/features/members/MemberProfilePage'
+import { MembersPage } from '@/features/members/MembersPage'
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
@@ -35,6 +37,8 @@ export function AppRoutes() {
         <Route element={<RequireRole role="admin" />}>
           <Route path="/admin" element={<AppLayout area="admin" />}>
             <Route index element={<AdminDashboardPage />} />
+            <Route path="members" element={<MembersPage />} />
+            <Route path="members/:id" element={<MemberProfilePage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}

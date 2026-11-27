@@ -1,0 +1,195 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { describe, expect, it } from 'vitest'
+import { MemberProfilePage } from './MemberProfilePage'
+import { FINANCIAL_SUMMARY_NOTE } from './members'
+import { ANA, BEN, fakeMembersClient } from './test-utils'
+
+function renderProfile(id = ANA.id, fake = fakeMembersClient()) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[`/admin/members/${id}`]}>
+        <Routes>
+          <Route
+            path="/admin/members/:id"
+            element={<MemberProfilePage getClient={fake.getClient} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return fake
+}
+
+function statCard(container: HTMLElement, label: string) {
+  return within(container).getByRole('heading', { name: label }).closest('section')
+}
+
+async function openEdit() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+  return screen.findByRole('dialog', { name: 'Edit member' })
+}
+
+describe('MemberProfilePage', () => {
+  it('shows every M2 field and no address or delete', async () => {
+    const fake = renderProfile()
+    expect(await screen.findByRole('heading', { level: 1, name: ANA.full_name })).toBeVisible()
+    expect(fake.selectEq).toHaveBeenCalledWith('id', ANA.id)
+    const details = screen.getByRole('region', { name: 'Member details' })
+    for (const label of [
+      'Member ID',
+      'Full name',
+      'Contact number',
+      'Email',
+      'Date joined',
+      'Membership status',
+      'Notes',
+    ]) {
+      expect(within(details).getByText(label)).toBeInTheDocument()
+    }
+    expect(within(details).getByTestId('member-code')).toHaveTextContent('M-000001')
+    expect(within(details).getByText('0917 111 2222')).toBeInTheDocument()
+    expect(within(details).getByText('fake.ana@example.test')).toBeInTheDocument()
+    expect(within(details).getByText('Jan 15, 2026')).toBeInTheDocument()
+    expect(within(details).getByText('Founding member')).toBeInTheDocument()
+    expect(within(details).getByText('Active')).toBeInTheDocument()
+
+    expect(screen.queryByRole('button', { name: /delete|remove/i })).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/address/i)
+    expect(fake.del).not.toHaveBeenCalled()
+  })
+
+  it('shows a not-found message for an unknown id', async () => {
+    renderProfile('missing')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Member not found.')
+  })
+
+  it('shows the placeholder financial summary formatted as PHP', async () => {
+    renderProfile()
+    const summary = await screen.findByRole('region', { name: 'Financial summary' })
+    expect(within(summary).getAllByText(FINANCIAL_SUMMARY_NOTE).length).toBeGreaterThan(0)
+    for (const label of [
+      'Total Contributions',
+      'Total Savings',
+      'Outstanding Principal',
+      'Outstanding Interest',
+    ]) {
+      expect(statCard(summary, label)).toHaveTextContent('₱0.00')
+    }
+    expect(statCard(summary, 'Active Loans')).toHaveTextContent(/^Active Loans0/)
+  })
+
+  it('edit form: Member ID / date joined are not editable and there is no address field', async () => {
+    renderProfile()
+    const modal = await openEdit()
+    const labels = within(modal)
+      .getAllByRole('textbox')
+      .map((el) => el.id)
+    expect(labels).toEqual(['edit-full-name', 'edit-contact', 'edit-email', 'edit-notes'])
+    expect(within(modal).queryByLabelText(/member id/i)).not.toBeInTheDocument()
+    expect(within(modal).queryByLabelText(/date joined/i)).not.toBeInTheDocument()
+    expect(within(modal).queryByLabelText(/address/i)).not.toBeInTheDocument()
+    expect(within(modal).getByText(/Member ID and date joined cannot be changed/)).toBeVisible()
+  })
+
+  it('edit validation blocks bad input and sends nothing', async () => {
+    const fake = renderProfile()
+    const modal = await openEdit()
+    fireEvent.change(within(modal).getByLabelText('Full name'), { target: { value: ' A ' } })
+    fireEvent.change(within(modal).getByLabelText('Contact number'), {
+      target: { value: 'call me' },
+    })
+    fireEvent.change(within(modal).getByLabelText('Email'), { target: { value: 'not-an-email' } })
+    fireEvent.change(within(modal).getByLabelText('Notes'), {
+      target: { value: 'x'.repeat(1001) },
+    })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+
+    expect(await within(modal).findByText(/at least 2 characters/)).toBeInTheDocument()
+    expect(within(modal).getByText(/valid contact number/)).toBeInTheDocument()
+    expect(within(modal).getByText('Enter a valid email address.')).toBeInTheDocument()
+    expect(within(modal).getByText('Use at most 1000 characters.')).toBeInTheDocument()
+    expect(within(modal).getByLabelText('Full name')).toHaveAttribute('aria-invalid', 'true')
+    expect(fake.update).not.toHaveBeenCalled()
+  })
+
+  it('saves only the editable fields (trimmed, blanks → null) and refreshes the profile', async () => {
+    const fake = renderProfile()
+    const modal = await openEdit()
+    fireEvent.change(within(modal).getByLabelText('Full name'), {
+      target: { value: '  Fake Ana Reyes-Lim ' },
+    })
+    fireEvent.change(within(modal).getByLabelText('Contact number'), { target: { value: '' } })
+    fireEvent.change(within(modal).getByLabelText('Email'), {
+      target: { value: 'fake.ana.lim@example.test' },
+    })
+    fireEvent.change(within(modal).getByLabelText('Notes'), { target: { value: '   ' } })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(fake.update).toHaveBeenCalledTimes(1))
+    expect(fake.update).toHaveBeenCalledWith({
+      full_name: 'Fake Ana Reyes-Lim',
+      contact_number: null,
+      email: 'fake.ana.lim@example.test',
+      notes: null,
+    })
+    const payload = fake.update.mock.calls[0]![0]
+    expect(Object.keys(payload).sort()).toEqual(['contact_number', 'email', 'full_name', 'notes'])
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit member' })).not.toBeInTheDocument(),
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Fake Ana Reyes-Lim' }),
+    ).toBeVisible()
+  })
+
+  it('shows a database error and keeps the edit form open', async () => {
+    renderProfile(ANA.id, fakeMembersClient({ updateError: { message: 'permission denied' } }))
+    const modal = await openEdit()
+    fireEvent.click(within(modal).getByRole('button', { name: 'Save' }))
+    expect(await within(modal).findByRole('alert')).toHaveTextContent('permission denied')
+  })
+
+  it('changes status only after confirmation', async () => {
+    const fake = renderProfile()
+    await screen.findByRole('heading', { level: 1, name: ANA.full_name })
+    const actions = screen.getByRole('group', { name: 'Status actions' })
+    expect(
+      within(actions)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Deactivate', 'Suspend'])
+
+    // Cancel: nothing is sent.
+    fireEvent.click(within(actions).getByRole('button', { name: 'Suspend' }))
+    let confirm = await screen.findByRole('dialog', { name: 'Suspend member?' })
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(fake.update).not.toHaveBeenCalled()
+
+    // Confirm: only the status is sent.
+    fireEvent.click(within(actions).getByRole('button', { name: 'Deactivate' }))
+    confirm = await screen.findByRole('dialog', { name: 'Deactivate member?' })
+    expect(confirm).toHaveTextContent(`deactivate ${ANA.full_name} (${ANA.member_code})`)
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Deactivate' }))
+    await waitFor(() => expect(fake.update).toHaveBeenCalledWith({ status: 'inactive' }))
+    const details = screen.getByRole('region', { name: 'Member details' })
+    expect(await within(details).findByText('Inactive')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Status actions' }))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Activate', 'Suspend'])
+  })
+
+  it('offers Activate for an inactive member', async () => {
+    const fake = renderProfile(BEN.id)
+    const actions = await screen.findByRole('group', { name: 'Status actions' })
+    fireEvent.click(within(actions).getByRole('button', { name: 'Activate' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Activate member?' })
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Activate' }))
+    await waitFor(() => expect(fake.update).toHaveBeenCalledWith({ status: 'active' }))
+  })
+})

@@ -28,7 +28,7 @@ export type NavItem = {
 
 export const ADMIN_NAV: readonly NavItem[] = [
   { label: 'Dashboard', to: '/admin', icon: LayoutDashboard, implemented: true },
-  { label: 'Members', to: '/admin/members', icon: Users },
+  { label: 'Members', to: '/admin/members', icon: Users, implemented: true },
   { label: 'Applications', to: '/admin/applications', icon: ClipboardCheck, implemented: true },
   { label: 'Contributions', to: '/admin/contributions', icon: PiggyBank },
   { label: 'Loans', to: '/admin/loans', icon: HandCoins },

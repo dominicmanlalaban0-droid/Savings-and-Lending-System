@@ -190,9 +190,10 @@ select is_empty(
      where id = '33333333-3333-4333-8333-33333333333a' returning 1$$,
   'member A cannot update their own members row'
 );
-select is_empty(
-  $$delete from public.members where id = '33333333-3333-4333-8333-33333333333a' returning 1$$,
-  'member A cannot delete their members row'
+select throws_ok(
+  $$delete from public.members where id = '33333333-3333-4333-8333-33333333333a'$$,
+  '42501', null,
+  'member A cannot delete their members row (no DELETE privilege since S05)'
 );
 select is_empty(
   $$delete from public.profiles where id = '22222222-2222-4222-8222-22222222222a' returning 1$$,

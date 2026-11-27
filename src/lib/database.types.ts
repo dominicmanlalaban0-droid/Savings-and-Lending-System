@@ -51,6 +51,26 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"membership_applications": {
+                  Row: {
+                    "contact_number": string,"email": string,"full_name": string,"id": string,"member_id": string | null,"notes": string | null,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["application_status"],"submitted_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_number": string,"email": string,"full_name": string,"id"?: string,"member_id"?: string | null,"notes"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["application_status"],"submitted_at"?: string
+                  }
+                  Update: {
+                    "contact_number"?: string,"email"?: string,"full_name"?: string,"id"?: string,"member_id"?: string | null,"notes"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["application_status"],"submitted_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "membership_applications_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "created_at": string,"id": string,"member_id": string | null,"must_change_password": boolean,"role": Database["public"]['Enums']["app_role"],"updated_at": string
@@ -105,7 +125,7 @@ isOneToOne: true
                            }
           }
           Enums: {
-            "app_role": "admin"|"member","member_status": "active"|"inactive"|"suspended"
+            "app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","member_status": "active"|"inactive"|"suspended"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -225,7 +245,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["admin", "member"],"member_status": ["active", "inactive", "suspended"]
+            "app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"member_status": ["active", "inactive", "suspended"]
           }
         }
 } as const

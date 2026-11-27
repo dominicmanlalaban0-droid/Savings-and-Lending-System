@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { AuthLoading } from '@/app/auth/guards'
 import { safeRedirectPath, useAuth } from '@/app/auth/auth-context'
 import { Button } from '@/components/ui/button'
@@ -93,6 +93,13 @@ export function LoginPage() {
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </Button>
+
+        <p className="text-center text-sm text-muted-foreground">
+          Not a member yet?{' '}
+          <Link to="/apply" className="font-medium underline underline-offset-4">
+            Apply for membership
+          </Link>
+        </p>
       </form>
     </main>
   )

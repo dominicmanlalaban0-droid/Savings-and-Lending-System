@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { ApplyPage } from '@/features/membership/ApplyPage'
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
@@ -25,6 +26,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* Public: prospective members apply without an account (S09). */}
+      <Route path="/apply" element={<ApplyPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/" element={<RoleHomeRedirect />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />

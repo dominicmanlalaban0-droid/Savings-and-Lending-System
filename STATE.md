@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T17:15:54Z (build-loop: S01 done)
+Last run: 2026-11-27T17:22:35Z (build-loop: S02 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,12 +14,12 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S02 · attempt 1/3 · verifier: pending
+- S03 · attempt 1/3 · verifier: pending · finance-auditor: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S02 · Supabase local environment
 - S03 · Money & date primitives
+- S04 · Core schema: profiles, roles, members
 
 ## Blocked
 
@@ -34,6 +34,7 @@ _none_
 ## Done (merged)
 
 - S01 · Project scaffold & CI · `3039cd0` · verified 2026-11-27 · pr/S01.md
+- S02 · Supabase local environment · `69edc31` · verified 2026-11-27 · pr/S02.md
 
 
 ## Escalated (human required)

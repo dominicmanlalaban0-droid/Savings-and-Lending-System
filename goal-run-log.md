@@ -17,3 +17,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-27: S09 Membership application (public) — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`fc02e20`)
 - 2026-11-27: S10 Application review & account creation — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`211bf10`)
 - 2026-11-27: S11 Member management — built, loop-verifier APPROVE, finance-auditor n/a, goal-verifier PASS → Done (`b9d9a59`)
+- 2026-11-27: S12 Member portal shell — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`4b48da3`)

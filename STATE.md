@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T22:22:50Z (build-loop: S11 done)
+Last run: 2026-11-27T23:26:56Z (build-loop: S12 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,11 +14,10 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S12 · attempt 3/3 · attempt 1: loop-verifier APPROVE, finance-auditor ESCALATE (notes visibility → D11 admin-only); attempt 2: finance-auditor APPROVE, loop-verifier REJECT (lint, flaky test) → attempt 3
+_none_
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S12 · Member portal shell
 - S13 · Financial accounts & transaction ledger core
 
 ## Blocked
@@ -44,6 +43,7 @@ _none_
 - S09 · Membership application (public) · `fc02e20` · verified 2026-11-27 · pr/S09.md
 - S10 · Application review & account creation · `211bf10` · verified 2026-11-27 · pr/S10.md
 - S11 · Member management · `b9d9a59` · verified 2026-11-27 · pr/S11.md
+- S12 · Member portal shell · `4b48da3` · verified 2026-11-27 · pr/S12.md
 
 
 ## Escalated (human required)

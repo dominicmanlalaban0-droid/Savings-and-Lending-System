@@ -1,0 +1,3 @@
+-- Local development seed data. Applied by `npm run db:reset` after migrations.
+-- FAKE DATA ONLY: never put real member names, contact details or balances here.
+-- Later slices (S04+) add rows as their tables are created.

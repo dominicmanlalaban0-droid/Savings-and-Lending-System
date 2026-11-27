@@ -22,6 +22,23 @@ export default defineConfig([
     },
   },
   {
+    // Privileged Supabase keys live only in Edge Functions (AGENTS.md security rules).
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Identifier[name=/service_?role|SERVICE_?ROLE|SECRET_KEY/i]',
+          message: 'The service-role/secret key must never be referenced from frontend code.',
+        },
+        {
+          selector: 'Literal[value=/service_?role|SERVICE_?ROLE|SECRET_KEY/i]',
+          message: 'The service-role/secret key must never be referenced from frontend code.',
+        },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.tsx'],
     ignores: ['src/**/*.test.tsx', 'src/components/ui/**'],
     extends: [reactRefresh.configs.vite],

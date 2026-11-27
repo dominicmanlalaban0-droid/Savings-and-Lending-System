@@ -2,5 +2,12 @@
   "goal": "S14: Admin records a contribution",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "failure",
+      "error": "finance-auditor REJECT: ledger txn_type contribution possible without contributions row (seed TX-000001/TX-000004)"
+    }
+  ]
 }

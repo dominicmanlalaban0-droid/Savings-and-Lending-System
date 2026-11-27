@@ -14,7 +14,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S14 · attempt 1/3 · checkers: pending
+- S14 · attempt 2/3 · attempt 1: loop-verifier APPROVE, finance-auditor REJECT (orphan `contribution` ledger rows); + D12/D13 applied
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
@@ -66,6 +66,8 @@ _none_
 | D8 | Receipt image upload on confirmations | Optional receipt image (Supabase Storage private bucket; owner + admin read). | owner (session Q&A) / 2026-11-27 |
 | D9 | Savings vs Contributions distinction | Total Contributions = all verified contributions; Total Savings = verified contributions − verified savings withdrawals. | owner (session Q&A) / 2026-11-27 |
 | D11 | Are `members.notes` visible to the member? | Admin-only (internal treasurer notes); enforced in DB from S12 | owner (session Q&A) / 2026-11-27 |
+| D12 | Can an outgoing transaction overdraw a fund location? | No — reject any approved outflow larger than the account's current approved balance | owner (session Q&A) / 2026-11-27 |
+| D13 | Can inactive/suspended members withdraw savings? | Yes — withdrawals allowed for inactive/suspended members; new contributions only for active members | owner (session Q&A) / 2026-11-27 |
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List

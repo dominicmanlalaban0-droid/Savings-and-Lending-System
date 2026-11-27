@@ -37,6 +37,76 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"financial_accounts": {
+                  Row: {
+                    "account_number_last4": string | null,"created_at": string,"id": string,"institution": string | null,"is_active": boolean,"name": string,"type": Database["public"]['Enums']["account_type"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_number_last4"?: string | null,"created_at"?: string,"id"?: string,"institution"?: string | null,"is_active"?: boolean,"name": string,"type": Database["public"]['Enums']["account_type"],"updated_at"?: string
+                  }
+                  Update: {
+                    "account_number_last4"?: string | null,"created_at"?: string,"id"?: string,"institution"?: string | null,"is_active"?: boolean,"name"?: string,"type"?: Database["public"]['Enums']["account_type"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"financial_transactions": {
+                  Row: {
+                    "account_id": string,"amount_centavos": number,"approval_status": Database["public"]['Enums']["approval_status"],"approved_at": string | null,"approved_by": string | null,"category": Database["public"]['Enums']["txn_category"],"description": string,"direction": Database["public"]['Enums']["txn_direction"],"id": string,"member_id": string | null,"recorded_at": string,"recorded_by": string,"reference_no": string | null,"rejected_at": string | null,"rejected_by": string | null,"rejection_reason": string | null,"reverses_transaction_id": string | null,"source_id": string | null,"source_table": string | null,"txn_code": string,"txn_date": string,"txn_type": Database["public"]['Enums']["txn_type"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"amount_centavos": number,"approval_status"?: Database["public"]['Enums']["approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"category"?: Database["public"]['Enums']["txn_category"],"description": string,"direction": Database["public"]['Enums']["txn_direction"],"id"?: string,"member_id"?: string | null,"recorded_at"?: string,"recorded_by": string,"reference_no"?: string | null,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"reverses_transaction_id"?: string | null,"source_id"?: string | null,"source_table"?: string | null,"txn_code"?: string,"txn_date": string,"txn_type": Database["public"]['Enums']["txn_type"]
+                  }
+                  Update: {
+                    "account_id"?: string,"amount_centavos"?: number,"approval_status"?: Database["public"]['Enums']["approval_status"],"approved_at"?: string | null,"approved_by"?: string | null,"category"?: Database["public"]['Enums']["txn_category"],"description"?: string,"direction"?: Database["public"]['Enums']["txn_direction"],"id"?: string,"member_id"?: string | null,"recorded_at"?: string,"recorded_by"?: string,"reference_no"?: string | null,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"reverses_transaction_id"?: string | null,"source_id"?: string | null,"source_table"?: string | null,"txn_code"?: string,"txn_date"?: string,"txn_type"?: Database["public"]['Enums']["txn_type"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "financial_transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "financial_transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_rejected_by_fkey"
+      columns: ["rejected_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_reverses_transaction_id_fkey"
+      columns: ["reverses_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"member_notes": {
                   Row: {
                     "created_at": string,"member_id": string,"notes": string | null,"updated_at": string
@@ -128,10 +198,21 @@ isOneToOne: true
                 }
           }
           Views: {
-            [_ in never]: never
+            "account_balances": {
+                  Row: {
+                    "account_id": string,"approved_count": number | null,"approved_in_centavos": number | null,"approved_out_centavos": number | null,"balance_centavos": number | null,"is_active": boolean,"name": string,"pending_count": number | null,"rejected_count": number | null,"type": Database["public"]['Enums']["account_type"]
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
-            "complete_password_change":
+            "approve_transaction":
+{ Args: { "p_transaction_id": string }; Returns: undefined
+                           },
+"complete_password_change":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "current_member_id":
@@ -146,15 +227,24 @@ isOneToOne: true
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"record_transaction":
+{ Args: { "p_account_id": string,"p_amount_centavos": number,"p_approve"?: boolean,"p_category"?: Database["public"]['Enums']["txn_category"],"p_description": string,"p_direction": Database["public"]['Enums']["txn_direction"],"p_member_id"?: string,"p_reference_no"?: string,"p_txn_date": string,"p_txn_type": Database["public"]['Enums']["txn_type"] }; Returns: string
+                           },
 "reject_application":
 { Args: { "p_application_id": string,"p_remarks": string }; Returns: undefined
+                           },
+"reject_transaction":
+{ Args: { "p_reason": string,"p_transaction_id": string }; Returns: undefined
+                           },
+"reverse_transaction":
+{ Args: { "p_reason": string,"p_transaction_id": string }; Returns: string
                            },
 "set_member_notes":
 { Args: { "p_member_id": string,"p_notes": string }; Returns: string
                            }
           }
           Enums: {
-            "app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","member_status": "active"|"inactive"|"suspended"
+            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","member_status": "active"|"inactive"|"suspended","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -274,7 +364,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"member_status": ["active", "inactive", "suspended"]
+            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"member_status": ["active", "inactive", "suspended"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
           }
         }
 } as const

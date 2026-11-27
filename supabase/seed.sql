@@ -58,3 +58,36 @@ where id = '00000000-0000-4000-8000-00000000b001';
 
 update public.profiles set member_id = '00000000-0000-4000-8000-0000000c0002'
 where id = '00000000-0000-4000-8000-00000000b002';
+
+-- ---------------------------------------------------------------------------
+-- S13 · fund locations and a few FAKE ledger rows (amounts in centavos).
+-- Only the last 4 digits of the (fake) bank account number are stored.
+-- ---------------------------------------------------------------------------
+insert into public.financial_accounts (id, name, type, institution, account_number_last4)
+values
+  ('00000000-0000-4000-8000-0000000fa001', 'Cash on Hand', 'cash', null, null),
+  ('00000000-0000-4000-8000-0000000fa002', 'Bank – Demo Savings ****1234', 'bank',
+   'Demo Bank (fake)', '1234'),
+  ('00000000-0000-4000-8000-0000000fa003', 'GCash Demo', 'e_wallet', 'GCash', null);
+
+insert into public.financial_transactions (
+  id, txn_date, txn_type, direction, amount_centavos, account_id, reference_no, description,
+  category, recorded_by, member_id, approval_status, approved_by, approved_at
+)
+values
+  ('00000000-0000-4000-8000-0000000fb001', '2026-01-05', 'contribution', 'in', 150000,
+   '00000000-0000-4000-8000-0000000fa001', 'OR-0001', 'Seed: fake opening contribution',
+   'none', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-0000000c0001',
+   'approved', '00000000-0000-4000-8000-00000000a001', now()),
+  ('00000000-0000-4000-8000-0000000fb002', '2026-01-10', 'deposit', 'in', 100000,
+   '00000000-0000-4000-8000-0000000fa002', 'DEP-0001', 'Seed: fake bank deposit',
+   'none', '00000000-0000-4000-8000-00000000a001', null,
+   'approved', '00000000-0000-4000-8000-00000000a001', now()),
+  ('00000000-0000-4000-8000-0000000fb003', '2026-01-31', 'disbursement', 'out', 1500,
+   '00000000-0000-4000-8000-0000000fa002', null, 'Seed: fake monthly bank charge',
+   'bank_charge', '00000000-0000-4000-8000-00000000a001', null,
+   'approved', '00000000-0000-4000-8000-00000000a001', now()),
+  ('00000000-0000-4000-8000-0000000fb004', '2026-02-10', 'contribution', 'in', 50050,
+   '00000000-0000-4000-8000-0000000fa003', 'GC-REF-0001', 'Seed: fake e-wallet contribution',
+   'none', '00000000-0000-4000-8000-00000000a001', '00000000-0000-4000-8000-0000000c0002',
+   'pending', null, null);

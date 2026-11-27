@@ -117,11 +117,17 @@ isOneToOne: true
 "current_member_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"finalize_application_approval":
+{ Args: { "p_admin_id": string,"p_application_id": string,"p_remarks": string,"p_user_id": string }; Returns: Json
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"reject_application":
+{ Args: { "p_application_id": string,"p_remarks": string }; Returns: undefined
                            }
           }
           Enums: {

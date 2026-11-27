@@ -3,7 +3,7 @@
 -- Users are simulated with `set local role` + `set local request.jwt.claims`.
 begin;
 
-select plan(63);
+select plan(64);
 
 -- ===========================================================================
 -- Structure
@@ -162,7 +162,8 @@ select lives_ok(
   'signed-in member can also submit');
 select is((select count(*)::int from public.membership_applications), 0,
   'member cannot read any application');
-update public.membership_applications set status = 'approved';
+select throws_ok($$update public.membership_applications set status = 'approved'$$,
+  '42501', null, 'member cannot UPDATE (no privilege since S10)');
 select throws_ok($$delete from public.membership_applications$$,
   '42501', null, 'member cannot DELETE');
 select throws_ok($$insert into public.membership_applications (full_name, contact_number, email, status)
@@ -182,10 +183,10 @@ set local request.jwt.claims = '{"sub":"91111111-1111-4111-8111-111111111111","r
 select is((select count(*)::int from public.membership_applications), 2,
   'admin can read all applications');
 select lives_ok(
-  $$update public.membership_applications
-       set status = 'rejected', review_remarks = 'Fake test rejection'
-     where email = 'fake.applicant@example.test'$$,
-  'admin can review (update) an application');
+  $$select public.reject_application(
+      (select id from public.membership_applications where email = 'fake.applicant@example.test'),
+      'Fake test rejection')$$,
+  'admin can review (reject) an application via reject_application (S10)');
 select results_eq(
   $$select status, reviewed_by, reviewed_at is not null, review_remarks
       from public.membership_applications where email = 'fake.applicant@example.test'$$,
@@ -195,7 +196,7 @@ select results_eq(
 select throws_ok(
   $$update public.membership_applications set status = 'approved'
      where email = 'fake.applicant@example.test'$$,
-  '42501', 'membership application has already been rejected', 'a decision is final');
+  '42501', null, 'admin cannot UPDATE directly (decisions go through functions, S10)');
 select throws_ok(
   $$update public.membership_applications set full_name = 'Changed'$$,
   '42501', null, 'admin cannot change applicant details');
@@ -205,7 +206,7 @@ select throws_ok(
 select throws_ok(
   $$update public.membership_applications set member_id = (select id from public.members limit 1)
      where email = 'friend@example.test'$$,
-  '23514', null, 'a pending application cannot be linked to a member');
+  '42501', null, 'admin cannot link an application to a member directly');
 select throws_ok($$delete from public.membership_applications$$,
   '42501', null, 'admin cannot DELETE');
 reset role;

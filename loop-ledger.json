@@ -2,5 +2,12 @@
   "goal": "S13: Financial accounts & transaction ledger core",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "failure",
+      "error": "finance-auditor REJECT: no upper bound on amount_centavos -> account_balances bigint overflow / >2^53 balances"
+    }
+  ]
 }

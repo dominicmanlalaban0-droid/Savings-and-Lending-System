@@ -14,7 +14,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S13 · attempt 1/3 · checkers: pending
+- S13 · attempt 2/3 · attempt 1: loop-verifier APPROVE, finance-auditor REJECT (no amount cap → balance overflow); fixing with ₱1T technical cap (human to confirm)
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
@@ -68,6 +68,7 @@ _none_
 
 ## Watch List
 
+- From S13 audit (advisory, deferred): category not constrained by txn_type (decide in S27/S30 for D6 profit); recorder may self-approve (`p_approve=true`) — confirm no maker-checker separation needed; txn_date unbounded.
 - From S10 audit (proposed hardening slice, needs human OK to add to BACKLOG): re-check application status before compensating in approve-application; whitespace-only reject remarks.
 - From S05 audit: every new table migration must `revoke all` from API roles and call `audit.attach()`; checkers must verify this per slice.
 - From S04 audit: future self-service profile edits must use SECURITY DEFINER RPCs (not policies); member deletes must be blocked once financial tables exist; last-admin demotion guard is a product decision.

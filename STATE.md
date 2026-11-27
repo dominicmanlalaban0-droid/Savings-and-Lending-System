@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: never
+Last run: 2026-11-27 (build-loop tick: S01)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,8 +14,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-<!-- - S03 · branch loop/S03-money-primitives · worktree .loop-worktrees/S03-1 · attempt 1/3 · PR: — · verifier: pending · finance-auditor: pending -->
-_none_
+- S01 · attempt 1/3 · verifier: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

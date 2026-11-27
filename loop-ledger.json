@@ -8,6 +8,12 @@
       "action": "build+verify",
       "outcome": "failure",
       "error": "finance-auditor ESCALATE_HUMAN: members.notes readable by member; owner decided admin-only (D11)"
+    },
+    {
+      "iteration": 2,
+      "action": "notes admin-only fix",
+      "outcome": "failure",
+      "error": "loop-verifier REJECT: lint no-unused-vars in src/features/members/test-utils.ts; 1/5 flaky npm test run"
     }
   ]
 }

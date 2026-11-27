@@ -14,7 +14,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S12 · attempt 2/3 · attempt 1: loop-verifier APPROVE, finance-auditor ESCALATE (notes visibility → D11 admin-only); builder fixing
+- S12 · attempt 3/3 · attempt 1: loop-verifier APPROVE, finance-auditor ESCALATE (notes visibility → D11 admin-only); attempt 2: finance-auditor APPROVE, loop-verifier REJECT (lint, flaky test) → attempt 3
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

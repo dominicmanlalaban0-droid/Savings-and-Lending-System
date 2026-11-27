@@ -1,0 +1,6 @@
+{
+  "goal": "none — reset by build-loop when a slice starts",
+  "pattern": "pr-babysitter",
+  "level": "L2",
+  "attempts": []
+}

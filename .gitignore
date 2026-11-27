@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.loop-context/
+.loop-sandbox/
+.loop-worktrees/
+.claude/worktrees/
+escalation.md
+supabase/.temp/
+coverage/
+playwright-report/
+test-results/

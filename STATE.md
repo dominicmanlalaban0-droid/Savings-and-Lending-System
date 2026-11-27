@@ -1,0 +1,64 @@
+# Loop State — Savings & Lending Management System
+
+Last run: never
+Loop status: **RUNNING** (build loop, stacked-branch mode)
+loop-pause-all: false
+
+> Read by every loop at the start of every run; written at the end. Slice definitions live in `BACKLOG.md`.
+> Loop config: `LOOP.md`. Budget: `loop-budget.md`. Constraints: `loop-constraints.md`.
+
+## High Priority (loop is acting or waiting on human)
+
+- **Merge-gate adaptation (owner decision 2026-11-27):** slices are stacked as one commit each on branch `claude/savings-lending-loop-n7kuj1`, with `pr/<slice-id>.md` as the PR description. A slice that passes all checkers (loop-verifier, finance-auditor for money/security, goal-verifier) counts as *Done* for dependency purposes. The human reviews and merges the branch. No auto-merge.
+- **Gate tool:** `@cobusgreyling/loop` CLI is not available in this environment; `node scripts/loop-gate.mjs` implements the same denylist + maxFiles check from `gate.yaml`.
+
+## In Flight (max 1 slice at a time in week one)
+
+<!-- - S03 · branch loop/S03-money-primitives · worktree .loop-worktrees/S03-1 · attempt 1/3 · PR: — · verifier: pending · finance-auditor: pending -->
+_none_
+
+## Ready Next (deps DONE + decisions answered — recomputed every run)
+
+- S01 · Project scaffold & CI  (D10 only affects the CI workflow; build may start without it)
+
+## Blocked
+
+| Slice | Blocked on |
+|-------|-----------|
+| S03, S08 | D1, D2, D4, D7 |
+| S19, S21, S24 | D2, D3 |
+| everything else | dependencies (see BACKLOG.md) |
+
+## Awaiting Human Review (draft PR open, loop does not merge)
+
+_none_
+
+## Done (merged)
+
+_none_
+
+## Escalated (human required)
+
+_none_
+
+## Decisions
+
+| ID | Question (see BACKLOG.md) | Answer | Decided by / date |
+|----|---------------------------|--------|-------------------|
+| D1 | Currency, locale, money storage | PHP, locale en-PH. Money = integer centavos in TS (`bigint` centavos in SQL). | owner (session Q&A) / 2026-11-27 |
+| D2 | Interest methods & rate basis | Flat/add-on and diminishing-balance (amortized). Rate is % per month. | owner (session Q&A) / 2026-11-27 |
+| D3 | Repayment allocation order, overpayments | Allocation order penalty → interest → principal. Overpayment rejected (payment may not exceed total outstanding). | owner (session Q&A) / 2026-11-27 |
+| D4 | Grace period & penalties | Grace period 5 days, then installment/loan Overdue. No penalty. | owner (session Q&A) / 2026-11-27 |
+| D5 | Loan eligibility rules | No loan limits (no max amount vs savings, no max active loans, no co-makers). Admin decides on review. | owner (session Q&A) / 2026-11-27 |
+| D6 | Profit definition & income/expense categories | Profit = interest + penalty + fee + other income − expenses for the period; transfers excluded; admin override with reason. Income cats: loan_interest, penalty, fee, other_income. Expense cats: operating, bank_charge, other_expense. | owner (session Q&A) / 2026-11-27 |
+| D7 | Rounding rule | Round half-up to the centavo; splits (profit shares, schedules) use largest-remainder allocate() so parts sum exactly. | owner (session Q&A) / 2026-11-27 |
+| D8 | Receipt image upload on confirmations | Optional receipt image (Supabase Storage private bucket; owner + admin read). | owner (session Q&A) / 2026-11-27 |
+| D9 | Savings vs Contributions distinction | Total Contributions = all verified contributions; Total Savings = verified contributions − verified savings withdrawals. | owner (session Q&A) / 2026-11-27 |
+| D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
+
+## Watch List
+
+## Recent Noise (ignored this run)
+
+---
+Run log: see `loop-run-log.md`

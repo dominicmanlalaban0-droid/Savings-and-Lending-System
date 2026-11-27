@@ -1,0 +1,37 @@
+# Machine-readable twin of docs/safety.md. Enforced by:
+#   npx @cobusgreyling/loop gate check --action commit --paths <f1,f2,...>
+# Exit 0 = allowed · 2 = escalate to human.
+#
+# Note: supabase/migrations and RLS are core work in this project, so they are NOT
+# denylisted (that would block the build). Instead they are never auto-mergeable
+# and every PR touching them is labelled needs-sql-review (see LOOP.md).
+version: 1
+
+denylist:
+  - "**/.env"
+  - "**/.env.local"
+  - "**/.env.*.local"
+  - "**/.env.development"
+  - "**/.env.production"
+  - "**/.env.test"
+  - "**/secrets/**"
+  - "**/credentials/**"
+  - "**/*_secret*"
+  - "**/*service_role*"
+  - "**/*.pem"
+  - "**/*.key"
+  - "docs/SPEC.md"
+  - "gate.yaml"
+  - "loop-constraints.md"
+  - "loop-budget.md"
+
+# One slice should stay reviewable. S01 scaffold may need to be split or escalated.
+maxFiles: 20
+
+# Auto-merge is disabled by policy (loop-constraints.md). Kept minimal so any
+# accidental `--action auto-merge` call on code escalates.
+autoMergeAllowlist:
+  - "STATE.md"
+  - "pr-babysitter-state.md"
+  - "loop-run-log.md"
+  - "goal-run-log.md"

@@ -1,40 +1,36 @@
-# Goal: S06 · Authentication & role routing
+# Goal: S07 · App shell & dashboard framework
 
 **Status:** IN_PROGRESS
-**Slice:** S06
-**Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
+**Slice:** S07
+**Owner:** build-loop (slice-builder → loop-verifier)
 **Target Date:** 2026-11-27
 
 ## Objective
-Let users sign in and out with Supabase Auth, keep the session across reloads, route admins to the admin area and members to the member portal, block the wrong role from each area, and force a password change on first login when `profiles.must_change_password` is set.
+Give the app its professional, responsive frame: a desktop sidebar / mobile drawer layout with separate admin and member navigation, and the shared, tested UI building blocks later slices reuse (StatCard, ChartCard, DataTable, StatusBadge, ConfirmDialog, FormModal). The admin dashboard renders placeholder KPI cards from a typed data hook.
 
 ## Acceptance Criteria
-- [ ] React Router set up (`src/app/router.tsx`) with routes: `/login`, `/change-password`, `/admin/*` (admin only), `/portal/*` (member only), `/` redirecting by role, and a 404.
-- [ ] `AuthProvider` (`src/app/auth/`) exposes `{session, profile, role, loading, signIn, signOut}`; subscribes to `onAuthStateChange`; loads the caller's own `profiles` row (role, must_change_password, member_id). Session persistence uses supabase-js defaults.
-- [ ] Guards: `RequireAuth` → `/login` when signed out (remembers intended path); `RequireRole('admin'|'member')` → redirects the wrong role to their own home; `must_change_password = true` → every protected route redirects to `/change-password` until cleared.
-- [ ] Login page (React Hook Form + Zod: valid email, non-empty password), shows auth errors without leaking which field was wrong; sign-out button.
-- [ ] Change-password page: new password ≥ 8 chars + confirm match; calls `supabase.auth.updateUser({password})` then RPC `public.complete_password_change()`.
-- [ ] New migration `<ts>_password_change_rpc.sql`: `public.complete_password_change()` SECURITY DEFINER, `search_path=''`, sets `must_change_password=false` only for `auth.uid()`'s own profile; EXECUTE granted to authenticated only (revoked from anon/public). No new UPDATE policy on profiles (per S04 audit note). pgTAP: member clears own flag; cannot affect others; anon cannot execute; role unchanged; change is audited.
-- [ ] Component tests (Vitest + Testing Library, mocked auth context/supabase): signed-out → /login; member hitting /admin → /portal; admin hitting /portal → /admin; must_change_password → /change-password; login form validation; change-password validation.
-- [ ] Placeholder pages `AdminHome` and `PortalHome` (real shells come in S07/S12). Supabase client imported lazily or mocked in tests so tests don't need env vars.
-- [ ] `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db` pass. Changed files ≤ 20; earlier migrations unedited.
-- [ ] Verified by `loop-verifier` and `finance-auditor`
+- [ ] `AppLayout` (`src/app/layout/`) with a sidebar at ≥ md and a slide-in drawer (hamburger toggle, closes on navigate/Escape) below md; header shows org name placeholder, user email and sign-out. Used by `/admin/*` and `/portal/*` routes from S06.
+- [ ] Nav config: admin items (Dashboard, Members, Applications, Contributions, Loans, Finance, Profit Sharing, Reports, Audit Log, Settings) and member items (Dashboard, Contributions, Loans, Profit Share, Profile); active link highlighted; items whose pages don't exist yet route to a "Coming soon" placeholder.
+- [ ] `src/components/ui/`: `StatCard` (label, value, optional hint/trend, loading skeleton), `ChartCard` (title + Recharts `ResponsiveContainer` child, empty state), `DataTable<T>` (typed columns, client-side search, sortable columns, pagination with page size, empty state), `StatusBadge` (maps statuses like Pending/Verified/Rejected/Active/Overdue/Fully Paid to consistent colours), `ConfirmDialog` (title, body, confirm/cancel, destructive variant, async confirm with pending state), `FormModal` (title, children, submit/cancel, pending state). Dialogs accessible (role=dialog, focus trap via Radix Dialog, Escape closes).
+- [ ] `useAdminDashboard()` typed hook returns placeholder KPI values for every spec M1 indicator (Total Members … Pending Loan Applications) as `Centavos`/counts; `AdminDashboardPage` renders them with StatCard (money formatted with `formatPHP`) plus at least one ChartCard with placeholder data. TanStack Query provider added at the app root (hook may use `useQuery` with a placeholder fetcher).
+- [ ] Component tests: DataTable search/sort/paginate; StatusBadge mapping; ConfirmDialog confirm/cancel/Escape; FormModal submit; StatCard loading; layout drawer opens/closes and shows role-specific nav; dashboard renders all M1 labels.
+- [ ] `npm run lint && npm run typecheck && npm test && npm run build` pass. Changed files ≤ 20.
+- [ ] Verified by `loop-verifier`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Layout/navigation shell, dashboards (S07, S12). Account creation (S10). Password reset by email.
+- Real data (S30), member dashboard content (S12), any DB changes.
 
 ## Allowed Paths
-- `src/app/**`, `src/main.tsx`, `src/App.tsx`, `src/App.test.tsx`, `src/features/auth/**`, `src/components/ui/{input,label,card,form}.tsx`
-- `supabase/migrations/*_password_change_rpc.sql`, `supabase/tests/**`, `src/lib/database.types.ts`
+- `src/app/**`, `src/components/ui/**`, `src/features/dashboard/**`, `src/App.tsx`, `src/App.test.tsx`, `src/main.tsx`, `src/index.css`
 - `package.json`, `package-lock.json`
 
 ## Tags
-security
+ui
 
 ## Context
-- Spec: docs/SPEC.md §3, §5, §6; S04/S05 notes in pr/S04.md, pr/S05.md
-- Seed users: admin@example.test, member.one@example.test, member.two@example.test / password123
+- Spec: docs/SPEC.md §4 M1, §9
+- Decisions: D1 (₱ formatting via `formatPHP`)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

@@ -11,3 +11,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-27: S03 Money & date primitives — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`fbeb9d6`)
 - 2026-11-27: S04 Core schema: profiles, roles, members — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`5f32f23`)
 - 2026-11-27: S05 Audit log — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`0fcb291`)
+- 2026-11-27: S06 Authentication & role routing — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`1560646`)

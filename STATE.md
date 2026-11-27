@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T17:46:08Z (build-loop: S05 done)
+Last run: 2026-11-27T17:56:12Z (build-loop: S06 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,13 +14,13 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S06 · attempt 1/3 · verifier: pending · finance-auditor: pending
+- S07 · attempt 1/3 · verifier: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S06 · Authentication & role routing
-- S07 · App shell (after S06)
+- S07 · App shell & dashboard framework
 - S08 · System settings
+- S09 · Membership application (public)
 
 ## Blocked
 
@@ -39,11 +39,12 @@ _none_
 - S03 · Money & date primitives · `fbeb9d6` · verified 2026-11-27 · pr/S03.md
 - S04 · Core schema: profiles, roles, members · `5f32f23` · verified 2026-11-27 · pr/S04.md
 - S05 · Audit log · `0fcb291` · verified 2026-11-27 · pr/S05.md
+- S06 · Authentication & role routing · `1560646` · verified 2026-11-27 · pr/S06.md
 
 
 ## Escalated (human required)
 
-_none_
+- **S06 (non-blocking question)** · The first-login forced password change is enforced client-side + by an RPC that cannot prove the password changed. Should the server enforce it (e.g. compare `auth.users` password-change time, or block data access while `must_change_password` is true)? Loop continues; a follow-up slice can be added on your answer.
 
 ## Decisions
 

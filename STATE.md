@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T17:29:24Z (build-loop: S03 done)
+Last run: 2026-11-27T17:38:34Z (build-loop: S04 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,11 +14,12 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S04 · attempt 1/3 · verifier: pending · finance-auditor: pending
+- S05 · attempt 1/3 · verifier: pending · finance-auditor: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S04 · Core schema: profiles, roles, members
+- S05 · Audit log
+- S06 · Authentication & role routing
 
 ## Blocked
 
@@ -35,6 +36,7 @@ _none_
 - S01 · Project scaffold & CI · `3039cd0` · verified 2026-11-27 · pr/S01.md
 - S02 · Supabase local environment · `69edc31` · verified 2026-11-27 · pr/S02.md
 - S03 · Money & date primitives · `fbeb9d6` · verified 2026-11-27 · pr/S03.md
+- S04 · Core schema: profiles, roles, members · `5f32f23` · verified 2026-11-27 · pr/S04.md
 
 
 ## Escalated (human required)
@@ -57,6 +59,8 @@ _none_
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List
+
+- From S04 audit: future self-service profile edits must use SECURITY DEFINER RPCs (not policies); member deletes must be blocked once financial tables exist; last-admin demotion guard is a product decision.
 
 ## Recent Noise (ignored this run)
 

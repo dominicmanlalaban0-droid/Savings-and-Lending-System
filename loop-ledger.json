@@ -1,6 +1,1 @@
-{
-  "goal": "S03: Money & date primitives",
-  "pattern": "pr-babysitter",
-  "level": "L2",
-  "attempts": []
-}
+{ "goal": "S04: Core schema", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }

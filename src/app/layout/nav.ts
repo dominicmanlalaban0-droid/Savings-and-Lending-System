@@ -36,7 +36,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: 'Profit Sharing', to: '/admin/profit-sharing', icon: Wallet },
   { label: 'Reports', to: '/admin/reports', icon: BarChart3 },
   { label: 'Audit Log', to: '/admin/audit-log', icon: ScrollText },
-  { label: 'Settings', to: '/admin/settings', icon: Settings },
+  { label: 'Settings', to: '/admin/settings', icon: Settings, implemented: true },
 ]
 
 export const MEMBER_NAV: readonly NavItem[] = [

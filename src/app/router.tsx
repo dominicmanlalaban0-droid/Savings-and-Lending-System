@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
 import { AppLayout } from './layout/AppLayout'
 import { ADMIN_NAV, MEMBER_NAV, relativePath, type NavItem } from './layout/nav'
@@ -30,6 +31,7 @@ export function AppRoutes() {
         <Route element={<RequireRole role="admin" />}>
           <Route path="/admin" element={<AppLayout area="admin" />}>
             <Route index element={<AdminDashboardPage />} />
+            <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />
           </Route>

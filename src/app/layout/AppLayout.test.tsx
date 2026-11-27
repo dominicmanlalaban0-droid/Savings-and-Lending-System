@@ -101,8 +101,8 @@ describe('AppLayout', () => {
   })
 
   it.each([
-    ...ADMIN_NAV.slice(1).map((i) => ['admin', i] as const),
-    ...MEMBER_NAV.slice(1).map((i) => ['member', i] as const),
+    ...ADMIN_NAV.filter((i) => !i.implemented).map((i) => ['admin', i] as const),
+    ...MEMBER_NAV.filter((i) => !i.implemented).map((i) => ['member', i] as const),
   ])('%s nav item %o without a page renders "Coming soon"', (role, item) => {
     renderAt(item.to, role)
     expect(screen.getByRole('heading', { level: 1, name: item.label })).toBeInTheDocument()

@@ -71,6 +71,20 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"system_settings": {
+                  Row: {
+                    "allocation_order": (string)[],"currency": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"org_name": string,"penalty_enabled": boolean,"penalty_rate_monthly": number,"reserve_percent": number,"updated_at": string,"updated_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allocation_order"?: (string)[],"currency"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"org_name": string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Update: {
+                    "allocation_order"?: (string)[],"currency"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"org_name"?: string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -85,6 +99,9 @@ isOneToOne: true
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"next_member_code":
+{ Args: Record<PropertyKey, never>; Returns: string
                            }
           }
           Enums: {

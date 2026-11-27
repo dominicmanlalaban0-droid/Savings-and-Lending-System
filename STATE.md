@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T17:38:34Z (build-loop: S04 done)
+Last run: 2026-11-27T17:46:08Z (build-loop: S05 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,12 +14,13 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S05 · attempt 1/3 · verifier: pending · finance-auditor: pending
+- S06 · attempt 1/3 · verifier: pending · finance-auditor: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S05 · Audit log
 - S06 · Authentication & role routing
+- S07 · App shell (after S06)
+- S08 · System settings
 
 ## Blocked
 
@@ -37,6 +38,7 @@ _none_
 - S02 · Supabase local environment · `69edc31` · verified 2026-11-27 · pr/S02.md
 - S03 · Money & date primitives · `fbeb9d6` · verified 2026-11-27 · pr/S03.md
 - S04 · Core schema: profiles, roles, members · `5f32f23` · verified 2026-11-27 · pr/S04.md
+- S05 · Audit log · `0fcb291` · verified 2026-11-27 · pr/S05.md
 
 
 ## Escalated (human required)
@@ -60,6 +62,7 @@ _none_
 
 ## Watch List
 
+- From S05 audit: every new table migration must `revoke all` from API roles and call `audit.attach()`; checkers must verify this per slice.
 - From S04 audit: future self-service profile edits must use SECURITY DEFINER RPCs (not policies); member deletes must be blocked once financial tables exist; last-admin demotion guard is a product decision.
 
 ## Recent Noise (ignored this run)

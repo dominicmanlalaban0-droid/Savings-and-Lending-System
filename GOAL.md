@@ -1,36 +1,40 @@
-# Goal: S05 · Audit log
+# Goal: S06 · Authentication & role routing
 
 **Status:** IN_PROGRESS
-**Slice:** S05
+**Slice:** S06
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-27
 
 ## Objective
-Add an append-only `audit_logs` table and a generic audit trigger that records who changed what (before/after JSON) on every business table, attach it to `members` and `profiles`, and document how later slices attach it. Also close the S04 audit follow-up: admins must not hard-delete `members` (use status `inactive` instead).
+Let users sign in and out with Supabase Auth, keep the session across reloads, route admins to the admin area and members to the member portal, block the wrong role from each area, and force a password change on first login when `profiles.must_change_password` is set.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_audit_log.sql`: table `audit_logs(id bigint generated always as identity pk, occurred_at timestamptz not null default now(), actor_id uuid null (auth.uid()), actor_role text, action text check in ('INSERT','UPDATE','DELETE'), table_name text not null, record_id text, old_data jsonb, new_data jsonb, changed_fields text[])`, indexed on (table_name, record_id) and occurred_at.
-- [ ] RLS enabled in the same migration; admins can SELECT; members/anon cannot read; **no role (anon, authenticated, service_role) has INSERT/UPDATE/DELETE/TRUNCATE privilege** on `audit_logs`; a BEFORE UPDATE/DELETE/TRUNCATE trigger raises an exception even for the table owner (belt and braces). pgTAP proves each.
-- [ ] Generic trigger function `audit.log_change()` (SECURITY DEFINER, `search_path = ''`) writes one row per INSERT/UPDATE/DELETE with actor from `auth.uid()`, `changed_fields` for updates, and skips no-op updates (old = new). Helper `audit.attach(regclass)` (or documented SQL snippet) attaches it.
-- [ ] Trigger attached to `members` and `profiles`; pgTAP proves insert/update/delete on each produce correct audit rows with actor id when run under a simulated admin JWT.
-- [ ] Hard DELETE on `members` blocked for app roles (revoke DELETE from authenticated on members and drop/replace any admin delete path); pgTAP proves admin DELETE fails and setting status 'inactive' works and is audited.
-- [ ] `supabase/README.md` (or `docs/audit.md`) documents: every new business table must call `audit.attach('<table>')` in its creating migration.
-- [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db` pass. Changed files ≤ 20. Earlier migrations not edited.
+- [ ] React Router set up (`src/app/router.tsx`) with routes: `/login`, `/change-password`, `/admin/*` (admin only), `/portal/*` (member only), `/` redirecting by role, and a 404.
+- [ ] `AuthProvider` (`src/app/auth/`) exposes `{session, profile, role, loading, signIn, signOut}`; subscribes to `onAuthStateChange`; loads the caller's own `profiles` row (role, must_change_password, member_id). Session persistence uses supabase-js defaults.
+- [ ] Guards: `RequireAuth` → `/login` when signed out (remembers intended path); `RequireRole('admin'|'member')` → redirects the wrong role to their own home; `must_change_password = true` → every protected route redirects to `/change-password` until cleared.
+- [ ] Login page (React Hook Form + Zod: valid email, non-empty password), shows auth errors without leaking which field was wrong; sign-out button.
+- [ ] Change-password page: new password ≥ 8 chars + confirm match; calls `supabase.auth.updateUser({password})` then RPC `public.complete_password_change()`.
+- [ ] New migration `<ts>_password_change_rpc.sql`: `public.complete_password_change()` SECURITY DEFINER, `search_path=''`, sets `must_change_password=false` only for `auth.uid()`'s own profile; EXECUTE granted to authenticated only (revoked from anon/public). No new UPDATE policy on profiles (per S04 audit note). pgTAP: member clears own flag; cannot affect others; anon cannot execute; role unchanged; change is audited.
+- [ ] Component tests (Vitest + Testing Library, mocked auth context/supabase): signed-out → /login; member hitting /admin → /portal; admin hitting /portal → /admin; must_change_password → /change-password; login form validation; change-password validation.
+- [ ] Placeholder pages `AdminHome` and `PortalHome` (real shells come in S07/S12). Supabase client imported lazily or mocked in tests so tests don't need env vars.
+- [ ] `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db` pass. Changed files ≤ 20; earlier migrations unedited.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Audit log viewer UI (S39). Auditing of tables that don't exist yet.
+- Layout/navigation shell, dashboards (S07, S12). Account creation (S10). Password reset by email.
 
 ## Allowed Paths
-- `supabase/migrations/*_audit_log.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`, `docs/audit.md`
+- `src/app/**`, `src/main.tsx`, `src/App.tsx`, `src/App.test.tsx`, `src/features/auth/**`, `src/components/ui/{input,label,card,form}.tsx`
+- `supabase/migrations/*_password_change_rpc.sql`, `supabase/tests/**`, `src/lib/database.types.ts`
+- `package.json`, `package-lock.json`
 
 ## Tags
-security, migration
+security
 
 ## Context
-- Spec: docs/SPEC.md §6, §8 (Audit Logs); S04 audit notes in pr/S04.md
-- Env: `export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`; stack `savings-lending` running.
+- Spec: docs/SPEC.md §3, §5, §6; S04/S05 notes in pr/S04.md, pr/S05.md
+- Seed users: admin@example.test, member.one@example.test, member.two@example.test / password123
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

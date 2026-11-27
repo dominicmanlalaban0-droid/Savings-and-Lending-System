@@ -1,7 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { Session } from '@supabase/supabase-js'
 import { MemoryRouter, useLocation } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import App from '@/App'
 import {
   AuthContext,
@@ -20,6 +21,20 @@ vi.mock('@/lib/supabase', () => ({
     },
   },
 }))
+
+beforeAll(() => {
+  // jsdom has no ResizeObserver (Recharts' ResponsiveContainer on the admin dashboard).
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+})
+
+const adminHeading = { level: 1, name: 'Dashboard' } as const
 
 const ADMIN: Profile = {
   id: 'a',
@@ -57,14 +72,20 @@ function LocationProbe() {
   )
 }
 
+function withQuery(ui: React.ReactNode) {
+  return <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
+}
+
 function renderAt(path: string, value: AuthContextValue) {
   return render(
-    <AuthContext.Provider value={value}>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-        <LocationProbe />
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    withQuery(
+      <AuthContext.Provider value={value}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+          <LocationProbe />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    ),
   )
 }
 
@@ -95,13 +116,13 @@ describe('routing & guards', () => {
     renderAt('/admin/settings', authValue(MEMBER))
     expect(currentPath()).toBe('/portal')
     expect(screen.getByRole('heading', { name: /member portal/i })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: /^admin$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', adminHeading)).not.toBeInTheDocument()
   })
 
   it('admin hitting /portal is redirected to /admin', () => {
     renderAt('/portal/loans', authValue(ADMIN))
     expect(currentPath()).toBe('/admin')
-    expect(screen.getByRole('heading', { name: /^admin$/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', adminHeading)).toBeInTheDocument()
   })
 
   it('/ redirects by role', () => {
@@ -136,7 +157,7 @@ describe('routing & guards', () => {
   it('a signed-in user without a readable profile gets no area', () => {
     renderAt('/admin', authValue(null, { session: { user: { id: 'x' } } as Session }))
     expect(screen.getByRole('alert')).toHaveTextContent(/not set up/i)
-    expect(screen.queryByRole('heading', { name: /^admin$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', adminHeading)).not.toBeInTheDocument()
   })
 
   it('signed-in user on /login is sent to the remembered path', () => {

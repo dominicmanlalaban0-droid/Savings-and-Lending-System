@@ -1,12 +1,24 @@
 import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
-import { AdminHome, NotFound, PortalHome } from './pages'
+import { AppLayout } from './layout/AppLayout'
+import { ADMIN_NAV, MEMBER_NAV, relativePath, type NavItem } from './layout/nav'
+import { AreaNotFound, ComingSoon, NotFound, PortalHome } from './pages'
+
+/** Routes for nav items that have no page yet → "Coming soon". */
+function comingSoonRoutes(items: readonly NavItem[]) {
+  return items
+    .filter((item) => !item.implemented)
+    .map((item) => (
+      <Route key={item.to} path={relativePath(item)} element={<ComingSoon title={item.label} />} />
+    ))
+}
 
 /**
  * Application routes. Rendered inside a router (BrowserRouter in the app, MemoryRouter in tests)
- * and inside <AuthProvider>.
+ * and inside <AuthProvider> (and the app's QueryClientProvider).
  */
 export function AppRoutes() {
   return (
@@ -16,10 +28,18 @@ export function AppRoutes() {
         <Route path="/" element={<RoleHomeRedirect />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route element={<RequireRole role="admin" />}>
-          <Route path="/admin/*" element={<AdminHome />} />
+          <Route path="/admin" element={<AppLayout area="admin" />}>
+            <Route index element={<AdminDashboardPage />} />
+            {comingSoonRoutes(ADMIN_NAV)}
+            <Route path="*" element={<AreaNotFound home="/admin" />} />
+          </Route>
         </Route>
         <Route element={<RequireRole role="member" />}>
-          <Route path="/portal/*" element={<PortalHome />} />
+          <Route path="/portal" element={<AppLayout area="member" />}>
+            <Route index element={<PortalHome />} />
+            {comingSoonRoutes(MEMBER_NAV)}
+            <Route path="*" element={<AreaNotFound home="/portal" />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

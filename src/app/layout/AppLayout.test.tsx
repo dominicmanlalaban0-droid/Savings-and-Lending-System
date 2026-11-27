@@ -1,0 +1,155 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { Session } from '@supabase/supabase-js'
+import { MemoryRouter, useLocation } from 'react-router'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { AuthContext, type AuthContextValue, type AppRole } from '@/app/auth/auth-context'
+import { AppRoutes } from '@/app/router'
+import { ADMIN_NAV, MEMBER_NAV, ORG_NAME } from './nav'
+
+beforeAll(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+})
+
+function authFor(role: AppRole): AuthContextValue {
+  return {
+    session: { user: { id: 'u1', email: `${role}@example.test` } } as Session,
+    profile: { id: 'u1', role, must_change_password: false, member_id: null },
+    role,
+    loading: false,
+    signIn: vi.fn(async () => ({ error: null })),
+    signOut: vi.fn(async () => {}),
+    changePassword: vi.fn(async () => ({ error: null })),
+  }
+}
+
+function Path() {
+  return <output data-testid="path">{useLocation().pathname}</output>
+}
+
+function renderAt(path: string, role: AppRole) {
+  const auth = authFor(role)
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthContext.Provider value={auth}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+          <Path />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  )
+  return auth
+}
+
+const sidebar = () => screen.getByRole('navigation', { name: 'Main navigation' })
+const linkLabels = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('link')
+    .map((a) => a.textContent)
+
+describe('AppLayout', () => {
+  it('admin sees the admin navigation, org name, email and sign-out', () => {
+    const auth = renderAt('/admin', 'admin')
+    expect(linkLabels(sidebar())).toEqual([
+      'Dashboard',
+      'Members',
+      'Applications',
+      'Contributions',
+      'Loans',
+      'Finance',
+      'Profit Sharing',
+      'Reports',
+      'Audit Log',
+      'Settings',
+    ])
+    expect(screen.getAllByText(ORG_NAME).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('user-email')).toHaveTextContent('admin@example.test')
+    fireEvent.click(screen.getByRole('button', { name: /sign out/i }))
+    expect(auth.signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('member sees only the member navigation', () => {
+    renderAt('/portal', 'member')
+    expect(linkLabels(sidebar())).toEqual([
+      'Dashboard',
+      'Contributions',
+      'Loans',
+      'Profit Share',
+      'Profile',
+    ])
+    expect(within(sidebar()).queryByRole('link', { name: /audit log/i })).not.toBeInTheDocument()
+    expect(screen.getByTestId('user-email')).toHaveTextContent('member@example.test')
+  })
+
+  it('highlights the active link (dashboard only on its exact path)', () => {
+    renderAt('/admin/loans', 'admin')
+    expect(within(sidebar()).getByRole('link', { name: 'Loans' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(within(sidebar()).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute(
+      'aria-current',
+    )
+  })
+
+  it.each([
+    ...ADMIN_NAV.slice(1).map((i) => ['admin', i] as const),
+    ...MEMBER_NAV.slice(1).map((i) => ['member', i] as const),
+  ])('%s nav item %o without a page renders "Coming soon"', (role, item) => {
+    renderAt(item.to, role)
+    expect(screen.getByRole('heading', { level: 1, name: item.label })).toBeInTheDocument()
+    expect(screen.getByText('Coming soon')).toBeInTheDocument()
+  })
+
+  it('unknown paths inside an area keep the shell and show not found', () => {
+    renderAt('/admin/nope', 'admin')
+    expect(sidebar()).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /page not found/i })).toBeInTheDocument()
+  })
+
+  it('mobile drawer opens from the hamburger and closes on Escape', () => {
+    renderAt('/admin', 'admin')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Open menu' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(toggle)
+    const drawer = screen.getByRole('dialog', { name: 'Navigation menu' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      linkLabels(within(drawer).getByRole('navigation', { name: 'Mobile navigation' })),
+    ).toContain('Audit Log')
+
+    fireEvent.keyDown(drawer, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('mobile drawer closes on navigate and via its close button, with role-specific items', () => {
+    renderAt('/portal', 'member')
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const drawer = screen.getByRole('dialog', { name: 'Navigation menu' })
+    expect(linkLabels(drawer)).toEqual([
+      'Dashboard',
+      'Contributions',
+      'Loans',
+      'Profit Share',
+      'Profile',
+    ])
+
+    fireEvent.click(within(drawer).getByRole('link', { name: 'Loans' }))
+    expect(screen.getByTestId('path')).toHaveTextContent('/portal/loans')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})

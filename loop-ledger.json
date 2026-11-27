@@ -1,1 +1,13 @@
-{ "goal": "S12: Member portal shell", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }
+{
+  "goal": "S12: Member portal shell",
+  "pattern": "pr-babysitter",
+  "level": "L2",
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "failure",
+      "error": "finance-auditor ESCALATE_HUMAN: members.notes readable by member; owner decided admin-only (D11)"
+    }
+  ]
+}

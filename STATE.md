@@ -14,7 +14,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S12 · attempt 1/3 · checkers: pending
+- S12 · attempt 2/3 · attempt 1: loop-verifier APPROVE, finance-auditor ESCALATE (notes visibility → D11 admin-only); builder fixing
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
@@ -63,6 +63,7 @@ _none_
 | D7 | Rounding rule | Round half-up to the centavo; splits (profit shares, schedules) use largest-remainder allocate() so parts sum exactly. | owner (session Q&A) / 2026-11-27 |
 | D8 | Receipt image upload on confirmations | Optional receipt image (Supabase Storage private bucket; owner + admin read). | owner (session Q&A) / 2026-11-27 |
 | D9 | Savings vs Contributions distinction | Total Contributions = all verified contributions; Total Savings = verified contributions − verified savings withdrawals. | owner (session Q&A) / 2026-11-27 |
+| D11 | Are `members.notes` visible to the member? | Admin-only (internal treasurer notes); enforced in DB from S12 | owner (session Q&A) / 2026-11-27 |
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List

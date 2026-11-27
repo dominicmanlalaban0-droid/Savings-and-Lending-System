@@ -1,36 +1,40 @@
-# Goal: S09 · Membership application (public)
+# Goal: S10 · Application review & account creation
 
 **Status:** IN_PROGRESS
-**Slice:** S09
+**Slice:** S10
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-27
 
 ## Objective
-Let a prospective member submit a membership application from a public page without an account. Applications are stored as `Pending`, contain no residential address, can only be inserted (never read back or changed) by anonymous users, and have basic abuse protection.
+Give admins a queue of pending membership applications to approve or reject with remarks. Approval atomically creates the `members` row (DB-generated Member ID), an auth user with a one-time temporary password, links the profile, flags `must_change_password`, and marks the application approved — all server-side in a Supabase Edge Function using the service-role key, which never reaches the browser.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_membership_applications.sql`: enum `application_status ('pending','approved','rejected')`; table `membership_applications(id uuid pk default gen_random_uuid(), full_name text not null (2–120 chars), contact_number text not null (PH-style digits/+/spaces/dashes, 7–20 chars), email text not null (basic format check, lowercased), notes text (≤ 1000 chars), status application_status not null default 'pending', submitted_at timestamptz not null default now(), reviewed_by uuid null, reviewed_at timestamptz null, review_remarks text null, member_id uuid null references members)`. **No address column.**
-- [ ] `revoke all` from anon/authenticated/service_role; anon and authenticated get INSERT only on (full_name, contact_number, email, notes) — status/review fields cannot be set by them (always 'pending'); RLS: insert policy for anon+authenticated `with check (status = 'pending' and reviewed_by is null ...)`; admin SELECT/UPDATE via `is_admin()`; no SELECT for anon/members (insert returns no row: client must use `Prefer: return=minimal`); no DELETE for anyone. `audit.attach(...)`.
-- [ ] Abuse protection (document the choice in the migration comment): DB-level rate limit — BEFORE INSERT trigger rejects a new pending application when the same lowercased email already has a pending application, and rejects when more than 20 applications were submitted in the last 10 minutes globally. pgTAP covers both.
-- [ ] pgTAP: no `%address%` column; anon insert works and lands as pending even if status/reviewed_by supplied (rejected or ignored — test which); anon cannot SELECT/UPDATE/DELETE; member cannot read applications; admin can read and update; audit row written.
-- [ ] Public page `/apply` (outside auth guards; link from `/login`): RHF + Zod form (name, contact number, email, notes), explicit note "We do not collect your home address", submit via supabase insert with `returning: 'minimal'` semantics, success screen, friendly errors (duplicate pending application, rate limited). Component tests for validation, success and error states (mocked client).
-- [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db` pass. Changed files ≤ 20; earlier migrations unedited.
+- [ ] Edge Function `supabase/functions/approve-application/index.ts` (Deno): verifies the caller's JWT and that the caller `is_admin()` (via a DB check with the caller's token, not trusting a body field); validates body `{application_id, remarks?}`; creates the auth user with `auth.admin.createUser({email, password: <crypto-random ≥ 16 chars>, email_confirm: true})`; calls a DB function to finish; returns `{member_code, email, temporary_password}` exactly once. On any failure after user creation, deletes the created auth user (compensation) so no orphan accounts remain. Service-role key read from `Deno.env` only.
+- [ ] New migration `<ts>_application_review.sql`: `public.finalize_application_approval(p_application_id uuid, p_user_id uuid, p_remarks text)` — SECURITY DEFINER, `search_path=''`, EXECUTE granted to `service_role` only; in one transaction: locks the application row, requires status pending, inserts `members` (full_name, contact_number, email from the application; status active), sets `profiles.member_id` + `must_change_password=true` for `p_user_id`, updates the application to approved with member_id. Also `public.reject_application(p_application_id uuid, p_remarks text)` callable by admins only (remarks required). After a decision, `member_id` and `status` are immutable (closes S09 note 3). Temporary password is never stored in any table.
+- [ ] Audit: member insert, profile update and application update are audited (existing triggers); the approving admin is recorded as `reviewed_by` (passed through from the verified JWT — use `request.jwt.claims` or an explicit `p_admin_id` validated as admin).
+- [ ] pgTAP: finalize as service_role creates member + links profile + approves; double approval fails; approving a rejected application fails; authenticated/anon cannot execute finalize; member cannot reject; reject requires remarks; member_id immutable after decision.
+- [ ] Admin UI `/admin/applications` (`src/features/membership/`): DataTable of applications (filter by status), Approve (ConfirmDialog → calls the function via `supabase.functions.invoke`) and Reject (FormModal with required remarks). After approval, show the temporary password once in a dialog with copy button and a warning that it won't be shown again; it is not kept in query cache/state after closing. Component tests with mocked client.
+- [ ] Edge Function test: a Deno or Vitest unit test of the function's request handling (auth rejected for non-admin, validation, compensation on finalize failure) with injected dependencies; plus, if the local edge runtime is available, a manual live check (`supabase functions serve`) recorded in the report.
+- [ ] `grep -r service_role src/` finds nothing except generated types. `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db` pass. Changed files ≤ 20; earlier migrations unedited.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Admin review queue and account creation (S10). Captcha service integration.
+- Emailing credentials (spec: admin provides them manually). Member directory/editing (S11).
 
 ## Allowed Paths
-- `supabase/migrations/*_membership_applications.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/membership/**`, `src/app/router.tsx`, `src/features/auth/LoginPage.tsx`, `src/app/**/*.test.tsx`
+- `supabase/functions/approve-application/**`, `supabase/functions/_shared/**`, `supabase/config.toml` (function config only)
+- `supabase/migrations/*_application_review.sql`, `supabase/tests/**`, `src/lib/database.types.ts`
+- `src/features/membership/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`
+- `eslint.config.js`, `tsconfig.json` (only to exclude `supabase/functions` from the Vite/TS app build if needed), `package.json`, `package-lock.json`
 
 ## Tags
-security, migration
+security
 
 ## Context
-- Spec: docs/SPEC.md §4 M2 (registration workflow; "Do not collect a complete residential address")
-- Rules: every new table → revoke all + RLS + audit.attach (docs/audit.md)
+- Spec: docs/SPEC.md §4 M2 workflow steps 3–6, §6
+- Notes: pr/S04.md (no permissive profile policies), pr/S06.md, pr/S09.md
+- Env: `export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io`. The stack was started with `-x ... edge-runtime ...`; for live function testing restart without excluding edge-runtime.
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

@@ -1,36 +1,36 @@
-# Goal: S08 · System settings
+# Goal: S09 · Membership application (public)
 
 **Status:** IN_PROGRESS
-**Slice:** S08
+**Slice:** S09
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-27
 
 ## Objective
-Store the organisation's configurable rules in one admin-only, audited `system_settings` row (currency/locale, Member ID format, default interest, allocation order, grace/penalty, reserve %) seeded with the answered decisions, and give admins a settings page to view and change them.
+Let a prospective member submit a membership application from a public page without an account. Applications are stored as `Pending`, contain no residential address, can only be inserted (never read back or changed) by anonymous users, and have basic abuse protection.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_system_settings.sql`: single-row table `system_settings` (enforced: `id boolean primary key default true check (id)`), columns: `org_name text not null`, `currency text not null default 'PHP'`, `locale text not null default 'en-PH'`, `member_code_prefix text not null default 'M-'`, `member_code_digits int not null default 6 check 4..10`, `default_interest_rate_monthly numeric(7,4) not null default 0 check >= 0 and < 100` (percent per month, D2), `default_interest_method text check in ('flat','diminishing')` (D2), `allocation_order text[] not null default '{penalty,interest,principal}'` with a check that it is a permutation of those three (D3), `grace_period_days int not null default 5 check >= 0` (D4), `penalty_enabled boolean not null default false`, `penalty_rate_monthly numeric(7,4) not null default 0 check >= 0` (D4: no penalty), `reserve_percent numeric(5,2) not null default 0 check 0..100`, `updated_at`, `updated_by uuid`. Row inserted by the migration with the D1–D7 defaults.
-- [ ] `revoke all` from anon/authenticated/service_role, then grant SELECT to authenticated and column UPDATE to authenticated; RLS: any authenticated user may SELECT (members need currency/locale), only `is_admin()` may UPDATE; no INSERT/DELETE for anyone; `audit.attach('public.system_settings')`; `updated_at`/`updated_by` set by trigger.
-- [ ] Member code generation (S04) reads prefix/digits from settings for new members (new migration may `create or replace` the generator function — do not edit the S04 migration file); existing codes unchanged; pgTAP proves a prefix change affects only new members and the format check still holds.
-- [ ] pgTAP: single row enforced (second insert fails); member can read, cannot update; anon cannot read; admin update works and is audited; invalid allocation order / negative rate / reserve > 100 rejected; DELETE impossible.
-- [ ] Admin settings page `/admin/settings` (`src/features/settings/`): loads via TanStack Query, RHF + Zod form mirroring DB checks, rates entered as decimal strings (no float math), save → update, success/error toasts or inline messages; `useSettings()` hook exported for later slices. Component tests for validation and save call (mocked supabase).
+- [ ] New migration `<ts>_membership_applications.sql`: enum `application_status ('pending','approved','rejected')`; table `membership_applications(id uuid pk default gen_random_uuid(), full_name text not null (2–120 chars), contact_number text not null (PH-style digits/+/spaces/dashes, 7–20 chars), email text not null (basic format check, lowercased), notes text (≤ 1000 chars), status application_status not null default 'pending', submitted_at timestamptz not null default now(), reviewed_by uuid null, reviewed_at timestamptz null, review_remarks text null, member_id uuid null references members)`. **No address column.**
+- [ ] `revoke all` from anon/authenticated/service_role; anon and authenticated get INSERT only on (full_name, contact_number, email, notes) — status/review fields cannot be set by them (always 'pending'); RLS: insert policy for anon+authenticated `with check (status = 'pending' and reviewed_by is null ...)`; admin SELECT/UPDATE via `is_admin()`; no SELECT for anon/members (insert returns no row: client must use `Prefer: return=minimal`); no DELETE for anyone. `audit.attach(...)`.
+- [ ] Abuse protection (document the choice in the migration comment): DB-level rate limit — BEFORE INSERT trigger rejects a new pending application when the same lowercased email already has a pending application, and rejects when more than 20 applications were submitted in the last 10 minutes globally. pgTAP covers both.
+- [ ] pgTAP: no `%address%` column; anon insert works and lands as pending even if status/reviewed_by supplied (rejected or ignored — test which); anon cannot SELECT/UPDATE/DELETE; member cannot read applications; admin can read and update; audit row written.
+- [ ] Public page `/apply` (outside auth guards; link from `/login`): RHF + Zod form (name, contact number, email, notes), explicit note "We do not collect your home address", submit via supabase insert with `returning: 'minimal'` semantics, success screen, friendly errors (duplicate pending application, rate limited). Component tests for validation, success and error states (mocked client).
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db` pass. Changed files ≤ 20; earlier migrations unedited.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Using the settings in loan/interest code (S19+), penalty logic (D4: none), profit settings beyond reserve % (S31).
+- Admin review queue and account creation (S10). Captcha service integration.
 
 ## Allowed Paths
-- `supabase/migrations/*_system_settings.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/settings/**`, `src/app/router.tsx`, `src/app/pages.tsx`, `src/app/layout/nav.ts`
+- `supabase/migrations/*_membership_applications.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/membership/**`, `src/app/router.tsx`, `src/features/auth/LoginPage.tsx`, `src/app/**/*.test.tsx`
 
 ## Tags
-money, migration
+security, migration
 
 ## Context
-- Spec: docs/SPEC.md §3 A, §4 M4/M7, §8 (System Settings)
-- Decisions: D1, D2, D3, D4, D7 in STATE.md; S04/S05 notes in pr/S04.md, pr/S05.md (revoke all + audit.attach on every new table)
+- Spec: docs/SPEC.md §4 M2 (registration workflow; "Do not collect a complete residential address")
+- Rules: every new table → revoke all + RLS + audit.attach (docs/audit.md)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

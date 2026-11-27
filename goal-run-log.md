@@ -13,3 +13,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-27: S05 Audit log — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`0fcb291`)
 - 2026-11-27: S06 Authentication & role routing — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`1560646`)
 - 2026-11-27: S07 App shell & dashboard framework — built, loop-verifier APPROVE, finance-auditor n/a, goal-verifier PASS → Done (`137eb0e`)
+- 2026-11-27: S08 System settings — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`a493ed8`)

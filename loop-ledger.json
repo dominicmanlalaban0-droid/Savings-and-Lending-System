@@ -1,1 +1,6 @@
-{ "goal": "S08: System settings", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }
+{
+  "goal": "S09: Membership application (public)",
+  "pattern": "pr-babysitter",
+  "level": "L2",
+  "attempts": []
+}

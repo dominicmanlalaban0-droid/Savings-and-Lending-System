@@ -23,16 +23,55 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            [_ in never]: never
+            "members": {
+                  Row: {
+                    "contact_number": string | null,"created_at": string,"date_joined": string,"email": string | null,"full_name": string,"id": string,"member_code": string,"notes": string | null,"status": Database["public"]['Enums']["member_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_number"?: string | null,"created_at"?: string,"date_joined"?: string,"email"?: string | null,"full_name": string,"id"?: string,"member_code"?: string,"notes"?: string | null,"status"?: Database["public"]['Enums']["member_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "contact_number"?: string | null,"created_at"?: string,"date_joined"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"member_code"?: string,"notes"?: string | null,"status"?: Database["public"]['Enums']["member_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"id": string,"member_id": string | null,"must_change_password": boolean,"role": Database["public"]['Enums']["app_role"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id": string,"member_id"?: string | null,"must_change_password"?: boolean,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"member_id"?: string | null,"must_change_password"?: boolean,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profiles_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "current_member_id":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           }
           }
           Enums: {
-            [_ in never]: never
+            "app_role": "admin"|"member","member_status": "active"|"inactive"|"suspended"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -152,7 +191,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            
+            "app_role": ["admin", "member"],"member_status": ["active", "inactive", "suspended"]
           }
         }
 } as const

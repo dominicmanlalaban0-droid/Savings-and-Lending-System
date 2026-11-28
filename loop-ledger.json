@@ -1,6 +1,1 @@
-{
-  "goal": "S15: Member payment confirmation submission",
-  "pattern": "pr-babysitter",
-  "level": "L2",
-  "attempts": []
-}
+{ "goal": "S16: Verification queue", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }

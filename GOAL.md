@@ -1,39 +1,39 @@
-# Goal: S15 · Member payment confirmation submission
+# Goal: S16 · Verification queue
 
 **Status:** IN_PROGRESS
-**Slice:** S15
+**Slice:** S16
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-28
 
 ## Objective
-Let a member tell the treasurer "I paid my contribution" by submitting a payment confirmation (amount, date, method, reference number, optional receipt image per D8). Submissions are `Pending` and have zero effect on any balance or official total until an admin verifies them (S16).
+Give the treasurer a queue of pending member payment confirmations. Verifying one creates the verified contribution and its approved ledger receipt atomically (reusing S14's posting rules) and stamps Verified By / Verification Date; rejecting records remarks and has no financial effect. A submission can be decided exactly once, and the dashboard shows the real count of pending confirmations.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_payment_submissions.sql`: table `contribution_payment_submissions(id uuid pk, submission_code text unique 'PS-000001', member_id uuid not null references members, amount_centavos bigint not null check (> 0 and <= 1e14), paid_on date not null check (paid_on <= current_date + 1), payment_method payment_method not null, reference_no text, account_hint uuid null references financial_accounts (where the member says they paid), member_note text ≤ 500, receipt_path text null, status contribution_status not null default 'pending', reviewed_by uuid, reviewed_at timestamptz, review_remarks text, contribution_id uuid null unique references contributions, submitted_by uuid not null default auth.uid(), submitted_at timestamptz default now())`.
-- [ ] Member submits via `public.submit_contribution_payment(...)` (SECURITY DEFINER, `search_path=''`, EXECUTE to authenticated only): member_id is derived from the caller's profile (never from input); caller must be an active member (D13: contributions need active); status forced `pending`. Direct INSERT/UPDATE/DELETE revoked from authenticated/service_role. RLS: member SELECTs only own submissions; admin SELECTs all; anon none. `audit.attach`. Submissions are never deleted; members cannot edit after submit.
-- [ ] Zero balance effect: no ledger row and no contributions row is created on submit. pgTAP proves `account_balances`, `member_contribution_totals` and ledger row counts are byte-identical before and after several submissions.
-- [ ] D8 optional receipt image: private Storage bucket `payment-receipts` (migration creates bucket with `public=false`, size limit ≤ 5 MB, mime jpeg/png/webp/pdf). Storage RLS on `storage.objects`: a member may INSERT/SELECT only objects under `<auth.uid()>/...`; admins may SELECT all; no one may UPDATE/DELETE via API. `receipt_path` must start with the caller's uid prefix (checked in the function).
-- [ ] pgTAP: member A submits → pending row with A's member_id even if another id is attempted; inactive/suspended member cannot submit; anon cannot submit; member B cannot read A's submission; admin reads all; member cannot update/delete; amount bounds; receipt_path with another user's prefix rejected; storage policies exist and restrict by prefix; audit row written; zero-effect proof above.
-- [ ] Member UI `/portal/payments/new` + list `/portal/payments` (`src/features/payments/`): RHF + Zod form (amount pesos string → `fromPesos`, paid on, method, reference no., optional fund location, note, optional file ≤ 5 MB of allowed types uploaded to `payment-receipts/<uid>/<uuid>.<ext>` before calling the RPC), shows own submissions with StatusBadge (Pending/Verified/Rejected) and a clear "Pending — not yet counted in your totals" label. Component tests with mocked client (payload, file validation, pending label).
-- [ ] Isolation script extended: member cannot read the other member's submissions or receipt objects.
+- [ ] New migration `<ts>_verification_queue.sql`: `public.verify_payment_submission(p_submission_id uuid, p_account_id uuid, p_txn_date date default null, p_remarks text default null)` — admin-only SECURITY DEFINER (`search_path=''`). In one transaction: lock the submission `FOR UPDATE`, require `pending`, require the member to be active (D13: contributions need active; if not, error telling admin to reject), create the verified contribution + approved ledger row using the same internal posting path as `record_contribution` (refactor into a shared internal function in this migration via `create or replace` if needed — do not edit the S14 migration file), link `contribution_id`, set status verified, `reviewed_by`/`reviewed_at`. Amount/member come from the submission (not parameters); fund location = `p_account_id` (default to the member's `account_hint` if null), txn date defaults to `paid_on`.
+- [ ] `public.reject_payment_submission(p_submission_id uuid, p_remarks text)` — admin-only; remarks required (non-whitespace via `[[:space:]]` regex); status rejected; no contribution/ledger row; audited.
+- [ ] Double-verify impossible: second verify/reject on the same submission fails; concurrent verify attempts serialise on the row lock (pgTAP sequential proof + documented reasoning).
+- [ ] Contribution and ledger row from verification carry `source_table/source_id` per S14 rules; S14 orphan guard and D12 rules remain satisfied (contribution is an inflow).
+- [ ] View or RPC `pending_payment_confirmations_count()` (admin-only) used by the admin dashboard KPI "Pending Payment Confirmations" (replace the placeholder value in `useAdminDashboard` with a real query; other KPIs stay placeholders).
+- [ ] pgTAP: verify → exactly one verified contribution + one approved ledger row with the submission's amount/member, account balance and member totals increase by exactly the amount; reject → zero effect (snapshot compare); double verify / verify-after-reject / reject-after-verify fail; member/anon cannot call either function; remarks required for reject; inactive member verify fails; reviewed_by/at stamped; audit rows written.
+- [ ] Admin UI `/admin/payments` (`src/features/payments/`): pending queue DataTable (member, amount via formatPHP, paid on, method, reference, receipt link via a signed URL from storage for admins), Verify (FormModal: fund location default = hint, txn date, remarks → ConfirmDialog) and Reject (remarks required). Status filter for history. Component tests with mocked client.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20; earlier migrations unedited.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Admin verification queue (S16). Loan repayment submissions (S23).
+- Member-facing history/summary pages (S17). Reversal of verified contributions (S18). Loan repayment verification (S23).
 
 ## Allowed Paths
-- `supabase/migrations/*_payment_submissions.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/payments/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_verification_queue.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/payments/**`, `src/features/dashboard/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
-money, security, migration
+money
 
 ## Context
-- Spec: docs/SPEC.md §4 M3 (IMPORTANT), §5
-- Decisions: D1, D8 (optional receipt image, private bucket), D9, D13
-- Prior notes: pr/S13.md, pr/S14.md
+- Spec: docs/SPEC.md §4 M3 IMPORTANT rules, M1 (Pending Payment Confirmations)
+- Decisions: D1, D9, D12, D13
+- Prior: pr/S13.md, pr/S14.md, pr/S15.md (review trigger, storage)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

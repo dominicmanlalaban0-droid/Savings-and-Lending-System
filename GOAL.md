@@ -1,39 +1,38 @@
-# Goal: S19 · Interest engine (daily accrual on outstanding principal)
+# Goal: S20 · Loan application
 
 **Status:** IN_PROGRESS
-**Slice:** S19
+**Slice:** S20
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-28
 
 ## Objective
-Implement the pure, exact loan-calculation engine for the owner's revised method (D2/D3/D14–D17): simple interest accrues daily on the current outstanding principal using a configurable day-count convention; accrued interest is rounded half-up to the centavo only at posting with the residual carried forward; every payment goes to accrued interest first, then principal; future interest is computed on the new principal. Also align `system_settings` with the revised decisions.
+Let a member apply for a loan from the portal (and let an admin create one on a member's behalf). Applications create a `loans` row in status `Pending`; the loan status machine (spec M4 statuses) is enforced in the database so only valid transitions can ever happen. Under revised D2 a loan is a principal + monthly rate on outstanding principal (no flat/amortization schedule); the term is for reminders only.
 
 ## Acceptance Criteria
-- [ ] `src/lib/loans/` (pure TS, no I/O, BigInt rational arithmetic only — no `number` math on money or rates): types `Rate` (exact decimal string → {num, den}), `DayCountConvention = 'actual_days_in_month' | 'actual_365' | 'thirty_day'`, `LoanState {principal, unpaidInterest, carry (rational), accruedFrom (ISO date)}`.
-- [ ] `accrueExact(principal, monthlyRate, from, to, convention)` → exact rational interest for days in [from, to): `actual_days_in_month` = monthlyRate ÷ daysInMonth(day) per day (default, D14); `actual_365` = monthlyRate × 12 ÷ 365 per day; `thirty_day` = monthlyRate ÷ 30 per day. Each convention documented in a module header comment with a worked example. from > to throws; from == to → 0.
-- [ ] `postPayment(state, date, amount, rate, convention)` → `{interestPosted, interestPaid, principalPaid, newState}`: interestPosted = roundHalfUp(accrueExact(...) + carry); carry := exact − posted; owed interest = unpaidInterest + interestPosted; interestPaid = min(amount, owed); principalPaid = amount − interestPaid; reject amount ≤ 0 and amount > owed interest + principal (D3 overpayment). Supports multiple payments on the same date (second posting accrues 0 days). Payment date before `accruedFrom` throws.
-- [ ] `quote(state, date, rate, convention)` → `{interestDue, principal, payoff}` without mutating; `replay(release, principal, events[])` → final state + per-event rows (used for audit/recalculation); invariants: Σ interestPaid + Σ principalPaid = Σ payments; principal never negative; Fully Paid exactly when principal = 0 and unpaid interest = 0.
-- [ ] `reminderDueDates(releaseDate, termMonths)` → monthly due dates starting one month after release (clamped to month end) — documented as reminders/monitoring only, not used for interest.
-- [ ] **Golden fixtures**: `docs/fixtures/loan-golden.json` (computed by the independent exact-fraction reference `docs/fixtures/loan-golden-reference.py`, default convention) — a Vitest test replays F1, F2, F3 and asserts every field of every event exactly (interest_posted, interest_paid, principal_paid, unpaid_interest, principal_after, carry, payoff_quote). Do not edit the fixture files.
-- [ ] fast-check properties: allocation identity (paid parts sum to payment); principal monotonic non-increasing; splitting one period into two postings with zero payments in between changes total posted interest by at most… (assert exact equality of total exact accrual, and posted totals equal round of total exact ± carry semantics — define and test the exact invariant: Σ posted + final carry = Σ exact accrual); conventions agree on a full calendar month for `actual_days_in_month` (= monthly rate exactly); no float use (source-scan test like S03).
-- [ ] New migration `<ts>_loan_settings.sql` (do not edit S08's): add `member_interest_rate_monthly numeric(7,4) not null default 5`, `nonmember_interest_rate_monthly numeric(7,4) not null default 10`, `day_count_convention text not null default 'actual_days_in_month'` (check in the three values), `interest_compounding boolean not null default false check (not interest_compounding)` (D17); replace the S08 `default_interest_method` check to allow only `'daily_outstanding'` and set it; keep `default_interest_rate_monthly` in sync or deprecate it with a comment. Audited (existing trigger). pgTAP for new columns/checks; settings UI (S08 page) updated to edit the new fields (rates as decimal strings) with tests.
+- [ ] New migration `<ts>_loans.sql`: enum `loan_status ('pending','approved','released','active','partially_paid','fully_paid','overdue','rejected')`; table `loan_applications(id uuid pk, application_code 'LA-000001', member_id uuid not null references members, requested_amount_centavos bigint not null check (> 0 and <= 1e14), requested_term_months int not null check 1..120, purpose text not null (≤ 500), submitted_by uuid not null, submitted_by_admin boolean not null default false, submitted_at timestamptz default now())` and `loans(id uuid pk, loan_code 'LN-000001', application_id uuid unique not null references loan_applications, member_id uuid not null references members, status loan_status not null default 'pending', principal_centavos bigint null (set at approval), monthly_rate_percent numeric(7,4) null (set at approval; default member rate from settings, D2), day_count_convention text null (snapshot from settings at approval, D14), term_months int null, loan_date date null (release), due_date date null (last reminder date), reviewed_by uuid, reviewed_at, review_remarks text, released_by uuid, released_at, created_at, updated_at)`. M4 fields: Loan ID, Member ID, Borrower (via member join view), Loan Amount, Loan Date, Interest Rate, Interest Calculation Method (constant `daily_outstanding` exposed in view), Loan Term, Due Date, Repayment Schedule (reminder dates, later), Principal/Interest Balance & Total Outstanding (derived in S24), Status.
+- [ ] Status machine trigger (all roles incl. owner): pending→approved|rejected; approved→released; released→active; active→partially_paid|fully_paid|overdue; partially_paid→partially_paid|fully_paid|overdue; overdue→partially_paid|fully_paid|active; rejected and fully_paid are terminal; any other transition raises. Approval-time fields immutable once approved; no DELETE/TRUNCATE ever.
+- [ ] `public.submit_loan_application(p_amount_centavos, p_term_months, p_purpose)` — member-only (caller's member_id derived from profile; must be active member, D16 members only; D5 no amount/count limits) creates application + pending loan atomically. `public.admin_create_loan_application(p_member_id, ...)` — admin-only equivalent with `submitted_by_admin = true`. SECURITY DEFINER, `search_path=''`. Direct writes revoked from authenticated/service_role. RLS: member reads own applications/loans; admin reads all; anon none. `audit.attach` both tables.
+- [ ] View `loan_details` (security_invoker): loan + application + member code/name + `interest_method = 'daily_outstanding'`.
+- [ ] pgTAP: member submits → pending loan with own member_id (cannot specify another); inactive member rejected; admin can create on behalf; every valid transition allowed and every invalid one rejected (table-driven); terminal states; no delete; member A cannot read B's loans; anon none; audit rows; pending loan has no ledger effect (balances snapshot unchanged).
+- [ ] UI: member `/portal/loans/apply` (RHF + Zod: amount pesos → fromPesos, term months, purpose) and `/portal/loans` list of own applications/loans with StatusBadge; admin `/admin/loans` list (DataTable, status filter) + "New application for member" FormModal. Component tests (mocked client).
+- [ ] Isolation script: member cannot read the other's loans/applications.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Loan tables, applications, release, repayment posting in DB (S20–S24). Non-member borrowers (D16). Penalties (D4: none).
+- Approve/reject (S21), release (S22), repayments (S23/S24), overdue job (S25), loan detail views (S26). Non-member borrowers (D16).
 
 ## Allowed Paths
-- `src/lib/loans/**`, `docs/fixtures/**` (read-only — do not modify), `supabase/migrations/*_loan_settings.sql`, `supabase/tests/**`, `src/lib/database.types.ts`, `src/features/settings/**`
+- `supabase/migrations/*_loans.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/loans/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
 money, migration
 
 ## Context
-- Spec: docs/SPEC.md §4 M4/M5, §11
-- Decisions: D1, D2 (revised), D3, D4, D7, D14, D15, D16, D17 in STATE.md
-- Money primitives: `src/lib/money.ts` (`roundHalfUp`, `parseRate`), `src/lib/dates.ts`
+- Spec: docs/SPEC.md §4 M4 workflow 1–2, §5
+- Decisions: D1, D2 (revised), D5 (no limits), D14, D16 (members only), D17
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

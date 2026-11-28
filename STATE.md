@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T14:41:00Z (build-loop: S28 done)
+Last run: 2026-11-28T14:56:45Z (build-loop: S29 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -16,11 +16,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S29 · attempt 1/3 · checkers: pending
+- S30 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S29 · Reconciliation
+- S30 · Dashboard KPIs & charts on real data
 
 ## Blocked
 
@@ -62,6 +62,7 @@ _none_
 - S26 · Loan views (admin & member) · `cab542b` · verified 2026-11-28 · pr/S26.md
 - S27 · Receipts, disbursements, deposits, withdrawals · `1a2569b` · verified 2026-11-28 · pr/S27.md
 - S28 · Fund transfers · `15556d5` · verified 2026-11-28 · pr/S28.md
+- S29 · Reconciliation · `82e25c0` · verified 2026-11-28 · pr/S29.md
 
 
 ## Escalated (human required)

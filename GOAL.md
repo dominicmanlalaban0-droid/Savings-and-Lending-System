@@ -1,37 +1,43 @@
-# Goal: S29 · Reconciliation
+# Goal: S30 · Dashboard KPIs & charts on real data
 
 **Status:** IN_PROGRESS
-**Slice:** S29
+**Slice:** S30
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-28
 
 ## Objective
-Let the treasurer record the actual counted cash or bank/e-wallet statement balance for a fund location on a date, see the variance against the ledger balance as of that date, and keep an immutable reconciliation history (spec §11: "Financial balances reconcile with actual funds").
+Replace the remaining admin dashboard placeholders with real figures and charts for every spec M1 indicator, computed in SQL from verified/approved data only, and cross-checked by tests against seeded fixtures.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_reconciliation.sql` (no edits to earlier migrations): `account_balance_as_of(p_account_id, p_as_of date) → numeric` (Σ approved in − out with `txn_date ≤ p_as_of`, exact); table `account_reconciliations(id uuid pk, recon_code 'RC-000001', account_id, as_of_date date (≤ Manila today), counted_balance_centavos bigint (may be ≥ 0; check ≤ 1e14·1000 sane bound), ledger_balance_centavos numeric (snapshot at record time), variance_centavos numeric generated = counted − ledger, notes text, status ('reconciled' when variance = 0 else 'variance'), recorded_by, recorded_at, supersedes_id null unique (a later re-count for the same account/date links to the earlier one; history kept))`; immutable (no UPDATE/DELETE/TRUNCATE for any role incl. owner); RLS admin-only; audited.
-- [ ] `public.record_reconciliation(p_account_id, p_as_of, p_counted_centavos, p_notes)` admin-only SECURITY DEFINER (`search_path=''`): snapshots the ledger balance as of the date, computes variance, links `supersedes_id` to the latest prior record for the same account+date. Notes required when variance ≠ 0. Does **not** post any ledger entry (corrections are made separately via S27 adjustments/receipts/disbursements — document).
-- [ ] View `latest_reconciliations` (security_invoker, admin): latest record per account with current ledger balance and "changed since reconciliation" flag (ledger as-of date recomputed ≠ snapshot, e.g. back-dated entries).
-- [ ] pgTAP: balance-as-of excludes pending/rejected and later-dated rows, includes reversals; variance sign; zero variance → reconciled; notes required on variance; re-count supersedes and both rows remain; immutability incl. owner; member/anon denied; no ledger rows created; audit rows; back-dated approved entry after reconciliation flips "changed since" flag.
-- [ ] UI `/admin/finance/reconciliation`: per-account cards (current ledger balance, last reconciliation date/variance badge), "Reconcile" FormModal (date, counted amount pesos → fromPesos, notes), history DataTable. Component tests.
+- [ ] New migration `<ts>_dashboard_metrics.sql`: admin-only STABLE SECURITY DEFINER (`search_path=''`) RPC `admin_dashboard_metrics(p_as_of date default Manila today)` returning exact (text/numeric) values for:
+  - Total Members; Active Members;
+  - Total Contributions (Σ verified contributions net of reversals, D9); Total Savings (contributions − withdrawals, D9);
+  - Total Loans Released (Σ principal of loans with status in released/active/partially_paid/overdue/fully_paid);
+  - Outstanding Loan Principal (Σ `loan_state.principal_outstanding` over open loans); Outstanding Interest (Σ over open loans of posted-unpaid interest + interest accrued to `p_as_of`, consistent with `loan_quote`, rounding per loan per D15);
+  - Total Collections (Σ verified contributions [kind=contribution, net of reversals] + Σ verified loan repayments; document definition);
+  - Available Funds (Σ approved balances of active accounts); Cash Balance / Bank Balance / E-Wallet Balance (by `account_type`; `other` included only in Available Funds);
+  - Pending Payment Confirmations (pending contribution submissions + pending loan repayment submissions); Pending Loan Applications (loans in `pending`).
+- [ ] Admin-only RPC `admin_dashboard_series(p_year int)` returning monthly rows (1–12) for: contributions (verified, net), loan releases (Σ principal by loan_date), loan repayments (Σ verified repayments by paid_on, split interest/principal from allocations), member growth (new members by date_joined + cumulative); plus `loan_portfolio` (count + outstanding principal by status) and `fund_distribution` (balance by account). Transfers never counted as collections/income.
+- [ ] pgTAP: each metric equals an independently computed expected value over a deterministic fixture built in the test (contributions incl. a reversal and a withdrawal; pending submissions; loans in several statuses with repayments; transfers; pending/rejected ledger rows that must be excluded); Outstanding Interest equals Σ `loan_quote` interest for the same date; member/anon denied.
+- [ ] UI: `useAdminDashboard` uses the RPCs (no placeholders remain; remove the "sample data" subtitle); all 14 M1 StatCards + 6 charts (monthly contributions, monthly loan releases, monthly loan repayments, loan portfolio performance, fund distribution, member growth) with a year selector; money from text → bigint → `formatPHP`; chart values derived without float error (convert centavos → pesos for chart axis only via BigInt division with documented display rounding). Component tests with mocked RPC data assert each label/value.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Auto-posting variance adjustments; bank statement import.
+- Profit sharing (S31+), reports/export (S34+), member dashboard (done in S12/S17/S24/S26).
 
 ## Allowed Paths
-- `supabase/migrations/*_reconciliation.sql`, `supabase/tests/**` (new file), `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/finance/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_dashboard_metrics.sql`, `supabase/tests/**` (new file), `src/lib/database.types.ts`
+- `src/features/dashboard/**`, `src/app/**/*.test.tsx`, `src/App.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
-money, migration
+money
 
 ## Context
-- Spec: docs/SPEC.md §4 M6 (Account reconciliation), §11
-- Decisions: D1, D12
-- Prior: pr/S13, S27, S28
+- Spec: docs/SPEC.md §4 M1
+- Decisions: D1, D6, D9, D15
+- Prior: pr/S14–S18 (contributions/reversals), S22–S25 (loans), S27–S29 (finance)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

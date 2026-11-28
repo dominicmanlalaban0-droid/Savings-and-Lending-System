@@ -16,6 +16,8 @@
 // not writable; record/verify/reject repayment RPCs are admin-only; the admin queue embeds work.
 // S22: release_loan is admin-only; loan_reminder_schedule / loan_state are own-rows-only and
 // never writable through the API.
+// S24: loan_balances / loan_statement are own-rows-only and not writable; loan_quote() quotes the
+// caller's own loan and refuses another member's (42501); anon can neither read nor quote.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -507,6 +509,57 @@ async function main() {
     )
   }
 
+  // S24 · balances / statement views: own rows only; quotes only of own loans.
+  for (const [i, me] of sessions.entries()) {
+    const other = sessions[1 - i]
+    const who = me.email.split('@')[0]
+    me.balances = await me.client
+      .from('loan_balances')
+      .select('loan_id, member_id, principal_outstanding_centavos::text')
+    check(
+      `${who}: loan_balances → only own loans`,
+      !me.balances.error &&
+        me.balances.data.every((r) => r.member_id === me.memberId) &&
+        // member.one has the seeded released loan, so the check is not vacuous for them.
+        (me.email !== MEMBERS[0] || me.balances.data.length > 0),
+      me.balances.error?.message ?? JSON.stringify(me.balances.data),
+    )
+    const statement = await me.client.from('loan_statement').select('repayment_id, member_id')
+    check(
+      `${who}: loan_statement → only own rows`,
+      !statement.error &&
+        statement.data.every((r) => r.member_id === me.memberId) &&
+        (me.email !== MEMBERS[0] || statement.data.length > 0),
+      statement.error?.message ?? JSON.stringify(statement.data),
+    )
+    const otherBalances = await me.client
+      .from('loan_balances')
+      .select('loan_id')
+      .eq('member_id', other.memberId)
+    check(
+      `${who}: other member's balances hidden`,
+      !otherBalances.error && otherBalances.data.length === 0,
+      otherBalances.error?.message ?? `${otherBalances.data?.length} rows`,
+    )
+    const write = await me.client.from('loan_balances').insert({ loan_id: me.memberId })
+    check(`${who}: loan_balances insert refused`, Boolean(write.error), 'inserted')
+  }
+  const ownLoan = sessions[0].balances.data?.[0]?.loan_id
+  const ownQuote = await sessions[0].client
+    .rpc('loan_quote', { p_loan_id: ownLoan })
+    .select('payoff_centavos::text')
+  check(
+    'member.one: quotes own released loan',
+    !ownQuote.error && ownQuote.data?.length === 1,
+    ownQuote.error?.message ?? JSON.stringify(ownQuote.data),
+  )
+  const foreignQuote = await sessions[1].client.rpc('loan_quote', { p_loan_id: ownLoan })
+  check(
+    "member.two: cannot quote member.one's loan",
+    foreignQuote.error?.code === '42501',
+    foreignQuote.error?.code ?? `returned ${JSON.stringify(foreignQuote.data)}`,
+  )
+
   check(
     'the two members have distinct member ids',
     Boolean(sessions[0].memberId) && sessions[0].memberId !== sessions[1].memberId,
@@ -642,6 +695,8 @@ async function main() {
     'loan_repayments',
     'repayment_allocations',
     'loan_repayment_submissions',
+    'loan_balances',
+    'loan_statement',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -650,6 +705,9 @@ async function main() {
       `${r.data?.length} rows`,
     )
   }
+
+  const anonQuote = await anon.rpc('loan_quote', { p_loan_id: ownLoan })
+  check('anon: cannot call loan_quote', Boolean(anonQuote.error), JSON.stringify(anonQuote.data))
 
   const anonList = await anon.storage.from('payment-receipts').list(sessions[0].userId)
   check(

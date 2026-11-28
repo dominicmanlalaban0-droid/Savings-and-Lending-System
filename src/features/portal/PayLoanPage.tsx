@@ -10,7 +10,9 @@ import { Card } from '@/components/ui/cards'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { Field, TEXTAREA_CLASS } from '@/features/loans/ApplyLoanPage'
+import { LoanBalancesSection } from '@/features/loans/LoanBalancesSection'
 import { fetchLoan, loadClient, type GetClient } from '@/features/loans/loans'
+import { isReleasedStatus } from '@/features/loans/release'
 import {
   fetchRepaymentSubmissions,
   isPayableStatus,
@@ -273,6 +275,9 @@ export function PayLoanPage({
             <p className="text-sm text-muted-foreground">{NOT_PAYABLE}</p>
           )}
         </Card>
+        {isReleasedStatus(l.status) ? (
+          <LoanBalancesSection loanId={l.id} getClient={getClient} />
+        ) : null}
         <Card className="flex flex-col gap-3 p-4 sm:p-6">
           <h2 className="font-semibold">My repayment confirmations</h2>
           {submissions.isError ? (

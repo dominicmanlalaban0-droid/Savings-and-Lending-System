@@ -4,10 +4,13 @@ import { Card, StatCard } from '@/components/ui/cards'
 import { formatDateJoined, loadClient, type GetClient } from '@/features/members/members'
 import { formatExactPHP, ZERO_TOTALS, type TotalsFigures } from '@/features/contributions/summaries'
 import { formatPHP } from '@/lib/money'
-import { useMyContributionTotals, useMyMember } from './hooks'
+import { ZERO_LOAN_TOTALS, type MyLoanTotals } from '@/features/loans/balances'
+import { useMyContributionTotals, useMyLoanTotals, useMyMember } from './hooks'
 import {
   CONTRIBUTIONS_NOTE,
+  LOAN_TOTALS_NOTE,
   LOANS_NOTE,
+  MY_LOAN_TOTALS_LOAD_FAILED,
   MY_MEMBER_LOAD_FAILED,
   MY_MEMBER_NOT_LINKED,
   MY_TOTALS_LOAD_FAILED,
@@ -54,7 +57,7 @@ export function PortalDashboardPage({
   summary = PLACEHOLDER_PORTAL_SUMMARY,
 }: {
   getClient?: GetClient
-  /** Loan/transaction figures are placeholders until S26 / S33 provide verified-only totals. */
+  /** Next payment / transactions are placeholders until S26 / S33. */
   summary?: PortalSummary
 }) {
   const s = summary
@@ -63,6 +66,10 @@ export function PortalDashboardPage({
   const totals = useMyContributionTotals(getClient)
   const money = (pick: (t: TotalsFigures) => bigint) =>
     totals.isError ? '—' : formatExactPHP(pick(totals.data ?? ZERO_TOTALS))
+  // Real since S24: own open loans, verified repayments only, interest due as of today.
+  const loanTotals = useMyLoanTotals(getClient)
+  const loanFigure = (pick: (t: MyLoanTotals) => string) =>
+    loanTotals.isError ? '—' : pick(loanTotals.data ?? ZERO_LOAN_TOTALS)
   return (
     <>
       <PageHeader
@@ -83,6 +90,11 @@ export function PortalDashboardPage({
             {MY_TOTALS_LOAD_FAILED}
           </p>
         ) : null}
+        {loanTotals.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            {MY_LOAN_TOTALS_LOAD_FAILED}
+          </p>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard
             label="Total Contributions"
@@ -98,18 +110,21 @@ export function PortalDashboardPage({
           />
           <StatCard
             label="Active Loans"
-            value={countFormat.format(s.activeLoans)}
-            hint={LOANS_NOTE}
+            value={loanFigure((t) => countFormat.format(t.activeLoans))}
+            hint={LOAN_TOTALS_NOTE}
+            loading={loanTotals.isPending}
           />
           <StatCard
             label="Outstanding Principal"
-            value={formatPHP(s.outstandingPrincipal)}
-            hint={LOANS_NOTE}
+            value={loanFigure((t) => formatExactPHP(t.outstandingPrincipal))}
+            hint={LOAN_TOTALS_NOTE}
+            loading={loanTotals.isPending}
           />
           <StatCard
             label="Outstanding Interest"
-            value={formatPHP(s.outstandingInterest)}
-            hint={LOANS_NOTE}
+            value={loanFigure((t) => formatExactPHP(t.outstandingInterest))}
+            hint={LOAN_TOTALS_NOTE}
+            loading={loanTotals.isPending}
           />
           <StatCard
             label="Next Payment Due"

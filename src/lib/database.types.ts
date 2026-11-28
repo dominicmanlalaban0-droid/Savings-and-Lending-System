@@ -291,6 +291,12 @@ isOneToOne: false
       foreignKeyName: "loan_reminder_schedule_loan_id_fkey"
       columns: ["loan_id"]
 isOneToOne: false
+      referencedRelation: "loan_balances"
+      referencedColumns: ["loan_id"]
+    },{
+      foreignKeyName: "loan_reminder_schedule_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
       referencedRelation: "loan_details"
       referencedColumns: ["id"]
     },{
@@ -329,6 +335,12 @@ isOneToOne: false
       foreignKeyName: "loan_repayment_submissions_loan_id_fkey"
       columns: ["loan_id"]
 isOneToOne: false
+      referencedRelation: "loan_balances"
+      referencedColumns: ["loan_id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
       referencedRelation: "loan_details"
       referencedColumns: ["id"]
     },{
@@ -355,6 +367,12 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "loan_repayments"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_repayment_fk"
+      columns: ["repayment_id"]
+isOneToOne: true
+      referencedRelation: "loan_statement"
+      referencedColumns: ["repayment_id"]
     },{
       foreignKeyName: "loan_repayment_submissions_reviewed_by_fkey"
       columns: ["reviewed_by"]
@@ -399,6 +417,12 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "financial_transactions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_balances"
+      referencedColumns: ["loan_id"]
     },{
       foreignKeyName: "loan_repayments_loan_id_fkey"
       columns: ["loan_id"]
@@ -456,6 +480,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "loan_state_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: true
+      referencedRelation: "loan_balances"
+      referencedColumns: ["loan_id"]
+    },{
       foreignKeyName: "loan_state_loan_id_fkey"
       columns: ["loan_id"]
 isOneToOne: true
@@ -633,6 +663,12 @@ isOneToOne: true
       foreignKeyName: "repayment_allocations_loan_id_fkey"
       columns: ["loan_id"]
 isOneToOne: false
+      referencedRelation: "loan_balances"
+      referencedColumns: ["loan_id"]
+    },{
+      foreignKeyName: "repayment_allocations_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
       referencedRelation: "loan_details"
       referencedColumns: ["id"]
     },{
@@ -647,6 +683,12 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "loan_repayments"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "repayment_allocations_repayment_id_fkey"
+      columns: ["repayment_id"]
+isOneToOne: true
+      referencedRelation: "loan_statement"
+      referencedColumns: ["repayment_id"]
     }
                   ]
                 },"system_settings": {
@@ -736,6 +778,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"loan_balances": {
+                  Row: {
+                    "interest_paid_centavos": number | null,"interest_posted_centavos": number | null,"last_posted_on": string,"loan_code": string,"loan_date": string | null,"loan_id": string,"member_id": string,"principal_centavos": number | null,"principal_outstanding_centavos": number,"principal_paid_centavos": number | null,"repayment_count": number | null,"status": Database["public"]['Enums']["loan_status"],"total_paid_centavos": number | null,"unpaid_interest_posted_centavos": number
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "loans_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "loans_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"loan_details": {
                   Row: {
                     "application_code": string,"application_id": string,"borrower_name": string,"created_at": string,"day_count_convention": string | null,"due_date": string | null,"id": string,"interest_method": string | null,"loan_code": string,"loan_date": string | null,"member_code": string,"member_id": string,"monthly_rate_percent": number | null,"next_reminder_date": string | null,"principal_centavos": number | null,"purpose": string,"released_at": string | null,"released_by": string | null,"requested_amount_centavos": number,"requested_term_months": number,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"self_approved": boolean,"self_released": boolean,"status": Database["public"]['Enums']["loan_status"],"submitted_at": string,"submitted_by_admin": boolean,"term_months": number | null,"updated_at": string
@@ -771,6 +833,44 @@ isOneToOne: false
       columns: ["reviewed_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"loan_statement": {
+                  Row: {
+                    "accrued_from": string,"accrued_to": string,"amount_centavos": number,"days": number,"interest_paid_centavos": number,"interest_posted_centavos": number,"loan_code": string,"loan_id": string,"member_id": string,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"posting_seq": number,"principal_after_centavos": number,"principal_paid_centavos": number,"reference_no": string | null,"repayment_code": string,"repayment_id": string,"unpaid_interest_after_centavos": number
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "loan_repayments_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_balances"
+      referencedColumns: ["loan_id"]
+    },{
+      foreignKeyName: "loan_repayments_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "loan_repayments_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
       referencedColumns: ["id"]
     }
                   ]
@@ -826,6 +926,11 @@ isOneToOne: false
                            },
 "loan_posting_active":
 { Args: { "p_loan_id": string }; Returns: boolean
+                           },
+"loan_quote":
+{ Args: { "p_as_of"?: string,"p_loan_id": string }; Returns: {
+              "as_of": string,"days": number,"interest_accrued_since_last_posting_centavos": number,"last_posted_on": string,"loan_id": string,"payoff_centavos": number,"principal_outstanding_centavos": number,"unpaid_interest_posted_centavos": number,"unpaid_interest_total_centavos": number
+            }[]
                            },
 "loan_review_clean_remarks":
 { Args: { "p_remarks": string }; Returns: string

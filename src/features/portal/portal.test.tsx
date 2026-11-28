@@ -18,13 +18,20 @@ import {
   type MemberTotalsRow,
 } from '@/features/contributions/summaries'
 import { toSubmission, type SubmissionRow } from '@/features/payments/payments'
+import {
+  LOAN_BALANCE_COLUMNS,
+  type LoanBalanceRow,
+  type LoanQuoteRow,
+} from '@/features/loans/balances'
 import { MyContributionsPage, PENDING_LABEL } from './MyContributionsPage'
 import { MyProfilePage } from './MyProfilePage'
 import { PortalDashboardPage } from './PortalDashboardPage'
 import {
   CONTRIBUTIONS_NOTE,
   fetchMyMember,
+  LOAN_TOTALS_NOTE,
   LOANS_NOTE,
+  MY_LOAN_TOTALS_LOAD_FAILED,
   MY_MEMBER_COLUMNS,
   MY_MEMBER_LOAD_FAILED,
   MY_MEMBER_NOT_LINKED,
@@ -140,6 +147,61 @@ const MY_SUBMISSIONS: SubmissionRow[] = [
   },
 ]
 
+/** Two own open loans (S24): balances from loan_balances, today's quote from loan_quote(). */
+const BALANCE: LoanBalanceRow = {
+  loan_id: 'l-1',
+  loan_code: 'LN-000001',
+  member_id: ME.id,
+  status: 'partially_paid',
+  loan_date: '2026-01-15',
+  principal_centavos: '1000000',
+  principal_paid_centavos: '147581',
+  interest_posted_centavos: '52419',
+  interest_paid_centavos: '52419',
+  principal_outstanding_centavos: '852419',
+  unpaid_interest_posted_centavos: '0',
+  last_posted_on: '2026-02-15',
+  total_paid_centavos: '200000',
+  repayment_count: 1,
+}
+const BALANCE_2: LoanBalanceRow = {
+  ...BALANCE,
+  loan_id: 'l-2',
+  loan_code: 'LN-000002',
+  status: 'active',
+  principal_centavos: '500000',
+  principal_paid_centavos: '0',
+  interest_posted_centavos: '24944',
+  interest_paid_centavos: '10000',
+  principal_outstanding_centavos: '500000',
+  unpaid_interest_posted_centavos: '14944',
+  total_paid_centavos: '10000',
+}
+const QUOTES: Record<string, LoanQuoteRow> = {
+  'l-1': {
+    loan_id: 'l-1',
+    as_of: '2026-03-01',
+    last_posted_on: '2026-02-15',
+    days: 14,
+    principal_outstanding_centavos: '852419',
+    unpaid_interest_posted_centavos: '0',
+    interest_accrued_since_last_posting_centavos: '21311',
+    unpaid_interest_total_centavos: '21311',
+    payoff_centavos: '873730',
+  },
+  'l-2': {
+    loan_id: 'l-2',
+    as_of: '2026-03-01',
+    last_posted_on: '2026-02-15',
+    days: 14,
+    principal_outstanding_centavos: '500000',
+    unpaid_interest_posted_centavos: '14944',
+    interest_accrued_since_last_posting_centavos: '12500',
+    unpaid_interest_total_centavos: '27444',
+    payoff_centavos: '527444',
+  },
+}
+
 /** Mocked client for the portal queries (table-aware); records every builder call. */
 function fakePortalClient(
   opts: {
@@ -149,6 +211,8 @@ function fakePortalClient(
     totalsError?: { message: string } | null
     details?: ContributionDetailRow[]
     submissions?: SubmissionRow[]
+    loanBalances?: LoanBalanceRow[]
+    loanBalancesError?: { message: string } | null
   } = {},
 ) {
   const row = opts.row === undefined ? { member_id: ME.id, member: ME } : opts.row
@@ -174,17 +238,30 @@ function fakePortalClient(
     filter,
     match,
   }))
+  const balancesIn = vi.fn(async () =>
+    opts.loanBalancesError
+      ? { data: null, error: opts.loanBalancesError }
+      : { data: opts.loanBalances ?? [], error: null },
+  )
+  const balancesSelect = vi.fn(() => ({ in: balancesIn, eq, filter, match }))
+  const rpc = vi.fn((_fn: string, args: { p_loan_id: string }) => ({
+    select: async () => ({ data: [QUOTES[args.p_loan_id]], error: null }),
+  }))
   const update = vi.fn()
   const del = vi.fn()
   const from = vi.fn((table: string) => {
+    if (table === 'loan_balances') return { select: balancesSelect }
     if (table === 'member_contribution_totals') return { select: totalsSelect }
     if (table === 'contribution_details') return { select: detailsSelect }
     if (table === 'contribution_payment_submissions') return { select: submissionsSelect }
     return { select, update, delete: del }
   })
-  const client = { from } as unknown as TypedSupabaseClient
+  const client = { from, rpc } as unknown as TypedSupabaseClient
   return {
     from,
+    rpc,
+    balancesSelect,
+    balancesIn,
     select,
     maybeSingle,
     eq,
@@ -285,7 +362,7 @@ describe('fetchMyMember', () => {
 })
 
 describe('PortalDashboardPage', () => {
-  it('renders every spec §5 card: real verified totals, loan placeholders and notes', async () => {
+  it('renders every spec §5 card: real verified totals, real loan totals and notes', async () => {
     const fake = fakePortalClient()
     renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
 
@@ -297,9 +374,9 @@ describe('PortalDashboardPage', () => {
     expect(within(card('Total Savings')).getByText(CONTRIBUTIONS_NOTE)).toBeInTheDocument()
     expect(fake.from).toHaveBeenCalledWith('member_contribution_totals')
     expect(fake.totalsSelect).toHaveBeenCalledWith(MEMBER_TOTALS_COLUMNS)
-    expect(within(card('Active Loans')).getByText('0')).toBeInTheDocument()
+    expect(await within(card('Active Loans')).findByText('0')).toBeInTheDocument()
     for (const label of ['Active Loans', 'Outstanding Principal', 'Outstanding Interest']) {
-      expect(within(card(label)).getByText(LOANS_NOTE)).toBeInTheDocument()
+      expect(within(card(label)).getByText(LOAN_TOTALS_NOTE)).toBeInTheDocument()
     }
     expect(within(card('Outstanding Principal')).getByText('₱0.00')).toBeInTheDocument()
     expect(within(card('Outstanding Interest')).getByText('₱0.00')).toBeInTheDocument()
@@ -344,21 +421,48 @@ describe('PortalDashboardPage', () => {
     expect(within(card('Total Savings')).getByText('—')).toBeInTheDocument()
   })
 
-  it('placeholder summary is all zero / empty (no loan figures before S26/S33)', () => {
-    expect(PLACEHOLDER_PORTAL_SUMMARY).toEqual({
-      activeLoans: 0,
-      outstandingPrincipal: 0,
-      outstandingInterest: 0,
-      nextPaymentDue: null,
-      recentTransactions: [],
+  it('placeholder summary is empty (next payment / transactions arrive with S26/S33)', () => {
+    expect(PLACEHOLDER_PORTAL_SUMMARY).toEqual({ nextPaymentDue: null, recentTransactions: [] })
+  })
+
+  it('loan cards are real (S24): own open loans, remaining principal, interest due today', async () => {
+    const fake = fakePortalClient({ loanBalances: [BALANCE, BALANCE_2] })
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
+    expect(await within(card('Active Loans')).findByText('2')).toBeInTheDocument()
+    // 8,524.19 + 5,000.00
+    expect(within(card('Outstanding Principal')).getByText('₱13,524.19')).toBeInTheDocument()
+    // (0 + 213.11) + (149.44 + 125.00): paid interest (524.19 and 100.00) is never included.
+    expect(within(card('Outstanding Interest')).getByText('₱487.55')).toBeInTheDocument()
+    expect(fake.from).toHaveBeenCalledWith('loan_balances')
+    expect(fake.balancesSelect).toHaveBeenCalledWith(LOAN_BALANCE_COLUMNS)
+    expect(fake.balancesIn).toHaveBeenCalledWith('status', ['active', 'partially_paid', 'overdue'])
+    // One server quote per open loan, as of the server's today (no client date, no member id).
+    expect(fake.rpc).toHaveBeenCalledTimes(2)
+    expect(fake.rpc).toHaveBeenCalledWith('loan_quote', { p_loan_id: 'l-1' })
+    expect(fake.rpc).toHaveBeenCalledWith('loan_quote', { p_loan_id: 'l-2' })
+    expect(fake.eq).not.toHaveBeenCalled()
+  })
+
+  it('loan cards show "—" with an alert when the balances cannot be loaded', async () => {
+    const fake = fakePortalClient({ loanBalancesError: { message: 'boom' } })
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
+    expect(await screen.findByText(MY_LOAN_TOTALS_LOAD_FAILED)).toBeInTheDocument()
+    for (const label of ['Active Loans', 'Outstanding Principal', 'Outstanding Interest']) {
+      expect(within(card(label)).getByText('—')).toBeInTheDocument()
+    }
+  })
+
+  it('refuses inconsistent balances instead of showing wrong money', async () => {
+    const fake = fakePortalClient({
+      loanBalances: [{ ...BALANCE, principal_outstanding_centavos: '852420' }],
     })
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
+    expect(await screen.findByText(MY_LOAN_TOTALS_LOAD_FAILED)).toBeInTheDocument()
+    expect(within(card('Outstanding Principal')).getByText('—')).toBeInTheDocument()
   })
 
   it('formats typed Centavos / ISO date figures when a summary is supplied', async () => {
     const summary: PortalSummary = {
-      activeLoans: 2,
-      outstandingPrincipal: centavos(50_000_00),
-      outstandingInterest: centavos(1_500_25),
       nextPaymentDue: { date: '2026-12-05', amount: centavos(2_500_00) },
       recentTransactions: [
         { id: 't1', date: '2026-11-20', description: 'Contribution', amount: centavos(500_00) },
@@ -366,7 +470,6 @@ describe('PortalDashboardPage', () => {
     }
     const fake = fakePortalClient()
     renderWith(<PortalDashboardPage getClient={async () => fake.client} summary={summary} />)
-    expect(within(card('Outstanding Interest')).getByText('₱1,500.25')).toBeInTheDocument()
     expect(within(card('Next Payment Due')).getByText('Dec 5, 2026')).toBeInTheDocument()
     expect(
       within(card('Next Payment Due')).getByText(`₱2,500.00 · ${LOANS_NOTE}`),

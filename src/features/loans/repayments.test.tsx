@@ -10,6 +10,7 @@ import type { TypedSupabaseClient } from '@/lib/supabase'
 import { LoanPaymentsQueuePage } from './LoanPaymentsQueuePage'
 import { LoanReviewPage } from './LoanReviewPage'
 import { MyLoansPage } from './MyLoansPage'
+import type { LoanBalanceRow, LoanQuoteRow, LoanStatementRow } from './balances'
 import type { LoanDetailRow } from './loans'
 import {
   allocationPreview,
@@ -63,6 +64,35 @@ const STATE: LoanStateRow = {
   accrued_from: '2026-01-15',
 }
 
+/** S24 · loan_balances / loan_quote() / loan_statement at release (nothing paid yet). */
+const BALANCES_AT_RELEASE: LoanBalanceRow = {
+  loan_id: 'l1',
+  loan_code: 'LN-000001',
+  member_id: 'm-a',
+  status: 'active',
+  loan_date: '2026-01-15',
+  principal_centavos: '1000000',
+  principal_paid_centavos: '0',
+  interest_posted_centavos: '0',
+  interest_paid_centavos: '0',
+  principal_outstanding_centavos: '1000000',
+  unpaid_interest_posted_centavos: '0',
+  last_posted_on: '2026-01-15',
+  total_paid_centavos: '0',
+  repayment_count: 0,
+}
+const QUOTE_AT_RELEASE: LoanQuoteRow = {
+  loan_id: 'l1',
+  as_of: TODAY,
+  last_posted_on: '2026-01-15',
+  days: 31,
+  principal_outstanding_centavos: '1000000',
+  unpaid_interest_posted_centavos: '0',
+  interest_accrued_since_last_posting_centavos: '52419',
+  unpaid_interest_total_centavos: '52419',
+  payoff_centavos: '1052419',
+}
+
 const TERMS = { monthlyRatePercent: '5.0000', dayCountConvention: 'actual_days_in_month' }
 
 const SUBMISSION: SubmissionRow = {
@@ -104,6 +134,9 @@ function fakeClient(
     loan?: LoanDetailRow
     submissions?: SubmissionRow[]
     rpcError?: { message: string }
+    balances?: LoanBalanceRow | null
+    quote?: LoanQuoteRow
+    statement?: LoanStatementRow[]
   } = {},
 ) {
   const loan = opts.loan ?? LOAN
@@ -141,6 +174,17 @@ function fakeClient(
     if (table === 'loan_repayments') {
       return { select: () => ({ eq: () => ({ order: order([]) }) }) }
     }
+    if (table === 'loan_balances') {
+      const balances = opts.balances === undefined ? BALANCES_AT_RELEASE : opts.balances
+      return {
+        select: () => ({
+          eq: () => ({ maybeSingle: async () => ({ data: balances, error: null }) }),
+        }),
+      }
+    }
+    if (table === 'loan_statement') {
+      return { select: () => ({ eq: () => ({ order: order(opts.statement ?? []) }) }) }
+    }
     if (table === 'loan_reminder_schedule') {
       return { select: () => ({ eq: () => ({ order: order([]) }) }) }
     }
@@ -152,7 +196,7 @@ function fakeClient(
     }
     throw new Error(`unexpected table ${table}`)
   })
-  const rpc = vi.fn(async (fn: string, args?: unknown) => {
+  const rpcAsync = async (fn: string, args?: unknown) => {
     void args
     if (fn === 'is_self_loan') return { data: false, error: null }
     if (fn === 'payment_fund_locations') {
@@ -168,9 +212,13 @@ function fakeClient(
       return { data: fn === 'reject_loan_repayment_submission' ? null : 'new-id', error: null }
     }
     throw new Error(`unexpected rpc ${fn}`)
-  })
+  }
+  const quoteSelect = vi.fn(async () => ({ data: [opts.quote ?? QUOTE_AT_RELEASE], error: null }))
+  const rpc = vi.fn((fn: string, args?: unknown) =>
+    fn === 'loan_quote' ? { select: quoteSelect } : rpcAsync(fn, args),
+  )
   const client = { from, rpc } as unknown as TypedSupabaseClient
-  return { from, rpc, submissionsEq, getClient: async () => client }
+  return { from, rpc, quoteSelect, submissionsEq, getClient: async () => client }
 }
 
 function auth(role: 'admin' | 'member'): AuthContextValue {
@@ -520,5 +568,157 @@ describe('Pay my loan (member portal)', () => {
       'href',
       '/portal/loans/l1/pay',
     )
+  })
+})
+
+/* ---------------------------------------------------------------------------------------------- */
+/* S24 · balances panel + statement on the admin and member loan pages                             */
+/* ---------------------------------------------------------------------------------------------- */
+
+/** Golden F1 after payment #1 (₱2,000.00 on 2026-02-15 cleared the ₱524.19 interest). */
+const BALANCES_AFTER_1: LoanBalanceRow = {
+  ...BALANCES_AT_RELEASE,
+  status: 'partially_paid',
+  principal_paid_centavos: '147581',
+  interest_posted_centavos: '52419',
+  interest_paid_centavos: '52419',
+  principal_outstanding_centavos: '852419',
+  last_posted_on: '2026-02-15',
+  total_paid_centavos: '200000',
+  repayment_count: 1,
+}
+const QUOTE_AFTER_1: LoanQuoteRow = {
+  ...QUOTE_AT_RELEASE,
+  last_posted_on: '2026-02-15',
+  days: 0,
+  principal_outstanding_centavos: '852419',
+  interest_accrued_since_last_posting_centavos: '0',
+  unpaid_interest_total_centavos: '0',
+  payoff_centavos: '852419',
+}
+const STATEMENT_1: LoanStatementRow = {
+  repayment_id: 'r1',
+  posting_seq: 1,
+  repayment_code: 'RP-000001',
+  paid_on: '2026-02-15',
+  amount_centavos: '200000',
+  accrued_from: '2026-01-15',
+  accrued_to: '2026-02-15',
+  days: 31,
+  interest_posted_centavos: '52419',
+  interest_paid_centavos: '52419',
+  principal_paid_centavos: '147581',
+  unpaid_interest_after_centavos: '0',
+  principal_after_centavos: '852419',
+}
+
+const balanceValue = (id: string) =>
+  within(screen.getByTestId(`bal-${id}`)).getByRole('definition').textContent
+
+describe('balances panel & statement (S24)', () => {
+  it('admin loan page: balances at release, interest due as of today from the server quote', async () => {
+    const fake = renderAt('/admin/loans/l1/review')
+    await screen.findByTestId('loan-balances')
+    expect(balanceValue('principal')).toBe('₱10,000.00')
+    expect(balanceValue('principal-paid')).toBe('₱0.00')
+    expect(balanceValue('interest-paid')).toBe('₱0.00')
+    expect(balanceValue('remaining-principal')).toBe('₱10,000.00')
+    expect(balanceValue('interest-due')).toBe('₱524.19')
+    expect(screen.getByText(`Interest due as of ${TODAY}`)).toBeInTheDocument()
+    expect(balanceValue('payoff')).toBe('₱10,524.19')
+    expect(fake.from).toHaveBeenCalledWith('loan_balances')
+    // The quote is the server's (today in Asia/Manila): no client date is sent.
+    expect(fake.rpc).toHaveBeenCalledWith('loan_quote', { p_loan_id: 'l1' })
+    expect(await screen.findByText('No verified repayments yet.')).toBeInTheDocument()
+  })
+
+  it('paid interest is never shown as unpaid: after a payment that clears it, interest due is 0', async () => {
+    renderAt(
+      '/admin/loans/l1/review',
+      fakeClient({ balances: BALANCES_AFTER_1, quote: QUOTE_AFTER_1, statement: [STATEMENT_1] }),
+    )
+    await screen.findByTestId('loan-balances')
+    expect(balanceValue('interest-paid')).toBe('₱524.19')
+    expect(balanceValue('interest-due')).toBe('₱0.00')
+    expect(balanceValue('principal-paid')).toBe('₱1,475.81')
+    expect(balanceValue('remaining-principal')).toBe('₱8,524.19')
+    expect(balanceValue('payoff')).toBe('₱8,524.19')
+    const table = await screen.findByRole('table', { name: 'Loan statement' })
+    const row = within(table).getByRole('row', { name: /RP-000001/ })
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual([
+      'RP-000001',
+      '2026-02-15',
+      '₱2,000.00',
+      '₱524.19',
+      '₱524.19',
+      '₱1,475.81',
+      '₱0.00',
+      '₱8,524.19',
+    ])
+  })
+
+  it('partial interest payment: interest due = posted − paid + accrued, exactly', async () => {
+    renderAt(
+      '/portal/loans/l1/pay',
+      fakeClient({
+        balances: {
+          ...BALANCES_AFTER_1,
+          principal_paid_centavos: '0',
+          interest_paid_centavos: '10000',
+          principal_outstanding_centavos: '1000000',
+          unpaid_interest_posted_centavos: '42419',
+          total_paid_centavos: '10000',
+        },
+        quote: {
+          ...QUOTE_AFTER_1,
+          principal_outstanding_centavos: '1000000',
+          unpaid_interest_posted_centavos: '42419',
+          unpaid_interest_total_centavos: '42419',
+          payoff_centavos: '1042419',
+        },
+      }),
+      'member',
+    )
+    await screen.findByTestId('loan-balances')
+    expect(balanceValue('interest-paid')).toBe('₱100.00')
+    expect(balanceValue('interest-due')).toBe('₱424.19')
+    expect(balanceValue('payoff')).toBe('₱10,424.19')
+  })
+
+  it('member loan page shows the balances panel and statement of their loan', async () => {
+    renderAt(
+      '/portal/loans/l1/pay',
+      fakeClient({ balances: BALANCES_AFTER_1, quote: QUOTE_AFTER_1, statement: [STATEMENT_1] }),
+      'member',
+    )
+    await screen.findByTestId('loan-balances')
+    expect(balanceValue('remaining-principal')).toBe('₱8,524.19')
+    expect(await screen.findByRole('table', { name: 'Loan statement' })).toHaveTextContent(
+      'RP-000001',
+    )
+  })
+
+  it('inconsistent balances are refused, not displayed', async () => {
+    renderAt(
+      '/admin/loans/l1/review',
+      fakeClient({ balances: { ...BALANCES_AFTER_1, interest_paid_centavos: '52418' } }),
+    )
+    expect(
+      await screen.findByText('The loan balances do not reconcile. Please contact support.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('loan-balances')).not.toBeInTheDocument()
+  })
+
+  it('my loans: released loans that are no longer payable link to their statement', async () => {
+    renderAt('/portal/loans', fakeClient({ loan: { ...LOAN, status: 'fully_paid' } }), 'member')
+    expect(await screen.findByRole('link', { name: 'Statement LN-000001' })).toHaveAttribute(
+      'href',
+      '/portal/loans/l1/pay',
+    )
+    expect(screen.queryByRole('link', { name: 'Pay LN-000001' })).not.toBeInTheDocument()
   })
 })

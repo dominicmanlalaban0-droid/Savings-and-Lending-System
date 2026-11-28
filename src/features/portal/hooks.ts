@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/app/auth/auth-context'
 import { fetchMyContributions, fetchMyTotals } from '@/features/contributions/summaries'
+import { fetchMyLoanTotals, myLoanTotalsQueryKey } from '@/features/loans/balances'
 import { loadClient, type GetClient } from '@/features/members/members'
 import {
   fetchMyMember,
@@ -43,6 +44,16 @@ export function useMyContributions(getClient: GetClient = loadClient) {
   return useQuery({
     queryKey: myContributionsQueryKey(userId),
     queryFn: async () => fetchMyContributions(await getClient()),
+    enabled: userId !== '',
+  })
+}
+
+/** The caller's own open-loan totals (`loan_balances` + `loan_quote()`, RLS-isolated). */
+export function useMyLoanTotals(getClient: GetClient = loadClient) {
+  const userId = useUserId()
+  return useQuery({
+    queryKey: myLoanTotalsQueryKey(userId),
+    queryFn: async () => fetchMyLoanTotals(await getClient()),
     enabled: userId !== '',
   })
 }

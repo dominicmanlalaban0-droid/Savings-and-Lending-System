@@ -60,17 +60,22 @@ export function statusLabel(status: string): string {
 export function StatusBadge({
   status,
   tone,
+  tooltip,
   className,
 }: {
   status: string
   /** Override the mapped tone (rarely needed). */
   tone?: StatusTone
+  /** Reason shown on hover (e.g. why a loan is Overdue); also exposed as the accessible description. */
+  tooltip?: string
   className?: string
 }) {
   const resolved = tone ?? statusTone(status)
   return (
     <span
       data-tone={resolved}
+      title={tooltip}
+      aria-description={tooltip}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
         TONE_CLASS[resolved],

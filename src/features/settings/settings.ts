@@ -54,6 +54,8 @@ export type SystemSettings = {
   reserve_percent: string
   /** D18 (default false): a different admin must review/release loans of an admin. */
   require_second_admin_for_admin_loans: boolean
+  /** D19 maturity rule (default true): a balance after the final reminder + grace is Overdue. */
+  overdue_on_maturity_balance: boolean
   updated_at: string
   updated_by: string | null
 }
@@ -65,7 +67,7 @@ export const SETTINGS_COLUMNS =
   'member_interest_rate_monthly::text, nonmember_interest_rate_monthly::text, ' +
   'day_count_convention, interest_compounding, allocation_order, ' +
   'grace_period_days, penalty_enabled, penalty_rate_monthly::text, reserve_percent::text, ' +
-  'require_second_admin_for_admin_loans, updated_at, updated_by'
+  'require_second_admin_for_admin_loans, overdue_on_maturity_balance, updated_at, updated_by'
 
 // ---------------------------------------------------------------------------
 // Form schema — mirrors the DB checks in *_system_settings.sql
@@ -131,6 +133,7 @@ export const settingsFormSchema = z
       .trim()
       .regex(PERCENT_RE, 'Enter a percentage from 0 to 100, up to 2 decimal places.'),
     require_second_admin_for_admin_loans: z.boolean(),
+    overdue_on_maturity_balance: z.boolean(),
   })
   .refine((v) => v.penalty_enabled || ZERO_RE.test(v.penalty_rate_monthly), {
     path: ['penalty_rate_monthly'],
@@ -155,6 +158,7 @@ export function toFormValues(s: SystemSettings): SettingsFormInput {
     penalty_rate_monthly: s.penalty_rate_monthly,
     reserve_percent: s.reserve_percent,
     require_second_admin_for_admin_loans: s.require_second_admin_for_admin_loans,
+    overdue_on_maturity_balance: s.overdue_on_maturity_balance,
   }
 }
 
@@ -201,6 +205,12 @@ export async function updateSettings(
   if (error) throw new Error(error.message)
   return data as unknown as SystemSettings
 }
+
+/** D19 (S25): what the maturity setting does. */
+export const OVERDUE_MATURITY_EXPLANATION =
+  'A loan is Overdue when the interest due by a reminder date is not paid within the grace ' +
+  'period. With this on, a loan with any remaining balance after its final reminder date plus ' +
+  'the grace period is also Overdue. No penalty is ever charged; interest keeps accruing daily.'
 
 // ---------------------------------------------------------------------------
 // D18 · admin ↔ personal member record link (profiles.linked_member_id)

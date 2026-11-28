@@ -8,6 +8,7 @@ import {
   fetchLoans,
   loadClient,
   myLoansQueryKey,
+  runOverdueCheck,
   submitLoanApplication,
   toAdminCreateLoanArgs,
   toSubmitLoanArgs,
@@ -67,6 +68,17 @@ export function useAdminCreateLoanApplication(getClient: GetClient = loadClient)
   return useMutation({
     mutationFn: async (values: AdminLoanRequestValues) =>
       adminCreateLoanApplication(await getClient(), toAdminCreateLoanArgs(values)),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: adminLoansQueryKey })
+    },
+  })
+}
+
+/** S25 · admin "Run overdue check now" (D19); refreshes the loan list afterwards. */
+export function useRunOverdueCheck(getClient: GetClient = loadClient) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => runOverdueCheck(await getClient()),
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: adminLoansQueryKey })
     },

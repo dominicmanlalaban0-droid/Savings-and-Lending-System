@@ -11,7 +11,12 @@ import { FormModal } from '@/components/ui/dialogs'
 import { statusLabel } from '@/components/ui/status-badge'
 import { formatPHP } from '@/lib/money'
 import { Field, LoanRequestFields } from './ApplyLoanPage'
-import { useActiveMembers, useAdminCreateLoanApplication, useAdminLoans } from './hooks'
+import {
+  useActiveMembers,
+  useAdminCreateLoanApplication,
+  useAdminLoans,
+  useRunOverdueCheck,
+} from './hooks'
 import { SelfApprovedBadge } from './LoanReviewPage'
 import { LoanStatusCell } from './MyLoansPage'
 import {
@@ -23,6 +28,7 @@ import {
   INTEREST_METHOD_LABEL,
   LOAN_FILTERS,
   loadClient,
+  overdueRunSummary,
   type AdminLoanRequestValues,
   type GetClient,
   type Loan,
@@ -31,6 +37,7 @@ import {
 
 export const LOANS_LOAD_FAILED = 'Could not load loans.'
 export const MEMBERS_LOAD_FAILED = 'Could not load members.'
+export const RUN_OVERDUE_LABEL = 'Run overdue check now'
 
 const SELECT_CLASS =
   'flex h-9 w-full rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm aria-invalid:border-destructive'
@@ -102,6 +109,11 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
   const [creating, setCreating] = useState(false)
   const loans = useAdminLoans(getClient)
   const rows = useMemo(() => filterLoans(loans.data ?? [], filter), [loans.data, filter])
+  const overdueCount = useMemo(
+    () => (loans.data ?? []).filter((l) => l.status === 'overdue').length,
+    [loans.data],
+  )
+  const runOverdue = useRunOverdueCheck(getClient)
 
   const columns: DataTableColumn<Loan>[] = [
     { id: 'code', header: 'Loan ID', accessor: (l) => l.code, sortable: true },
@@ -187,12 +199,32 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
         title="Loans"
         description="Loan applications and loans. Pending applications have no effect on any balance."
         actions={
-          <Button type="button" onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-            New application for member
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={runOverdue.isPending}
+              onClick={() => runOverdue.mutate()}
+            >
+              {runOverdue.isPending ? 'Checking…' : RUN_OVERDUE_LABEL}
+            </Button>
+            <Button type="button" onClick={() => setCreating(true)}>
+              <Plus aria-hidden="true" />
+              New application for member
+            </Button>
+          </div>
         }
       />
+      {runOverdue.isSuccess ? (
+        <p role="status" className="text-sm">
+          {overdueRunSummary(runOverdue.data)}
+        </p>
+      ) : null}
+      {runOverdue.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {`The overdue check failed: ${runOverdue.error.message}`}
+        </p>
+      ) : null}
       <Card className="p-4 sm:p-6">
         {loans.isError ? (
           <p role="alert" className="text-sm text-destructive">
@@ -209,21 +241,32 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
           initialSort={{ columnId: 'submitted', direction: 'desc' }}
           emptyMessage={filter === 'all' ? 'No loan applications yet.' : 'No loans in this status.'}
           toolbar={
-            <label className="flex items-center gap-2 text-sm">
-              <span className="font-medium">Status</span>
-              <select
-                aria-label="Filter by status"
-                className="flex h-9 rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value as LoanFilter)}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={filter === 'overdue' ? 'default' : 'outline'}
+                aria-pressed={filter === 'overdue'}
+                onClick={() => setFilter(filter === 'overdue' ? 'all' : 'overdue')}
               >
-                {LOAN_FILTERS.map((s) => (
-                  <option key={s} value={s}>
-                    {s === 'all' ? 'All' : statusLabel(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {`Overdue only (${overdueCount})`}
+              </Button>
+              <label className="flex items-center gap-2 text-sm">
+                <span className="font-medium">Status</span>
+                <select
+                  aria-label="Filter by status"
+                  className="flex h-9 rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value as LoanFilter)}
+                >
+                  {LOAN_FILTERS.map((s) => (
+                    <option key={s} value={s}>
+                      {s === 'all' ? 'All' : statusLabel(s)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           }
         />
       </Card>

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import {
   ALLOCATION_BUCKETS,
   D18_EXPLANATION,
+  OVERDUE_MATURITY_EXPLANATION,
   DAY_COUNT_CONVENTIONS,
   DAY_COUNT_LABELS,
   fetchAdminProfiles,
@@ -288,6 +289,23 @@ function SettingsForm({ settings, getClient }: { settings: SystemSettings; getCl
               className="text-xs text-muted-foreground"
             >
               {D18_EXPLANATION} Off by default.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-start gap-2">
+          <input
+            id="overdue_on_maturity_balance"
+            type="checkbox"
+            className="mt-1"
+            aria-describedby="overdue_on_maturity_balance-hint"
+            {...register('overdue_on_maturity_balance')}
+          />
+          <div className="space-y-1">
+            <label htmlFor="overdue_on_maturity_balance" className="text-sm font-medium">
+              Overdue when a balance remains after the final reminder date + grace period
+            </label>
+            <p id="overdue_on_maturity_balance-hint" className="text-xs text-muted-foreground">
+              {OVERDUE_MATURITY_EXPLANATION} On by default.
             </p>
           </div>
         </div>

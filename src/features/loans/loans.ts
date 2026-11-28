@@ -17,7 +17,7 @@
 import { z } from 'zod'
 import { MAX_TRANSACTION_CENTAVOS, parseCentavos } from '@/features/finance/ledger'
 import type { Database } from '@/lib/database.types'
-import { fromPesos, type Centavos } from '@/lib/money'
+import { formatPHP, fromPesos, type Centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 
 export type GetClient = () => Promise<TypedSupabaseClient>
@@ -153,7 +153,9 @@ export const LOAN_DETAIL_COLUMNS =
   'requested_amount_centavos::text, requested_term_months, purpose, submitted_by_admin, ' +
   'submitted_at, principal_centavos::text, monthly_rate_percent::text, interest_method, ' +
   'term_months, loan_date, due_date, review_remarks, day_count_convention, self_approved, ' +
-  'self_released, next_reminder_date'
+  'self_released, next_reminder_date, overdue_reason, overdue_reminder_no, ' +
+  'overdue_reminder_due_date, overdue_grace_ends_on, overdue_interest_shortfall_centavos::text, ' +
+  'overdue_balance_centavos::text, overdue_evaluated_on'
 
 export type LoanDetailRow = {
   id: string
@@ -183,6 +185,30 @@ export type LoanDetailRow = {
   self_released: boolean
   /** First reminder date on or after today (Asia/Manila); reminders only (S22). */
   next_reminder_date: string | null
+  /** S25 · latest D19 evaluation of an Overdue loan (null otherwise). */
+  overdue_reason?: OverdueReason | string | null
+  overdue_reminder_no?: number | null
+  overdue_reminder_due_date?: string | null
+  overdue_grace_ends_on?: string | null
+  overdue_interest_shortfall_centavos?: string | number | null
+  overdue_balance_centavos?: string | number | null
+  overdue_evaluated_on?: string | null
+}
+
+/** D19 (S25): why a loan is Overdue. */
+export type OverdueReason = 'missed_reminder' | 'maturity'
+
+export type OverdueInfo = {
+  reason: OverdueReason
+  /** The latest reminder whose grace has ended (null only if none had, maturity case). */
+  reminderNo: number | null
+  reminderDueDate: string | null
+  graceEndsOn: string | null
+  /** Interest still needed to cover that reminder's obligation (D19), centavos. */
+  interestShortfall: Centavos
+  /** Remaining balance (principal + interest) on `evaluatedOn`, centavos. */
+  balance: Centavos
+  evaluatedOn: string
 }
 
 export type Loan = {
@@ -213,6 +239,8 @@ export type Loan = {
   /** D18: released by an admin linked to the borrower's member record. */
   selfReleased: boolean
   nextReminderDate: string | null
+  /** S25 · set only while the loan is Overdue (from its latest D19 evaluation). */
+  overdue: OverdueInfo | null
 }
 
 function amountInRange(value: string | number): Centavos {
@@ -221,6 +249,22 @@ function amountInRange(value: string | number): Centavos {
     throw new RangeError(`Loan amount out of range: ${amount}`)
   }
   return amount
+}
+
+function toOverdue(row: LoanDetailRow): OverdueInfo | null {
+  const reason = row.overdue_reason
+  if (row.status !== 'overdue' || (reason !== 'missed_reminder' && reason !== 'maturity')) {
+    return null
+  }
+  return {
+    reason,
+    reminderNo: row.overdue_reminder_no ?? null,
+    reminderDueDate: row.overdue_reminder_due_date ?? null,
+    graceEndsOn: row.overdue_grace_ends_on ?? null,
+    interestShortfall: parseCentavos(row.overdue_interest_shortfall_centavos ?? '0'),
+    balance: parseCentavos(row.overdue_balance_centavos ?? '0'),
+    evaluatedOn: row.overdue_evaluated_on ?? '',
+  }
 }
 
 export function toLoan(row: LoanDetailRow): Loan {
@@ -248,6 +292,7 @@ export function toLoan(row: LoanDetailRow): Loan {
     selfApproved: row.self_approved,
     selfReleased: row.self_released,
     nextReminderDate: row.next_reminder_date,
+    overdue: toOverdue(row),
   }
 }
 
@@ -303,3 +348,71 @@ const submittedFormat = new Intl.DateTimeFormat('en-PH', {
 export const formatSubmittedAt = (iso: string) => submittedFormat.format(new Date(iso))
 
 export const formatTerm = (months: number) => (months === 1 ? '1 month' : `${months} months`)
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Overdue (S25, D19)                                                                              */
+/* ---------------------------------------------------------------------------------------------- */
+
+/** Short reason, used as the Overdue badge tooltip and under the badge. */
+export function overdueReasonText(info: OverdueInfo): string {
+  if (info.reason === 'maturity') {
+    return 'Past the final reminder date + grace period with a remaining balance (maturity)'
+  }
+  const due = info.reminderDueDate ? ` (due ${info.reminderDueDate})` : ''
+  const grace = info.graceEndsOn ? `, grace ended ${info.graceEndsOn}` : ''
+  return (
+    `Missed reminder #${info.reminderNo ?? '?'}${due}${grace}: ` +
+    `${formatPHP(info.interestShortfall)} interest unpaid`
+  )
+}
+
+/** What the member must pay to become current again (no penalty is ever charged — D4). */
+export function overdueNotice(loan: Pick<Loan, 'code'> & { overdue: OverdueInfo }): string {
+  const o = loan.overdue
+  if (o.reason === 'maturity') {
+    return (
+      `${loan.code} is overdue: the final reminder date and the grace period have passed and ` +
+      `${formatPHP(o.balance)} remained on ${o.evaluatedOn}. Pay the full balance to become ` +
+      "current; interest keeps accruing daily, so see the Statement for today's payoff. " +
+      'No penalty is charged.'
+    )
+  }
+  return (
+    `${loan.code} is overdue: the interest due by reminder #${o.reminderNo ?? '?'}` +
+    `${o.reminderDueDate ? ` (${o.reminderDueDate})` : ''} was not paid within the grace ` +
+    `period. Pay at least ${formatPHP(o.interestShortfall)} of interest to become current. ` +
+    'No penalty is charged; interest keeps accruing daily.'
+  )
+}
+
+export type OverdueRunResult = {
+  asOf: string
+  evaluated: number
+  overdue: number
+  newlyOverdue: number
+  cured: number
+  rowsWritten: number
+}
+
+/** Admin-only (checked by the database): re-evaluates every open loan as of today. */
+export async function runOverdueCheck(client: TypedSupabaseClient): Promise<OverdueRunResult> {
+  const { data, error } = await client.rpc('run_overdue_evaluation')
+  if (error) throw new Error(error.message)
+  const row = data?.[0]
+  if (!row) throw new Error('The overdue check returned no result.')
+  return {
+    asOf: row.as_of,
+    evaluated: row.evaluated,
+    overdue: row.overdue,
+    newlyOverdue: row.newly_overdue,
+    cured: row.cured,
+    rowsWritten: row.rows_written,
+  }
+}
+
+export function overdueRunSummary(r: OverdueRunResult): string {
+  return (
+    `Overdue check done (as of ${r.asOf}): ${r.evaluated} open loan(s) evaluated, ` +
+    `${r.overdue} overdue (${r.newlyOverdue} newly), ${r.cured} cured.`
+  )
+}

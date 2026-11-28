@@ -275,6 +275,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"loan_overdue_evaluations": {
+                  Row: {
+                    "actor_id": string | null,"balance_centavos": number,"created_at": string,"due_date": string | null,"evaluated_on": string,"grace_days": number,"grace_ends_on": string | null,"id": number,"interest_paid_by_grace_centavos": number,"interest_paid_to_date_centavos": number,"interest_shortfall_centavos": number,"loan_id": string,"maturity_flag": boolean,"maturity_rule_enabled": boolean,"member_id": string,"new_status": Database["public"]['Enums']["loan_status"],"obligation_centavos": number,"previous_status": Database["public"]['Enums']["loan_status"],"reason": string | null,"reminder_no": number | null,"result": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"balance_centavos": number,"created_at"?: string,"due_date"?: string | null,"evaluated_on": string,"grace_days": number,"grace_ends_on"?: string | null,"id"?: never,"interest_paid_by_grace_centavos": number,"interest_paid_to_date_centavos": number,"interest_shortfall_centavos": number,"loan_id": string,"maturity_flag": boolean,"maturity_rule_enabled": boolean,"member_id": string,"new_status": Database["public"]['Enums']["loan_status"],"obligation_centavos": number,"previous_status": Database["public"]['Enums']["loan_status"],"reason"?: string | null,"reminder_no"?: number | null,"result": string,"source": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"balance_centavos"?: number,"created_at"?: string,"due_date"?: string | null,"evaluated_on"?: string,"grace_days"?: number,"grace_ends_on"?: string | null,"id"?: never,"interest_paid_by_grace_centavos"?: number,"interest_paid_to_date_centavos"?: number,"interest_shortfall_centavos"?: number,"loan_id"?: string,"maturity_flag"?: boolean,"maturity_rule_enabled"?: boolean,"member_id"?: string,"new_status"?: Database["public"]['Enums']["loan_status"],"obligation_centavos"?: number,"previous_status"?: Database["public"]['Enums']["loan_status"],"reason"?: string | null,"reminder_no"?: number | null,"result"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "loan_overdue_evaluations_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_overdue_evaluations_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_balances"
+      referencedColumns: ["loan_id"]
+    },{
+      foreignKeyName: "loan_overdue_evaluations_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_overdue_evaluations_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_overdue_evaluations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "loan_overdue_evaluations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"loan_reminder_schedule": {
                   Row: {
                     "created_at": string,"due_date": string,"installment_no": number,"loan_id": string
@@ -693,14 +743,14 @@ isOneToOne: true
                   ]
                 },"system_settings": {
                   Row: {
-                    "allocation_order": (string)[],"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"penalty_enabled": boolean,"penalty_rate_monthly": number,"require_second_admin_for_admin_loans": boolean,"reserve_percent": number,"updated_at": string,"updated_by": string | null
+                    "allocation_order": (string)[],"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"overdue_on_maturity_balance": boolean,"penalty_enabled": boolean,"penalty_rate_monthly": number,"require_second_admin_for_admin_loans": boolean,"reserve_percent": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -800,7 +850,7 @@ isOneToOne: false
                   ]
                 },"loan_details": {
                   Row: {
-                    "application_code": string,"application_id": string,"borrower_name": string,"created_at": string,"day_count_convention": string | null,"due_date": string | null,"id": string,"interest_method": string | null,"loan_code": string,"loan_date": string | null,"member_code": string,"member_id": string,"monthly_rate_percent": number | null,"next_reminder_date": string | null,"principal_centavos": number | null,"purpose": string,"released_at": string | null,"released_by": string | null,"requested_amount_centavos": number,"requested_term_months": number,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"self_approved": boolean,"self_released": boolean,"status": Database["public"]['Enums']["loan_status"],"submitted_at": string,"submitted_by_admin": boolean,"term_months": number | null,"updated_at": string
+                    "application_code": string,"application_id": string,"borrower_name": string,"created_at": string,"day_count_convention": string | null,"due_date": string | null,"id": string,"interest_method": string | null,"loan_code": string,"loan_date": string | null,"member_code": string,"member_id": string,"monthly_rate_percent": number | null,"next_reminder_date": string | null,"overdue_balance_centavos": number | null,"overdue_evaluated_on": string | null,"overdue_grace_ends_on": string | null,"overdue_interest_shortfall_centavos": number | null,"overdue_reason": string | null,"overdue_reminder_due_date": string | null,"overdue_reminder_no": number | null,"principal_centavos": number | null,"purpose": string,"released_at": string | null,"released_by": string | null,"requested_amount_centavos": number,"requested_term_months": number,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"self_approved": boolean,"self_released": boolean,"status": Database["public"]['Enums']["loan_status"],"submitted_at": string,"submitted_by_admin": boolean,"term_months": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -909,6 +959,9 @@ isOneToOne: false
 "current_member_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"evaluate_loan_overdue":
+{ Args: { "p_loan_id": string,"p_today"?: string }; Returns: Record<string, unknown>
+                           },
 "finalize_application_approval":
 { Args: { "p_admin_id": string,"p_application_id": string,"p_remarks": string,"p_user_id": string }; Returns: Json
                            },
@@ -920,6 +973,15 @@ isOneToOne: false
                            },
 "is_self_loan":
 { Args: { "p_loan_id": string }; Returns: boolean
+                           },
+"loan_interest_obligation":
+{ Args: { "p_as_of": string,"p_loan_id": string }; Returns: number
+                           },
+"loan_overdue_apply":
+{ Args: { "p_actor": string,"p_as_of": string,"p_base_status": Database["public"]['Enums']["loan_status"],"p_loan_id": string,"p_source": string }; Returns: Record<string, unknown>
+                           },
+"loan_overdue_assess":
+{ Args: { "p_as_of": string,"p_loan_id": string }; Returns: Record<string, unknown>
                            },
 "loan_post_repayment":
 { Args: { "p_account_id": string,"p_actor": string,"p_amount_centavos": number,"p_loan_id": string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no": string,"p_remarks": string,"p_submission_id": string,"p_today": string }; Returns: string
@@ -1008,6 +1070,11 @@ isOneToOne: false
                            },
 "round_half_up":
 { Args: { "p_den": number,"p_num": number }; Returns: number
+                           },
+"run_overdue_evaluation":
+{ Args: { "p_today"?: string }; Returns: {
+              "as_of": string,"cured": number,"evaluated": number,"newly_overdue": number,"overdue": number,"rows_written": number
+            }[]
                            },
 "set_admin_member_link":
 { Args: { "p_admin_profile_id": string,"p_member_id": string }; Returns: undefined

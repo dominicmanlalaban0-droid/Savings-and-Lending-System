@@ -16,6 +16,8 @@
 // not writable; record/verify/reject repayment RPCs are admin-only; the admin queue embeds work.
 // S22: release_loan is admin-only; loan_reminder_schedule / loan_state are own-rows-only and
 // never writable through the API.
+// S25: loan_overdue_evaluations are own-rows-only and not writable; run_overdue_evaluation is
+// admin-only; evaluate_loan_overdue is not callable through the API.
 // S24: loan_balances / loan_statement are own-rows-only and not writable; loan_quote() quotes the
 // caller's own loan and refuses another member's (42501); anon can neither read nor quote.
 //
@@ -458,6 +460,8 @@ async function main() {
       ],
       ['verify_loan_repayment_submission', { p_submission_id: ownLoanId }],
       ['reject_loan_repayment_submission', { p_submission_id: ownLoanId, p_remarks: 'probe' }],
+      // S25 · the overdue check is admin-only.
+      ['run_overdue_evaluation', {}],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -543,6 +547,35 @@ async function main() {
     )
     const write = await me.client.from('loan_balances').insert({ loan_id: me.memberId })
     check(`${who}: loan_balances insert refused`, Boolean(write.error), 'inserted')
+  }
+  // S25 · overdue evaluations: own rows only, no API writes; internal evaluation not callable.
+  for (const [i, me] of sessions.entries()) {
+    const other = sessions[1 - i]
+    const who = me.email.split('@')[0]
+    const own = await me.client.from('loan_overdue_evaluations').select('loan_id, member_id')
+    check(
+      `${who}: loan_overdue_evaluations → only own rows`,
+      !own.error &&
+        own.data.every((r) => r.member_id === me.memberId) &&
+        // the seeded repayment re-evaluated member.one's loan, so this is not vacuous for them.
+        (me.email !== MEMBERS[0] || own.data.length > 0),
+      own.error?.message ?? JSON.stringify(own.data),
+    )
+    const foreign = await me.client
+      .from('loan_overdue_evaluations')
+      .select('id')
+      .eq('member_id', other.memberId)
+    check(
+      `${who}: other member's overdue evaluations hidden`,
+      !foreign.error && foreign.data.length === 0,
+      foreign.error?.message ?? `${foreign.data?.length} rows`,
+    )
+    const write = await me.client
+      .from('loan_overdue_evaluations')
+      .insert({ loan_id: me.memberId, member_id: me.memberId })
+    check(`${who}: loan_overdue_evaluations insert refused`, Boolean(write.error), 'inserted')
+    const evaluate = await me.client.rpc('evaluate_loan_overdue', { p_loan_id: me.memberId })
+    check(`${who}: evaluate_loan_overdue refused`, Boolean(evaluate.error), 'succeeded')
   }
   const ownLoan = sessions[0].balances.data?.[0]?.loan_id
   const ownQuote = await sessions[0].client
@@ -697,6 +730,7 @@ async function main() {
     'loan_repayment_submissions',
     'loan_balances',
     'loan_statement',
+    'loan_overdue_evaluations',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -708,6 +742,8 @@ async function main() {
 
   const anonQuote = await anon.rpc('loan_quote', { p_loan_id: ownLoan })
   check('anon: cannot call loan_quote', Boolean(anonQuote.error), JSON.stringify(anonQuote.data))
+  const anonRun = await anon.rpc('run_overdue_evaluation')
+  check('anon: cannot run the overdue check', Boolean(anonRun.error), JSON.stringify(anonRun.data))
 
   const anonList = await anon.storage.from('payment-receipts').list(sessions[0].userId)
   check(

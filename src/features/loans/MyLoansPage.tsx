@@ -11,9 +11,12 @@ import {
   formatSubmittedAt,
   formatTerm,
   loadClient,
+  overdueNotice,
+  overdueReasonText,
   PENDING_LOAN_NOTE,
   type GetClient,
   type Loan,
+  type OverdueInfo,
 } from './loans'
 import { isReleasedStatus } from './release'
 import { isPayableStatus } from './repayments'
@@ -23,9 +26,19 @@ export const MY_LOANS_LOAD_FAILED = 'Your loans could not be loaded.'
 export function LoanStatusCell({ loan }: { loan: Loan }) {
   return (
     <div className="flex flex-col items-start gap-1">
-      <StatusBadge status={loan.status} />
+      <StatusBadge
+        status={loan.status}
+        tooltip={loan.overdue ? overdueReasonText(loan.overdue) : undefined}
+      />
       {loan.status === 'pending' ? (
         <span className="text-xs text-muted-foreground">{PENDING_LOAN_NOTE}</span>
+      ) : null}
+      {loan.overdue ? (
+        <span className="text-xs text-danger">
+          {loan.overdue.reason === 'maturity'
+            ? 'Past maturity'
+            : `Missed reminder #${loan.overdue.reminderNo ?? '?'}`}
+        </span>
       ) : null}
     </div>
   )
@@ -34,6 +47,9 @@ export function LoanStatusCell({ loan }: { loan: Loan }) {
 /** The member's own loan applications and loans (read-only). */
 export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient }) {
   const loans = useMyLoans(getClient)
+  const overdue = (loans.data ?? []).filter(
+    (l): l is Loan & { overdue: OverdueInfo } => l.overdue !== null,
+  )
 
   const columns: DataTableColumn<Loan>[] = [
     { id: 'code', header: 'Loan ID', accessor: (l) => l.code, sortable: true },
@@ -128,6 +144,20 @@ export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient 
           </Button>
         }
       />
+      {overdue.length > 0 ? (
+        <Card className="border-danger/40 p-4 sm:p-6" aria-labelledby="overdue-notice-title">
+          <h2 id="overdue-notice-title" className="text-base font-semibold text-danger">
+            Overdue
+          </h2>
+          <ul className="mt-2 flex flex-col gap-2 text-sm">
+            {overdue.map((l) => (
+              <li key={l.id} data-testid={`overdue-notice-${l.code}`}>
+                {overdueNotice(l)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       <Card className="p-4 sm:p-6">
         {loans.isError ? (
           <p role="alert" className="text-sm text-danger">

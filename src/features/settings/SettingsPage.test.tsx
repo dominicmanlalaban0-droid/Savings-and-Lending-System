@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 import { SETTINGS_COLUMNS, type SystemSettings } from './settings'
-import { D18_EXPLANATION } from './settings'
+import { D18_EXPLANATION, OVERDUE_MATURITY_EXPLANATION } from './settings'
 import {
   ADMIN_LINK_EXPLANATION,
   LINK_FAILED,
@@ -33,6 +33,7 @@ const SEEDED: SystemSettings = {
   penalty_rate_monthly: '0.0000',
   reserve_percent: '0.00',
   require_second_admin_for_admin_loans: false,
+  overdue_on_maturity_balance: true,
   updated_at: '2026-11-27T00:00:00Z',
   updated_by: null,
 }
@@ -206,6 +207,7 @@ describe('SettingsPage', () => {
       penalty_rate_monthly: '0.0000',
       reserve_percent: '12.50',
       require_second_admin_for_admin_loans: false,
+      overdue_on_maturity_balance: true,
     })
     expect(fake.eq).toHaveBeenCalledWith('id', true)
     expect(fake.saveSelect).toHaveBeenCalledWith(SETTINGS_COLUMNS)
@@ -243,6 +245,25 @@ describe('SettingsPage', () => {
       expect.objectContaining({ require_second_admin_for_admin_loans: true }),
     )
     await waitFor(() => expect(toggle.checked).toBe(true))
+  })
+
+  it('shows the D19 maturity rule ON by default with its explanation, and saves it OFF', async () => {
+    const saved: SystemSettings = { ...SEEDED, overdue_on_maturity_balance: false }
+    const fake = fakeClient({ save: { data: saved, error: null } })
+    renderPage(fake)
+    await screen.findByDisplayValue('Savings & Lending')
+    const toggle = screen.getByLabelText(
+      'Overdue when a balance remains after the final reminder date + grace period',
+    ) as HTMLInputElement
+    expect(toggle.checked).toBe(true)
+    expect(toggle).toHaveAccessibleDescription(`${OVERDUE_MATURITY_EXPLANATION} On by default.`)
+    fireEvent.click(toggle)
+    submit()
+    expect(await screen.findByRole('status')).toHaveTextContent(SAVE_SUCCESS)
+    expect(fake.update).toHaveBeenCalledWith(
+      expect.objectContaining({ overdue_on_maturity_balance: false }),
+    )
+    await waitFor(() => expect(toggle.checked).toBe(false))
   })
 
   it('links an admin account to a member record through the RPC (D18)', async () => {

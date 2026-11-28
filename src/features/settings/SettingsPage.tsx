@@ -7,6 +7,8 @@ import { Card } from '@/components/ui/cards'
 import { Input } from '@/components/ui/input'
 import {
   ALLOCATION_BUCKETS,
+  DAY_COUNT_CONVENTIONS,
+  DAY_COUNT_LABELS,
   settingsFormSchema,
   toFormValues,
   type SettingsFormInput,
@@ -86,8 +88,9 @@ function SettingsForm({ settings, getClient }: { settings: SystemSettings; getCl
     locale: errors.locale?.message,
     member_code_prefix: errors.member_code_prefix?.message,
     member_code_digits: errors.member_code_digits?.message,
-    default_interest_rate_monthly: errors.default_interest_rate_monthly?.message,
-    default_interest_method: errors.default_interest_method?.message,
+    member_interest_rate_monthly: errors.member_interest_rate_monthly?.message,
+    nonmember_interest_rate_monthly: errors.nonmember_interest_rate_monthly?.message,
+    day_count_convention: errors.day_count_convention?.message,
     allocation_order: errors.allocation_order?.message ?? errors.allocation_order?.root?.message,
     grace_period_days: errors.grace_period_days?.message,
     penalty_rate_monthly: errors.penalty_rate_monthly?.message,
@@ -149,30 +152,55 @@ function SettingsForm({ settings, getClient }: { settings: SystemSettings; getCl
       <Card className="grid gap-4 p-6 sm:grid-cols-2">
         <h2 className="text-lg font-semibold sm:col-span-2">Loans</h2>
         <Field
-          id="default_interest_rate_monthly"
-          label="Default interest rate (% per month)"
-          error={e.default_interest_rate_monthly}
+          id="member_interest_rate_monthly"
+          label="Member interest rate (% per month)"
+          error={e.member_interest_rate_monthly}
         >
           <Input
-            id="default_interest_rate_monthly"
+            id="member_interest_rate_monthly"
             inputMode="decimal"
-            {...invalid('default_interest_rate_monthly', e.default_interest_rate_monthly)}
-            {...register('default_interest_rate_monthly')}
+            {...invalid('member_interest_rate_monthly', e.member_interest_rate_monthly)}
+            {...register('member_interest_rate_monthly')}
           />
         </Field>
         <Field
-          id="default_interest_method"
-          label="Default interest method"
-          error={e.default_interest_method}
+          id="nonmember_interest_rate_monthly"
+          label="Non-member interest rate (% per month)"
+          hint="Stored for later; loans are for members only for now."
+          error={e.nonmember_interest_rate_monthly}
+        >
+          <Input
+            id="nonmember_interest_rate_monthly"
+            inputMode="decimal"
+            {...invalid('nonmember_interest_rate_monthly', e.nonmember_interest_rate_monthly)}
+            {...register('nonmember_interest_rate_monthly')}
+          />
+        </Field>
+        <Field
+          id="day_count_convention"
+          label="Daily rate convention"
+          hint="How the monthly rate becomes a daily rate."
+          error={e.day_count_convention}
         >
           <select
-            id="default_interest_method"
+            id="day_count_convention"
             className={SELECT_CLASS}
-            {...register('default_interest_method')}
+            {...invalid('day_count_convention', e.day_count_convention)}
+            {...register('day_count_convention')}
           >
-            <option value="flat">Flat (add-on)</option>
-            <option value="diminishing">Diminishing balance</option>
+            {DAY_COUNT_CONVENTIONS.map((c) => (
+              <option key={c} value={c}>
+                {DAY_COUNT_LABELS[c]}
+              </option>
+            ))}
           </select>
+        </Field>
+        <Field
+          id="interest_method"
+          label="Interest method"
+          hint="Fixed: simple interest accrued daily on the outstanding principal, no compounding."
+        >
+          <Input id="interest_method" value="Daily on outstanding principal" readOnly disabled />
         </Field>
         <fieldset className="space-y-2 sm:col-span-2">
           <legend className="text-sm font-medium">Repayment allocation order</legend>

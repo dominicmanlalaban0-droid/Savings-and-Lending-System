@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import type { TablesUpdate } from '@/lib/database.types'
+import { DAY_COUNT_CONVENTIONS, type DayCountConvention } from '@/lib/loans'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 
 /**
- * Organisation settings (spec §8 table 13, decisions D1–D4). One row in `public.system_settings`.
+ * Organisation settings (spec §8 table 13, decisions D1–D4, D14–D17). One row in
+ * `public.system_settings`.
  *
  * Rates and percentages are kept as exact decimal STRINGS end to end: they are read with a
  * `::text` cast and written as JSON strings that PostgreSQL casts to `numeric`. No float maths.
@@ -12,8 +14,18 @@ import type { TypedSupabaseClient } from '@/lib/supabase'
 export const ALLOCATION_BUCKETS = ['penalty', 'interest', 'principal'] as const
 export type AllocationBucket = (typeof ALLOCATION_BUCKETS)[number]
 
-export const INTEREST_METHODS = ['flat', 'diminishing'] as const
+/** D2 revised: simple interest accrued daily on the outstanding principal is the only method. */
+export const INTEREST_METHODS = ['daily_outstanding'] as const
 export type InterestMethod = (typeof INTEREST_METHODS)[number]
+
+export { DAY_COUNT_CONVENTIONS, type DayCountConvention }
+
+/** Labels for the day-count conventions (D14). */
+export const DAY_COUNT_LABELS: Record<DayCountConvention, string> = {
+  actual_days_in_month: 'Monthly rate ÷ days in that month (default)',
+  actual_365: 'Monthly rate × 12 ÷ 365',
+  thirty_day: 'Monthly rate ÷ 30',
+}
 
 export type SystemSettings = {
   org_name: string
@@ -21,9 +33,18 @@ export type SystemSettings = {
   locale: string
   member_code_prefix: string
   member_code_digits: number
-  /** Percent per month (D2), exact decimal string, e.g. "2.5000". */
+  /** DEPRECATED (S19): read-only mirror of member_interest_rate_monthly. */
   default_interest_rate_monthly: string
+  /** Read-only; always 'daily_outstanding' (D2 revised). */
   default_interest_method: InterestMethod
+  /** Member loan rate, percent per month (D2), exact decimal string, e.g. "5.0000". */
+  member_interest_rate_monthly: string
+  /** Non-member loan rate, percent per month (D2, D16), exact decimal string. */
+  nonmember_interest_rate_monthly: string
+  /** Daily-rate convention (D14). */
+  day_count_convention: DayCountConvention
+  /** Always false (D17); read-only. */
+  interest_compounding: boolean
   allocation_order: AllocationBucket[]
   grace_period_days: number
   penalty_enabled: boolean
@@ -38,7 +59,9 @@ export type SystemSettings = {
 /** Numeric columns are cast to text so they arrive as exact strings, never JS floats. */
 export const SETTINGS_COLUMNS =
   'org_name, currency, locale, member_code_prefix, member_code_digits, ' +
-  'default_interest_rate_monthly::text, default_interest_method, allocation_order, ' +
+  'default_interest_rate_monthly::text, default_interest_method, ' +
+  'member_interest_rate_monthly::text, nonmember_interest_rate_monthly::text, ' +
+  'day_count_convention, interest_compounding, allocation_order, ' +
   'grace_period_days, penalty_enabled, penalty_rate_monthly::text, reserve_percent::text, ' +
   'updated_at, updated_by'
 
@@ -79,11 +102,15 @@ export const settingsFormSchema = z
       .trim()
       .regex(/^[A-Z]{1,6}-?$/, 'Use 1–6 capital letters, optionally followed by "-".'),
     member_code_digits: intString('Digits', 4, 10),
-    default_interest_rate_monthly: z
+    member_interest_rate_monthly: z
       .string()
       .trim()
       .regex(RATE_RE, 'Enter a rate from 0 to below 100, up to 4 decimal places.'),
-    default_interest_method: z.enum(INTEREST_METHODS, 'Choose an interest method.'),
+    nonmember_interest_rate_monthly: z
+      .string()
+      .trim()
+      .regex(RATE_RE, 'Enter a rate from 0 to below 100, up to 4 decimal places.'),
+    day_count_convention: z.enum(DAY_COUNT_CONVENTIONS, 'Choose a day-count convention.'),
     allocation_order: z
       .array(z.enum(ALLOCATION_BUCKETS))
       .length(3)
@@ -116,8 +143,9 @@ export function toFormValues(s: SystemSettings): SettingsFormInput {
     locale: s.locale,
     member_code_prefix: s.member_code_prefix,
     member_code_digits: String(s.member_code_digits),
-    default_interest_rate_monthly: s.default_interest_rate_monthly,
-    default_interest_method: s.default_interest_method,
+    member_interest_rate_monthly: s.member_interest_rate_monthly,
+    nonmember_interest_rate_monthly: s.nonmember_interest_rate_monthly,
+    day_count_convention: s.day_count_convention,
     allocation_order: [...s.allocation_order],
     grace_period_days: String(s.grace_period_days),
     penalty_enabled: s.penalty_enabled,
@@ -128,7 +156,8 @@ export function toFormValues(s: SystemSettings): SettingsFormInput {
 
 /**
  * Columns sent on save. Decimal fields stay strings (PostgREST/PostgreSQL cast them to numeric
- * exactly); currency, id and updated_* are DB-owned and never sent.
+ * exactly); currency, id, updated_*, the interest method, compounding and the deprecated
+ * default_interest_rate_monthly are DB-owned and never sent.
  */
 export type SettingsUpdatePayload = Omit<
   SettingsFormValues,

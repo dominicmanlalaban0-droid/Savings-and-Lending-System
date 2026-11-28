@@ -26,9 +26,9 @@ select results_eq(
            default_interest_rate_monthly, default_interest_method, allocation_order,
            grace_period_days, penalty_enabled, penalty_rate_monthly, reserve_percent, updated_by
       from public.system_settings$$,
-  $$values ('PHP'::text, 'en-PH'::text, 'M-'::text, 6, 0::numeric, 'flat'::text,
+  $$values ('PHP'::text, 'en-PH'::text, 'M-'::text, 6, 5::numeric, 'daily_outstanding'::text,
             '{penalty,interest,principal}'::text[], 5, false, 0::numeric, 0::numeric, null::uuid)$$,
-  'seeded row carries the D1–D4 defaults'
+  'seeded row carries the D1–D4 defaults (S19: daily_outstanding, legacy rate = member rate)'
 );
 
 select ok(not has_table_privilege('anon', 'public.system_settings', 'select'),
@@ -102,7 +102,8 @@ select throws_ok($$select public.next_member_code()$$,
   '42501', 'only admins can allocate member codes', 'member cannot burn member codes via rpc');
 reset role;
 set local request.jwt.claims = '';
-select is((select count(*)::int from public.audit_logs where table_name = 'public.system_settings'),
+select is((select count(*)::int from public.audit_logs
+             where table_name = 'public.system_settings' and actor_id is not null),
   0, 'no audit row from the member attempts');
 
 -- ===========================================================================
@@ -113,14 +114,14 @@ set local request.jwt.claims = '{"sub":"81111111-1111-4111-8111-111111111111","r
 
 select lives_ok(
   $$update public.system_settings
-       set reserve_percent = 10.50, default_interest_rate_monthly = 2.5,
-           default_interest_method = 'diminishing', allocation_order = '{interest,penalty,principal}'$$,
+       set reserve_percent = 10.50, member_interest_rate_monthly = 2.5,
+           allocation_order = '{interest,penalty,principal}'$$,
   'admin can update settings');
 select results_eq(
   $$select reserve_percent, default_interest_rate_monthly, default_interest_method,
            allocation_order, updated_by
       from public.system_settings$$,
-  $$values (10.50::numeric, 2.5::numeric, 'diminishing'::text,
+  $$values (10.50::numeric, 2.5::numeric, 'daily_outstanding'::text,
             '{interest,penalty,principal}'::text[], '81111111-1111-4111-8111-111111111111'::uuid)$$,
   'admin update persisted; updated_by set by trigger');
 select throws_ok($$update public.system_settings set updated_by = gen_random_uuid()$$,
@@ -141,9 +142,9 @@ select throws_ok($$update public.system_settings set allocation_order = '{penalt
   '23514', null, 'allocation order with an extra bucket is rejected');
 select throws_ok($$update public.system_settings set allocation_order = '{{penalty,interest,principal}}'$$,
   '23514', null, 'two-dimensional allocation order is rejected');
-select throws_ok($$update public.system_settings set default_interest_rate_monthly = -0.0001$$,
+select throws_ok($$update public.system_settings set member_interest_rate_monthly = -0.0001$$,
   '23514', null, 'negative interest rate is rejected');
-select throws_ok($$update public.system_settings set default_interest_rate_monthly = 100$$,
+select throws_ok($$update public.system_settings set member_interest_rate_monthly = 100$$,
   '23514', null, 'interest rate of 100% per month is rejected');
 select throws_ok($$update public.system_settings set penalty_enabled = true, penalty_rate_monthly = -1$$,
   '23514', null, 'negative penalty rate is rejected');
@@ -160,7 +161,7 @@ select throws_ok($$update public.system_settings set member_code_digits = 3$$,
 select throws_ok($$update public.system_settings set member_code_prefix = 'M1-'$$,
   '23514', null, 'prefix with digits rejected');
 select throws_ok($$update public.system_settings set default_interest_method = 'compound'$$,
-  '23514', null, 'unknown interest method rejected');
+  '42501', null, 'interest method is not client-updatable (S19: daily_outstanding only)');
 
 -- Prefix change affects only new members.
 update public.system_settings set member_code_prefix = 'SL', member_code_digits = 8;
@@ -189,16 +190,18 @@ select throws_ok($$insert into public.members (full_name) values ('Too Wide')$$,
 -- Audit trail of the admin update.
 select results_eq(
   $$select actor_id, action, record_id from public.audit_logs
-     where table_name = 'public.system_settings' order by id limit 1$$,
+     where table_name = 'public.system_settings' and actor_id is not null order by id limit 1$$,
   $$values ('81111111-1111-4111-8111-111111111111'::uuid, 'UPDATE'::text, 'true'::text)$$,
   'admin update is audited with the admin as actor');
 select ok(
-  (select changed_fields @> array['reserve_percent', 'default_interest_rate_monthly', 'updated_by']
-     from public.audit_logs where table_name = 'public.system_settings' order by id limit 1),
+  (select changed_fields @> array['reserve_percent', 'member_interest_rate_monthly',
+                                  'default_interest_rate_monthly', 'updated_by']
+     from public.audit_logs where table_name = 'public.system_settings' and actor_id is not null
+    order by id limit 1),
   'audit row lists the changed fields');
 select is(
   (select (old_data ->> 'reserve_percent')::numeric from public.audit_logs
-    where table_name = 'public.system_settings' order by id limit 1),
+    where table_name = 'public.system_settings' and actor_id is not null order by id limit 1),
   0::numeric, 'audit row keeps the old value');
 
 select * from finish();

@@ -13,8 +13,12 @@ const SEEDED: SystemSettings = {
   locale: 'en-PH',
   member_code_prefix: 'M-',
   member_code_digits: 6,
-  default_interest_rate_monthly: '0.0000',
-  default_interest_method: 'flat',
+  default_interest_rate_monthly: '5.0000',
+  default_interest_method: 'daily_outstanding',
+  member_interest_rate_monthly: '5.0000',
+  nonmember_interest_rate_monthly: '10.0000',
+  day_count_convention: 'actual_days_in_month',
+  interest_compounding: false,
   allocation_order: ['penalty', 'interest', 'principal'],
   grace_period_days: 5,
   penalty_enabled: false,
@@ -78,6 +82,22 @@ describe('SettingsPage', () => {
     expect(field('Grace period (days)').value).toBe('5')
     expect(field('Allocation step 1').value).toBe('penalty')
     expect(field('Allocation step 3').value).toBe('principal')
+    expect(field('Member interest rate (% per month)').value).toBe('5.0000')
+    expect(field('Non-member interest rate (% per month)').value).toBe('10.0000')
+    expect(field('Daily rate convention').value).toBe('actual_days_in_month')
+    expect(field('Interest method')).toBeDisabled()
+    expect(screen.queryByLabelText(/Default interest/)).not.toBeInTheDocument()
+  })
+
+  it('offers exactly the three day-count conventions', async () => {
+    renderPage(fakeClient())
+    await screen.findByDisplayValue('Savings & Lending')
+    const options = [...(field('Daily rate convention') as unknown as HTMLSelectElement).options]
+    expect(options.map((o) => o.value)).toEqual([
+      'actual_days_in_month',
+      'actual_365',
+      'thirty_day',
+    ])
   })
 
   it('shows an error when loading fails', async () => {
@@ -90,7 +110,8 @@ describe('SettingsPage', () => {
     renderPage(fake)
     await screen.findByDisplayValue('Savings & Lending')
     change('Reserve (% of profit)', '100.01')
-    change('Default interest rate (% per month)', '-1')
+    change('Member interest rate (% per month)', '-1')
+    change('Non-member interest rate (% per month)', '100')
     change('Penalty rate (% per month)', '2')
     change('Allocation step 2', 'penalty')
     submit()
@@ -98,8 +119,8 @@ describe('SettingsPage', () => {
       await screen.findByText('Enter a percentage from 0 to 100, up to 2 decimal places.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Enter a rate from 0 to below 100, up to 4 decimal places.'),
-    ).toBeInTheDocument()
+      screen.getAllByText('Enter a rate from 0 to below 100, up to 4 decimal places.'),
+    ).toHaveLength(2)
     expect(screen.getByText('Set the penalty rate to 0 or enable penalties.')).toBeInTheDocument()
     expect(
       screen.getByText('Each of penalty, interest and principal must appear exactly once.'),
@@ -111,14 +132,19 @@ describe('SettingsPage', () => {
     const saved: SystemSettings = {
       ...SEEDED,
       reserve_percent: '12.50',
-      default_interest_rate_monthly: '2.5000',
+      default_interest_rate_monthly: '4.5000',
+      member_interest_rate_monthly: '4.5000',
+      nonmember_interest_rate_monthly: '12.2500',
+      day_count_convention: 'actual_365',
       allocation_order: ['interest', 'penalty', 'principal'],
     }
     const fake = fakeClient({ save: { data: saved, error: null } })
     renderPage(fake)
     await screen.findByDisplayValue('Savings & Lending')
     change('Reserve (% of profit)', '12.50')
-    change('Default interest rate (% per month)', '2.5')
+    change('Member interest rate (% per month)', '4.5')
+    change('Non-member interest rate (% per month)', '12.25')
+    change('Daily rate convention', 'actual_365')
     change('Allocation step 1', 'interest')
     change('Allocation step 2', 'penalty')
     submit()
@@ -130,8 +156,9 @@ describe('SettingsPage', () => {
       locale: 'en-PH',
       member_code_prefix: 'M-',
       member_code_digits: 6,
-      default_interest_rate_monthly: '2.5',
-      default_interest_method: 'flat',
+      member_interest_rate_monthly: '4.5',
+      nonmember_interest_rate_monthly: '12.25',
+      day_count_convention: 'actual_365',
       allocation_order: ['interest', 'penalty', 'principal'],
       grace_period_days: 5,
       penalty_enabled: false,
@@ -140,7 +167,8 @@ describe('SettingsPage', () => {
     })
     expect(fake.eq).toHaveBeenCalledWith('id', true)
     expect(fake.saveSelect).toHaveBeenCalledWith(SETTINGS_COLUMNS)
-    await waitFor(() => expect(field('Default interest rate (% per month)').value).toBe('2.5000'))
+    await waitFor(() => expect(field('Member interest rate (% per month)').value).toBe('4.5000'))
+    expect(field('Non-member interest rate (% per month)').value).toBe('12.2500')
   })
 
   it('shows the server error when the save is rejected', async () => {

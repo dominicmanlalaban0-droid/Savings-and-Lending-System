@@ -337,14 +337,14 @@ isOneToOne: true
                   ]
                 },"system_settings": {
                   Row: {
-                    "allocation_order": (string)[],"currency": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"org_name": string,"penalty_enabled": boolean,"penalty_rate_monthly": number,"reserve_percent": number,"updated_at": string,"updated_by": string | null
+                    "allocation_order": (string)[],"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"penalty_enabled": boolean,"penalty_rate_monthly": number,"reserve_percent": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allocation_order"?: (string)[],"currency"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"org_name": string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allocation_order"?: (string)[],"currency"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"org_name"?: string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     

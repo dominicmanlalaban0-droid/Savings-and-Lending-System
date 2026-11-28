@@ -198,3 +198,21 @@ select public.submit_loan_application(1500000, 6,
   'Seed: fake personal loan of the treasurer (D18)');
 
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------------
+-- S22 · one FAKE released loan: the seed admin creates, approves and releases a small loan for
+-- member one through the app functions (admin_create_loan_application → approve_loan →
+-- release_loan), so the loan_release ledger outflow, reminder schedule and interest state exist
+-- exactly as in the app. Released from Cash on Hand (D12: within its balance), dated today.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a001","role":"authenticated"}', false);
+select public.release_loan(l.id, '00000000-0000-4000-8000-0000000fa001', null, 'OR-LR-0001',
+         'Seed: fake loan release')
+  from (
+    select public.approve_loan(
+             public.admin_create_loan_application('00000000-0000-4000-8000-0000000c0001',
+               200000, 3, 'Seed: fake emergency loan (released)'),
+             200000, null, null, 'Seed: fake approval') as id
+  ) l;
+select set_config('request.jwt.claims', '', false);

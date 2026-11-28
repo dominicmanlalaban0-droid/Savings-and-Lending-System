@@ -152,7 +152,8 @@ export const LOAN_DETAIL_COLUMNS =
   'id, loan_code, application_code, member_id, member_code, borrower_name, status, ' +
   'requested_amount_centavos::text, requested_term_months, purpose, submitted_by_admin, ' +
   'submitted_at, principal_centavos::text, monthly_rate_percent::text, interest_method, ' +
-  'term_months, loan_date, due_date, review_remarks, day_count_convention, self_approved'
+  'term_months, loan_date, due_date, review_remarks, day_count_convention, self_approved, ' +
+  'self_released, next_reminder_date'
 
 export type LoanDetailRow = {
   id: string
@@ -178,6 +179,10 @@ export type LoanDetailRow = {
   day_count_convention: string | null
   /** D18 "Self-Approved Loan" (set by the database at review; immutable). */
   self_approved: boolean
+  /** D18 "Self-Released Loan" (set by the database at release; immutable). S22. */
+  self_released: boolean
+  /** First reminder date on or after today (Asia/Manila); reminders only (S22). */
+  next_reminder_date: string | null
 }
 
 export type Loan = {
@@ -205,6 +210,9 @@ export type Loan = {
   dayCountConvention: string | null
   /** D18: reviewed by an admin linked to the borrower's member record. */
   selfApproved: boolean
+  /** D18: released by an admin linked to the borrower's member record. */
+  selfReleased: boolean
+  nextReminderDate: string | null
 }
 
 function amountInRange(value: string | number): Centavos {
@@ -238,6 +246,8 @@ export function toLoan(row: LoanDetailRow): Loan {
     reviewRemarks: row.review_remarks,
     dayCountConvention: row.day_count_convention,
     selfApproved: row.self_approved,
+    selfReleased: row.self_released,
+    nextReminderDate: row.next_reminder_date,
   }
 }
 

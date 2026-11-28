@@ -29,6 +29,8 @@ import {
   type GetClient,
   type Loan,
 } from './loans'
+import { isReleasedStatus } from './release'
+import { ReleaseLoanSection, ReminderSchedule, SelfReleasedBadge } from './ReleaseLoanSection'
 import {
   approveLoan,
   approveSchema,
@@ -126,6 +128,10 @@ function Summary({ loan }: { loan: Loan }) {
     ['Entered by', loan.submittedByAdmin ? 'Admin' : 'Member'],
     ['Interest method', INTEREST_METHOD_LABEL],
   ]
+  if (loan.principal !== null) rows.push(['Approved principal', formatPHP(loan.principal)])
+  if (loan.loanDate !== null) rows.push(['Loan date', loan.loanDate])
+  if (loan.dueDate !== null) rows.push(['Last reminder date', loan.dueDate])
+  if (loan.nextReminderDate !== null) rows.push(['Next reminder', loan.nextReminderDate])
   return (
     <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
       {rows.map(([k, v]) => (
@@ -345,7 +351,7 @@ export function LoanReviewPage({
   today,
 }: {
   getClient?: GetClient
-  /** Preview start date; defaults to today in Asia/Manila (injected by tests). */
+  /** Preview start / default release date; defaults to today in Asia/Manila (tests inject). */
   today?: ISODate
 }) {
   const { id = '' } = useParams<{ id: string }>()
@@ -375,9 +381,22 @@ export function LoanReviewPage({
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={l.status} />
             {l.selfApproved ? <SelfApprovedBadge status={l.status} /> : null}
+            {l.selfReleased ? <SelfReleasedBadge /> : null}
           </div>
           <Summary loan={l} />
         </Card>
+        {l.status === 'approved' ? (
+          <ReleaseLoanSection
+            loan={l}
+            isSelf={isSelf}
+            blocked={blocked}
+            today={start}
+            getClient={getClient}
+          />
+        ) : null}
+        {isReleasedStatus(l.status) ? (
+          <ReminderSchedule loanId={l.id} getClient={getClient} />
+        ) : null}
         {l.status !== 'pending' ? (
           <p className="text-sm text-muted-foreground">
             {`This loan is ${l.status.replace('_', ' ')} and can no longer be reviewed.`}

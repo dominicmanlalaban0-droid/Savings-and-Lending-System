@@ -12,6 +12,8 @@
 // confirms the notes exist (so the member checks are not vacuous). Exits non-zero on failure.
 // S20: each member reads only their own loan applications / loans / loan_details and cannot use
 // the admin-only admin_create_loan_application; the admin reads both members' seeded loans.
+// S22: release_loan is admin-only; loan_reminder_schedule / loan_state are own-rows-only and
+// never writable through the API.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -404,6 +406,22 @@ async function main() {
         ),
       details.error?.message ?? JSON.stringify(details.data),
     )
+    // S22 · reminder schedule / loan state: own rows only (never another member's).
+    const otherLoans = await me.client.from('loan_details').select('id').eq('member_id', other.memberId)
+    for (const table of ['loan_reminder_schedule', 'loan_state']) {
+      const own = await me.client.from(table).select('loan_id')
+      check(
+        `${who}: ${table} → only rows of own loans`,
+        !own.error &&
+          own.data.every((r) => loans.data.some((l) => l.id === r.loan_id)) &&
+          // member.one has the seeded released loan (S22), so the check is not vacuous for them.
+          (me.email !== MEMBERS[0] || own.data.length > 0),
+        own.error?.message ?? JSON.stringify(own.data),
+      )
+      const write = await me.client.from(table).insert({ loan_id: loans.data?.[0]?.id })
+      check(`${who}: ${table} insert refused`, Boolean(write.error), 'inserted')
+    }
+    check(`${who}: other member's loan ids hidden`, !otherLoans.error && otherLoans.data.length === 0)
     const adminCreate = await me.client.rpc('admin_create_loan_application', {
       p_member_id: other.memberId,
       p_amount_centavos: 100,
@@ -421,6 +439,8 @@ async function main() {
       ['approve_loan', { p_loan_id: ownLoanId, p_principal_centavos: 100 }],
       ['reject_loan', { p_loan_id: ownLoanId, p_remarks: 'isolation probe' }],
       ['set_admin_member_link', { p_admin_profile_id: me.userId, p_member_id: me.memberId }],
+      // S22 · release is admin-only too.
+      ['release_loan', { p_loan_id: ownLoanId, p_account_id: ownLoanId }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -529,6 +549,8 @@ async function main() {
     'loan_applications',
     'loans',
     'loan_details',
+    'loan_reminder_schedule',
+    'loan_state',
   ]) {
     const r = await anon.from(table).select('*')
     check(

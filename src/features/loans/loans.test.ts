@@ -46,6 +46,8 @@ const ROW: LoanDetailRow = {
   review_remarks: null,
   day_count_convention: null,
   self_approved: false,
+  self_released: false,
+  next_reminder_date: null,
 }
 
 const errorsOf = (input: unknown) => {

@@ -62,6 +62,21 @@ export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient 
     },
     { id: 'purpose', header: 'Purpose', accessor: (l) => l.purpose },
     {
+      id: 'loan_date',
+      header: 'Loan date',
+      accessor: (l) => l.loanDate ?? '',
+      cell: (l) => l.loanDate ?? '—',
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'next_reminder',
+      header: 'Next reminder',
+      accessor: (l) => l.nextReminderDate ?? '',
+      cell: (l) => l.nextReminderDate ?? '—',
+      searchable: false,
+    },
+    {
       id: 'status',
       header: 'Status',
       accessor: (l) => l.status,
@@ -81,7 +96,7 @@ export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient 
     <div className="flex flex-col gap-6">
       <PageHeader
         title="My loans"
-        description="Your loan applications and loans. A Pending application is not a loan yet: nothing is released or charged until the treasurer approves and releases it."
+        description="Your loan applications and loans. A Pending application is not a loan yet: nothing is released or charged until the treasurer approves and releases it. Once released, interest accrues daily on the outstanding principal from the loan date; reminder dates are for reminders only."
         actions={
           <Button asChild>
             <Link to="/portal/loans/apply">

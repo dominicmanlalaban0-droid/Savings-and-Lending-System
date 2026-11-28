@@ -1,39 +1,36 @@
-# Goal: S16 · Verification queue
+# Goal: S17 · Contribution history & summaries
 
 **Status:** IN_PROGRESS
-**Slice:** S16
-**Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
+**Slice:** S17
+**Owner:** build-loop (slice-builder → loop-verifier)
 **Target Date:** 2026-11-28
 
 ## Objective
-Give the treasurer a queue of pending member payment confirmations. Verifying one creates the verified contribution and its approved ledger receipt atomically (reusing S14's posting rules) and stamps Verified By / Verification Date; rejecting records remarks and has no financial effect. A submission can be decided exactly once, and the dashboard shows the real count of pending confirmations.
+Show contribution history and totals: admins get per-member and monthly views; members get their own history and totals on the portal. Official totals are verified-only; pending submissions appear separately and are clearly labelled as not yet counted. The member financial-summary placeholders from S11/S12 for Total Contributions and Total Savings are replaced with real figures.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_verification_queue.sql`: `public.verify_payment_submission(p_submission_id uuid, p_account_id uuid, p_txn_date date default null, p_remarks text default null)` — admin-only SECURITY DEFINER (`search_path=''`). In one transaction: lock the submission `FOR UPDATE`, require `pending`, require the member to be active (D13: contributions need active; if not, error telling admin to reject), create the verified contribution + approved ledger row using the same internal posting path as `record_contribution` (refactor into a shared internal function in this migration via `create or replace` if needed — do not edit the S14 migration file), link `contribution_id`, set status verified, `reviewed_by`/`reviewed_at`. Amount/member come from the submission (not parameters); fund location = `p_account_id` (default to the member's `account_hint` if null), txn date defaults to `paid_on`.
-- [ ] `public.reject_payment_submission(p_submission_id uuid, p_remarks text)` — admin-only; remarks required (non-whitespace via `[[:space:]]` regex); status rejected; no contribution/ledger row; audited.
-- [ ] Double-verify impossible: second verify/reject on the same submission fails; concurrent verify attempts serialise on the row lock (pgTAP sequential proof + documented reasoning).
-- [ ] Contribution and ledger row from verification carry `source_table/source_id` per S14 rules; S14 orphan guard and D12 rules remain satisfied (contribution is an inflow).
-- [ ] View or RPC `pending_payment_confirmations_count()` (admin-only) used by the admin dashboard KPI "Pending Payment Confirmations" (replace the placeholder value in `useAdminDashboard` with a real query; other KPIs stay placeholders).
-- [ ] pgTAP: verify → exactly one verified contribution + one approved ledger row with the submission's amount/member, account balance and member totals increase by exactly the amount; reject → zero effect (snapshot compare); double verify / verify-after-reject / reject-after-verify fail; member/anon cannot call either function; remarks required for reject; inactive member verify fails; reviewed_by/at stamped; audit rows written.
-- [ ] Admin UI `/admin/payments` (`src/features/payments/`): pending queue DataTable (member, amount via formatPHP, paid on, method, reference, receipt link via a signed URL from storage for admins), Verify (FormModal: fund location default = hint, txn date, remarks → ConfirmDialog) and Reject (remarks required). Status filter for history. Component tests with mocked client.
-- [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20; earlier migrations unedited.
-- [ ] Verified by `loop-verifier` and `finance-auditor`
+- [ ] Admin `/admin/contributions`: tabs or sections for (a) all contributions (existing table), (b) per-member summary table from `member_contribution_totals` (member code, name, total contributions, withdrawals, savings — formatPHP), (c) monthly summary for a selectable year: verified contributions and withdrawals per month (from a query over `contribution_details` grouped client-side using exact bigint sums, or a new read-only SQL view if the builder adds one in a migration — security_invoker, admin-only) with a ChartCard bar chart.
+- [ ] Admin member profile (`/admin/members/:id`) financial summary: Total Contributions and Total Savings now real (from `member_contribution_totals`); Active Loans / Outstanding Principal / Outstanding Interest remain placeholders.
+- [ ] Member portal: `/portal/contributions` page with own verified history (date, code, amount, method, fund location name if visible else omitted, kind) and own totals; a separate "Pending confirmations" section listing own pending payment submissions labelled "Pending — not yet counted"; portal dashboard cards Total Contributions and Total Savings show real verified totals.
+- [ ] All money parsed from `::text` via `parseExactCentavos`/`parseCentavos` and summed with bigint; no float math. Pending amounts never added to verified totals (explicit unit test with mixed data).
+- [ ] Component/unit tests (mocked client): admin per-member table, monthly aggregation (incl. withdrawals subtract for savings, month boundaries, empty months), member history + pending separation, dashboard cards real values.
+- [ ] `npm run lint && npm run typecheck && npm test && npm run build` pass (and `npm run test:db && npm run test:isolation` if a migration is added). Changed files ≤ 20.
+- [ ] Verified by `loop-verifier`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Member-facing history/summary pages (S17). Reversal of verified contributions (S18). Loan repayment verification (S23).
+- Reports/export (S35). Reversals (S18). Loans figures (S26).
 
 ## Allowed Paths
-- `supabase/migrations/*_verification_queue.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/payments/**`, `src/features/dashboard/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `src/features/contributions/**`, `src/features/members/**`, `src/features/portal/**`, `src/features/payments/**` (read hooks only), `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`
+- `supabase/migrations/*_contribution_summaries.sql`, `supabase/tests/**`, `src/lib/database.types.ts` (only if a view is added)
 
 ## Tags
-money
+ui
 
 ## Context
-- Spec: docs/SPEC.md §4 M3 IMPORTANT rules, M1 (Pending Payment Confirmations)
-- Decisions: D1, D9, D12, D13
-- Prior: pr/S13.md, pr/S14.md, pr/S15.md (review trigger, storage)
+- Spec: docs/SPEC.md §4 M3, §5
+- Decisions: D1, D9 (savings = contributions − withdrawals)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

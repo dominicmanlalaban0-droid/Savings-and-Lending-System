@@ -21,3 +21,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-27: S13 Financial accounts & transaction ledger core — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`1f35a4a`)
 - 2026-11-28: S14 Admin records a contribution — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`229346b`)
 - 2026-11-28: S15 Member payment confirmation submission — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`206e8a6`)
+- 2026-11-28: S16 Verification queue — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`c7efff5`)

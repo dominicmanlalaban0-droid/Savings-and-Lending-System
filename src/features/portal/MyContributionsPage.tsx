@@ -7,13 +7,14 @@ import {
   formatTxnDate,
   KIND_LABELS,
   PAYMENT_METHOD_LABELS,
+  signedAmount,
   type Contribution,
 } from '@/features/contributions/contributions'
 import { formatExactPHP, ZERO_TOTALS, type TotalsFigures } from '@/features/contributions/summaries'
 import { loadClient, type GetClient } from '@/features/members/members'
 import { useMySubmissions } from '@/features/payments/hooks'
 import { PENDING_NOT_COUNTED } from '@/features/payments/payments'
-import { formatPHP, negate } from '@/lib/money'
+import { formatPHP } from '@/lib/money'
 import { useMyContributions, useMyContributionTotals } from './hooks'
 import { MY_TOTALS_LOAD_FAILED, splitOwnContributions, type PendingItem } from './portal'
 
@@ -21,9 +22,11 @@ export const MY_CONTRIBUTIONS_LOAD_FAILED = 'Your contribution history could not
 export const MY_PENDING_LOAD_FAILED = 'Your pending payment confirmations could not be loaded.'
 export const PENDING_LABEL = 'Pending — not yet counted'
 
-/** Signed display: withdrawals are money out of the member's savings. */
-const displayAmount = (c: Contribution) =>
-  formatPHP(c.kind === 'withdrawal' ? negate(c.amount) : c.amount)
+/**
+ * Signed display: withdrawals are money out of the member's savings; a correction reversal (S18)
+ * shows the opposite sign of its kind, so it visibly cancels the original.
+ */
+const displayAmount = (c: Contribution) => formatPHP(signedAmount(c))
 
 /** The member's own verified contribution history, totals and pending confirmations (spec §5). */
 export function MyContributionsPage({ getClient = loadClient }: { getClient?: GetClient }) {

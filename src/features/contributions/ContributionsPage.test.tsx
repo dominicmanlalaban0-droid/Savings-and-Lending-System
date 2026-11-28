@@ -79,8 +79,8 @@ const TOTALS: MemberTotalsRow[] = [
   },
 ]
 
-function fakeClient(opts: { rpcError?: { message: string } } = {}) {
-  const detailsOrder = vi.fn(async () => ({ data: ROWS, error: null }))
+function fakeClient(opts: { rpcError?: { message: string }; rows?: ContributionDetailRow[] } = {}) {
+  const detailsOrder = vi.fn(async () => ({ data: opts.rows ?? ROWS, error: null }))
   const detailsSelect = vi.fn(() => ({ order: detailsOrder }))
   const membersSelect = vi.fn(() => ({
     order: async () => ({
@@ -93,7 +93,13 @@ function fakeClient(opts: { rpcError?: { message: string } } = {}) {
     }),
   }))
   const accountsEq = vi.fn(() => ({
-    order: async () => ({ data: [{ id: 'a-1', name: 'Cash on Hand' }], error: null }),
+    order: async () => ({
+      data: [
+        { id: 'a-1', name: 'Cash on Hand' },
+        { id: 'a-2', name: 'Bank Demo' },
+      ],
+      error: null,
+    }),
   }))
   const totalsSelect = vi.fn(() => ({
     order: async () => ({ data: TOTALS, error: null }),
@@ -112,6 +118,7 @@ function fakeClient(opts: { rpcError?: { message: string } } = {}) {
   return {
     from,
     rpc,
+    detailsOrder,
     detailsSelect,
     totalsSelect,
     membersSelect,
@@ -290,6 +297,133 @@ describe('ContributionsPage', () => {
     ).toBeInTheDocument()
     expect(fake.rpc).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('dialog', { name: 'Record contribution' })).toBeInTheDocument()
+  })
+})
+
+describe('ContributionsPage reversal / adjustment (S18)', () => {
+  const REV_ROWS: ContributionDetailRow[] = [
+    { ...base, reverses_contribution_id: null },
+    {
+      ...base,
+      id: 'c-9',
+      contribution_code: 'CT-000009',
+      txn_date: '2026-04-01',
+      reference_no: 'REV-1',
+      remarks: 'Reversal of CT-000001: wrong member',
+      reverses_contribution_id: 'c-1',
+    },
+    ...ROWS.slice(1),
+  ]
+
+  it('marks a reversed row with a "Reversed" badge linking to its reversal (and back)', async () => {
+    renderPage(fakeClient({ rows: REV_ROWS }))
+    await screen.findByText('CT-000009')
+    const original = rowOf('CT-000001')
+    expect(within(original).getByText('Reversed')).toBeInTheDocument()
+    expect(within(original).getByRole('link', { name: 'by CT-000009' })).toHaveAttribute(
+      'href',
+      '#contribution-c-9',
+    )
+    expect(document.getElementById('contribution-c-9')).not.toBeNull()
+    expect(within(original).queryByRole('button', { name: /Reverse|Adjust/ })).toBeNull()
+
+    const reversal = rowOf('CT-000009')
+    expect(within(reversal).getByText('Reversal')).toBeInTheDocument()
+    expect(within(reversal).getByRole('link', { name: 'of CT-000001' })).toHaveAttribute(
+      'href',
+      '#contribution-c-1',
+    )
+    // A contribution reversal is money out of savings.
+    expect(within(reversal).getByText('-₱1,000.00')).toBeInTheDocument()
+    expect(within(reversal).queryByRole('button', { name: /Reverse|Adjust/ })).toBeNull()
+
+    // Pending rows cannot be reversed; the verified withdrawal can.
+    expect(within(rowOf('CT-000003')).queryByRole('button', { name: /Reverse/ })).toBeNull()
+    expect(
+      within(rowOf('CT-000002')).getByRole('button', { name: 'Reverse CT-000002' }),
+    ).toBeInTheDocument()
+  })
+
+  it('Reverse: reason required, then calls reverse_contribution and refreshes', async () => {
+    const fake = renderPage(fakeClient({ rows: REV_ROWS }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reverse CT-000002' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Reverse contribution' })
+    expect(dialog.textContent).toContain('CT-000002')
+    fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: '   ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }))
+    expect(await within(dialog).findByText('Enter a reason.')).toBeInTheDocument()
+    expect(fake.rpc).not.toHaveBeenCalled()
+
+    fireEvent.change(within(dialog).getByLabelText('Reason'), {
+      target: { value: ' duplicate entry ' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }))
+    await waitFor(() => expect(fake.rpc).toHaveBeenCalledTimes(1))
+    expect(fake.rpc).toHaveBeenCalledWith('reverse_contribution', {
+      p_contribution_id: 'c-2',
+      p_reason: 'duplicate entry',
+    })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Reverse contribution' }),
+      ).not.toBeInTheDocument(),
+    )
+    await waitFor(() => expect(fake.detailsOrder).toHaveBeenCalledTimes(2))
+  })
+
+  it('Reverse: shows the database refusal (e.g. D12) and stays open', async () => {
+    const fake = renderPage(
+      fakeClient({ rows: REV_ROWS, rpcError: { message: 'insufficient funds: 25000 centavos' } }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Reverse CT-000002' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Reverse contribution' })
+    fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'typo' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }))
+    expect(
+      await within(dialog).findByText('insufficient funds: 25000 centavos'),
+    ).toBeInTheDocument()
+    expect(fake.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('Adjust: prefilled, validates, sends integer centavos via adjust_contribution', async () => {
+    const fake = renderPage(fakeClient({ rows: REV_ROWS }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Adjust CT-000002' }))
+    const modal = await screen.findByRole('dialog', { name: 'Adjust contribution' })
+    await within(modal).findByRole('option', { name: 'Bank Demo' })
+    expect(within(modal).getByLabelText('New amount (PHP)')).toHaveValue('250.00')
+    expect(within(modal).getByLabelText('Transaction date')).toHaveValue('2026-03-20')
+    await waitFor(() => expect(within(modal).getByLabelText('Fund location')).toHaveValue('a-1'))
+
+    fireEvent.change(within(modal).getByLabelText('New amount (PHP)'), {
+      target: { value: '12.345' },
+    })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Adjust' }))
+    expect(await within(modal).findByText(/Enter an amount in pesos/)).toBeInTheDocument()
+    expect(within(modal).getByText('Enter a reason.')).toBeInTheDocument()
+    expect(fake.rpc).not.toHaveBeenCalled()
+
+    fireEvent.change(within(modal).getByLabelText('New amount (PHP)'), {
+      target: { value: '1,234.50' },
+    })
+    fireEvent.change(within(modal).getByLabelText('Fund location'), { target: { value: 'a-2' } })
+    fireEvent.change(within(modal).getByLabelText('Transaction date'), {
+      target: { value: '2026-03-21' },
+    })
+    fireEvent.change(within(modal).getByLabelText('Reason'), {
+      target: { value: 'amount mistyped' },
+    })
+    fireEvent.click(within(modal).getByRole('button', { name: 'Adjust' }))
+    await waitFor(() => expect(fake.rpc).toHaveBeenCalledTimes(1))
+    expect(fake.rpc).toHaveBeenCalledWith('adjust_contribution', {
+      p_contribution_id: 'c-2',
+      p_new_amount_centavos: 123450,
+      p_new_account_id: 'a-2',
+      p_new_txn_date: '2026-03-21',
+      p_reason: 'amount mistyped',
+    })
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Adjust contribution' })).not.toBeInTheDocument(),
+    )
   })
 })
 

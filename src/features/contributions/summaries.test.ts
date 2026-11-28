@@ -177,6 +177,30 @@ describe('totalsOf / monthlySummary (verified only, bigint)', () => {
     expect(monthlySummary(big, 2026)[5]!.contributions).toBe(20_000_000_000_000_000n)
   })
 
+  it('S18: a reversed original and its reversal net to zero (totals and monthly)', () => {
+    type RRow = Row & { reversesId?: string | null }
+    const rows: RRow[] = [
+      row('2026-01-10', 100_00), // stays
+      row('2026-01-11', 40_00), // reversed in March
+      { ...row('2026-03-05', 40_00), reversesId: 'orig-1' },
+      row('2026-02-01', 30_00, 'withdrawal'), // reversed in February
+      { ...row('2026-02-02', 30_00, 'withdrawal'), reversesId: 'orig-2' },
+      // A pending "reversal" can never count (the DB only creates verified ones anyway).
+      { ...row('2026-03-06', 99_00, 'contribution', 'pending'), reversesId: 'orig-3' },
+    ]
+    expect(totalsOf(rows)).toEqual({
+      totalContributions: 100_00n,
+      totalWithdrawals: 0n,
+      totalSavings: 100_00n,
+    })
+    const months = monthlySummary(rows, 2026)
+    expect(months[0]).toMatchObject({ contributions: 140_00n, withdrawals: 0n, savings: 140_00n })
+    expect(months[1]).toMatchObject({ contributions: 0n, withdrawals: 0n, savings: 0n })
+    expect(months[2]).toMatchObject({ contributions: -40_00n, withdrawals: 0n, savings: -40_00n })
+    const year = months.reduce((s, m) => s + m.savings, 0n)
+    expect(year).toBe(100_00n)
+  })
+
   it('summaryYears lists verified years plus the current year, newest first', () => {
     expect(summaryYears(mixed, 2026)).toEqual([2027, 2026, 2025])
     expect(summaryYears([], 2030)).toEqual([2030])

@@ -249,6 +249,29 @@ async function main() {
       recordContribution.error?.code === '42501',
       recordContribution.error?.code ?? 'no error',
     )
+    // S18 · corrections are admin-only, even for the member's own contribution.
+    const ownContribution = contribs.data?.[0]?.id ?? randomUUID()
+    const reverse = await me.client.rpc('reverse_contribution', {
+      p_contribution_id: ownContribution,
+      p_reason: 'isolation probe',
+    })
+    check(
+      `${who}: reverse_contribution refused`,
+      reverse.error?.code === '42501',
+      reverse.error?.code ?? 'no error',
+    )
+    const adjust = await me.client.rpc('adjust_contribution', {
+      p_contribution_id: ownContribution,
+      p_new_amount_centavos: 1,
+      p_new_account_id: randomUUID(),
+      p_new_txn_date: '2026-04-01',
+      p_reason: 'isolation probe',
+    })
+    check(
+      `${who}: adjust_contribution refused`,
+      adjust.error?.code === '42501',
+      adjust.error?.code ?? 'no error',
+    )
 
     // S15 · payment submissions and receipt objects: own only.
     const subs = await me.client

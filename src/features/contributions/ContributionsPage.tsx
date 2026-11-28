@@ -10,11 +10,21 @@ import { FormModal } from '@/components/ui/dialogs'
 import { Input } from '@/components/ui/input'
 import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
 import { todayInManila } from '@/lib/dates'
-import { formatPHP, negate } from '@/lib/money'
+import { formatPHP } from '@/lib/money'
 import { MemberTotalsTable, MonthlySummaryView } from './ContributionSummaries'
-import { useContributionFormOptions, useContributions, useRecordContribution } from './hooks'
+import { AdjustContributionModal, ReverseContributionDialog } from './CorrectionDialogs'
 import {
+  useAdjustContribution,
+  useContributionFormOptions,
+  useContributions,
+  useRecordContribution,
+  useReverseContribution,
+} from './hooks'
+import {
+  canReverse,
   CONTRIBUTION_KINDS,
+  reversalsByOriginal,
+  signedAmount,
   formatTxnDate,
   KIND_LABELS,
   loadClient,
@@ -40,9 +50,14 @@ const SELECT_CLASS =
 const TEXTAREA_CLASS =
   'flex min-h-20 w-full rounded-md border border-border bg-transparent px-3 py-2 text-base shadow-xs md:text-sm aria-invalid:border-destructive'
 
-/** Signed display: withdrawals are money out of the member's savings. */
-const displayAmount = (c: Contribution) =>
-  formatPHP(c.kind === 'withdrawal' ? negate(c.amount) : c.amount)
+/**
+ * Signed display: withdrawals are money out of the member's savings; a reversal (S18) shows the
+ * opposite sign of its kind.
+ */
+const displayAmount = (c: Contribution) => formatPHP(signedAmount(c))
+
+/** In-page anchor of a row, so a reversed row can link to its reversal (and back). */
+const rowAnchor = (id: string) => `contribution-${id}`
 
 function Field({
   id,
@@ -253,14 +268,60 @@ export function ContributionsPage({
   const [recording, setRecording] = useState(false)
   const contributions = useContributions(getClient)
   const record = useRecordContribution(getClient)
+  const reverse = useReverseContribution(getClient)
+  const adjust = useAdjustContribution(getClient)
+  const [reversing, setReversing] = useState<Contribution | null>(null)
+  const [adjusting, setAdjusting] = useState<Contribution | null>(null)
 
   const rows = useMemo(() => {
     const all = contributions.data ?? []
     return status === 'all' ? all : all.filter((c) => c.status === status)
   }, [contributions.data, status])
 
+  // S18: original id → its reversal, and id → row (to name the original of a reversal).
+  const reversals = useMemo(
+    () => reversalsByOriginal(contributions.data ?? []),
+    [contributions.data],
+  )
+  const byId = useMemo(
+    () => new Map((contributions.data ?? []).map((c) => [c.id, c] as const)),
+    [contributions.data],
+  )
+
   const columns: DataTableColumn<Contribution>[] = [
-    { id: 'code', header: 'Transaction ID', accessor: (c) => c.code, sortable: true },
+    {
+      id: 'code',
+      header: 'Transaction ID',
+      accessor: (c) => c.code,
+      cell: (c) => {
+        const reversedBy = reversals.get(c.id)
+        const original = c.reversesId ? byId.get(c.reversesId) : undefined
+        return (
+          <div id={rowAnchor(c.id)} className="flex flex-col items-start gap-1">
+            <span>{c.code}</span>
+            {reversedBy ? (
+              <span className="flex flex-wrap items-center gap-1 text-xs">
+                <StatusBadge status="reversed" />
+                <a className="underline" href={`#${rowAnchor(reversedBy.id)}`}>
+                  {`by ${reversedBy.code}`}
+                </a>
+              </span>
+            ) : null}
+            {c.reversesId ? (
+              <span className="flex flex-wrap items-center gap-1 text-xs">
+                <StatusBadge status="reversal" tone="neutral" />
+                {original ? (
+                  <a className="underline" href={`#${rowAnchor(original.id)}`}>
+                    {`of ${original.code}`}
+                  </a>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
+        )
+      },
+      sortable: true,
+    },
     { id: 'member_code', header: 'Member ID', accessor: (c) => c.memberCode, sortable: true },
     { id: 'member_name', header: 'Member name', accessor: (c) => c.memberName, sortable: true },
     {
@@ -303,6 +364,34 @@ export function ContributionsPage({
       searchable: false,
     },
     { id: 'remarks', header: 'Remarks', accessor: (c) => c.remarks ?? '', searchable: false },
+    {
+      id: 'actions',
+      header: 'Actions',
+      searchable: false,
+      cell: (c) =>
+        canReverse(c, reversals) ? (
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={`Reverse ${c.code}`}
+              onClick={() => setReversing(c)}
+            >
+              Reverse
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={`Adjust ${c.code}`}
+              onClick={() => setAdjusting(c)}
+            >
+              Adjust
+            </Button>
+          </div>
+        ) : null,
+    },
   ]
 
   return (
@@ -393,6 +482,25 @@ export function ContributionsPage({
           }
         />
       </Card>
+      <ReverseContributionDialog
+        contribution={reversing}
+        onOpenChange={(open) => {
+          if (!open) setReversing(null)
+        }}
+        onReverse={async (args) => {
+          await reverse.mutateAsync(args)
+        }}
+      />
+      <AdjustContributionModal
+        contribution={adjusting}
+        getClient={getClient}
+        onOpenChange={(open) => {
+          if (!open) setAdjusting(null)
+        }}
+        onAdjust={async (args) => {
+          await adjust.mutateAsync(args)
+        }}
+      />
       <RecordContributionModal
         open={recording}
         onOpenChange={setRecording}

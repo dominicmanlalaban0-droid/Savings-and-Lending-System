@@ -433,7 +433,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "approve_transaction":
+            "adjust_contribution":
+{ Args: { "p_contribution_id": string,"p_new_account_id": string,"p_new_amount_centavos": number,"p_new_txn_date": string,"p_reason": string }; Returns: string
+                           },
+"approve_transaction":
 { Args: { "p_transaction_id": string }; Returns: undefined
                            },
 "complete_password_change":
@@ -453,6 +456,9 @@ isOneToOne: false
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"member_savings_centavos":
+{ Args: { "p_member_id": string }; Returns: number
                            },
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -485,6 +491,12 @@ isOneToOne: false
                            },
 "reject_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: undefined
+                           },
+"reverse_contribution":
+{ Args: { "p_contribution_id": string,"p_reason": string }; Returns: string
+                           },
+"reverse_contribution_internal":
+{ Args: { "p_actor": string,"p_contribution_id": string,"p_reason": string }; Returns: string
                            },
 "reverse_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: string

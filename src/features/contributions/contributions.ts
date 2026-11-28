@@ -9,7 +9,7 @@
 import { z } from 'zod'
 import { parseCentavos, MAX_TRANSACTION_CENTAVOS } from '@/features/finance/ledger'
 import type { Database } from '@/lib/database.types'
-import { fromPesos, type Centavos } from '@/lib/money'
+import { fromPesos, negate, type Centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 
 export type GetClient = () => Promise<TypedSupabaseClient>
@@ -52,7 +52,7 @@ export const KIND_LABELS: Record<ContributionKind, string> = {
 export const CONTRIBUTION_DETAIL_COLUMNS =
   'id, contribution_code, member_id, member_code, member_name, txn_date, amount_centavos::text, ' +
   'kind, payment_method, account_id, account_name, reference_no, status, verified_by, ' +
-  'verified_at, remarks, ledger_txn_code'
+  'verified_at, remarks, ledger_txn_code, reverses_contribution_id'
 
 /** A `contribution_details` row as selected by `CONTRIBUTION_DETAIL_COLUMNS`. */
 export type ContributionDetailRow = {
@@ -73,6 +73,8 @@ export type ContributionDetailRow = {
   verified_at: string | null
   remarks: string | null
   ledger_txn_code: string | null
+  /** S18: set on a reversing row (the reversed original's id). Optional for older fixtures. */
+  reverses_contribution_id?: string | null
 }
 
 export type Contribution = {
@@ -94,6 +96,11 @@ export type Contribution = {
   verifiedAt: string | null
   remarks: string | null
   ledgerTxnCode: string | null
+  /**
+   * S18: the id of the original this row reverses, or null. A reversal has the SAME kind as its
+   * original and counts with the opposite sign everywhere (see `signedAmount`).
+   */
+  reversesId: string | null
 }
 
 function required<T>(value: T | null, field: string): T {
@@ -124,7 +131,47 @@ export function toContribution(row: ContributionDetailRow): Contribution {
     verifiedAt: row.verified_at,
     remarks: row.remarks,
     ledgerTxnCode: row.ledger_txn_code,
+    reversesId: row.reverses_contribution_id ?? null,
   }
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Reversals (S18)                                                                                 */
+/* ---------------------------------------------------------------------------------------------- */
+
+/**
+ * +1 when the row adds to its column (a contribution adds to contributions, a withdrawal adds to
+ * withdrawals), −1 for a reversal row, which cancels its original within the same column.
+ */
+export const reversalSign = (c: { reversesId?: string | null }): 1n | -1n =>
+  c.reversesId ? -1n : 1n
+
+/**
+ * The row's effect on the member's savings, in centavos: contributions +, withdrawals −, and a
+ * reversal has the opposite sign of its kind. Integer negation only (no float arithmetic).
+ */
+export function signedAmount(
+  c: Pick<Contribution, 'amount' | 'kind'> & { reversesId?: string | null },
+): Centavos {
+  const outflow = (c.kind === 'withdrawal') !== Boolean(c.reversesId)
+  return outflow ? negate(c.amount) : c.amount
+}
+
+/** original id → the row that reverses it (each original is reversed at most once). */
+export function reversalsByOriginal<T extends Pick<Contribution, 'reversesId'>>(
+  rows: readonly T[],
+): Map<string, T> {
+  const map = new Map<string, T>()
+  for (const r of rows) if (r.reversesId) map.set(r.reversesId, r)
+  return map
+}
+
+/** Only a verified, not-yet-reversed, non-reversal row can be reversed or adjusted. */
+export function canReverse(
+  c: Pick<Contribution, 'id' | 'status' | 'reversesId'>,
+  reversals: ReadonlyMap<string, unknown>,
+): boolean {
+  return c.status === 'verified' && !c.reversesId && !reversals.has(c.id)
 }
 
 const dateFormat = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'UTC' })
@@ -240,6 +287,75 @@ export function toRecordArgs(values: RecordContributionValues): RecordContributi
   if (values.reference_no) args.p_reference_no = values.reference_no
   if (values.remarks) args.p_remarks = values.remarks
   return args
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Reverse / adjust (S18): admin-only RPCs; the DB does every money check atomically              */
+/* ---------------------------------------------------------------------------------------------- */
+
+export const REASON_MAX = 400
+
+/** Non-whitespace reason (the DB re-checks with [[:space:]]). */
+const reasonField = z
+  .string()
+  .trim()
+  .min(1, 'Enter a reason.')
+  .max(REASON_MAX, `Use at most ${REASON_MAX} characters.`)
+
+export const reverseContributionSchema = z.object({ reason: reasonField })
+export type ReverseContributionValues = z.infer<typeof reverseContributionSchema>
+
+export const adjustContributionSchema = z.object({
+  amount: recordContributionSchema.shape.amount,
+  account_id: z.string().min(1, 'Choose a fund location.'),
+  txn_date: z.string().regex(ISO_DATE, 'Enter the transaction date.'),
+  reason: reasonField,
+})
+export type AdjustContributionValues = z.infer<typeof adjustContributionSchema>
+
+export type ReverseContributionArgs =
+  Database['public']['Functions']['reverse_contribution']['Args']
+export type AdjustContributionArgs = Database['public']['Functions']['adjust_contribution']['Args']
+
+export function toReverseArgs(
+  contributionId: string,
+  values: ReverseContributionValues,
+): ReverseContributionArgs {
+  return { p_contribution_id: contributionId, p_reason: values.reason.trim() }
+}
+
+/** Parsed form values → RPC arguments. The new amount is sent as integer centavos. */
+export function toAdjustArgs(
+  contributionId: string,
+  values: AdjustContributionValues,
+): AdjustContributionArgs {
+  return {
+    p_contribution_id: contributionId,
+    p_new_amount_centavos: fromPesos(values.amount),
+    p_new_account_id: values.account_id,
+    p_new_txn_date: values.txn_date,
+    p_reason: values.reason.trim(),
+  }
+}
+
+/** Reverses via the admin-only RPC; returns the reversing contribution id. */
+export async function reverseContribution(
+  client: TypedSupabaseClient,
+  args: ReverseContributionArgs,
+): Promise<string> {
+  const { data, error } = await client.rpc('reverse_contribution', args)
+  if (error) throw new Error(error.message)
+  return data
+}
+
+/** Adjusts (reverse + corrected replacement) via the admin-only RPC; returns the new id. */
+export async function adjustContribution(
+  client: TypedSupabaseClient,
+  args: AdjustContributionArgs,
+): Promise<string> {
+  const { data, error } = await client.rpc('adjust_contribution', args)
+  if (error) throw new Error(error.message)
+  return data
 }
 
 /** Records via the admin-only RPC (verify + ledger post happen atomically in the DB). */

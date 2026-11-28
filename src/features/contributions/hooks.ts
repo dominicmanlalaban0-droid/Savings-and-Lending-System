@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  adjustContribution,
+  reverseContribution,
+  type AdjustContributionArgs,
+  type ReverseContributionArgs,
   contributionFormOptionsQueryKey,
   contributionsQueryKey,
   fetchContributions,
@@ -44,8 +48,34 @@ export function useRecordContribution(getClient: GetClient = loadClient) {
   })
 }
 
+/**
+ * Reverses a verified contribution (S18). Invalidates everything keyed under `contributions`
+ * (lists and member totals), since a reversal changes both.
+ */
+export function useReverseContribution(getClient: GetClient = loadClient) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (args: ReverseContributionArgs) =>
+      reverseContribution(await getClient(), args),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: contributionsQueryKey })
+    },
+  })
+}
+
+/** Adjusts a verified contribution: reverse + corrected replacement, atomically (S18). */
+export function useAdjustContribution(getClient: GetClient = loadClient) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (args: AdjustContributionArgs) => adjustContribution(await getClient(), args),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: contributionsQueryKey })
+    },
+  })
+}
+
 /* ---------------------------------------------------------------------------------------------- */
-/* Summaries (S17)                                                                                 */
+/* Summaries (S17)                                                                               */
 /* ---------------------------------------------------------------------------------------------- */
 
 /** Every member's verified-only totals (admin-only by RLS). Invalidated with contributions. */

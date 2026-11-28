@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
+  adjustContributionSchema,
+  canReverse,
+  CONTRIBUTION_DETAIL_COLUMNS,
   membersFor,
   recordContributionSchema,
+  reversalsByOriginal,
+  reverseContributionSchema,
+  signedAmount,
+  toAdjustArgs,
   toContribution,
   toRecordArgs,
+  toReverseArgs,
   type ContributionDetailRow,
   type RecordContributionValues,
 } from './contributions'
@@ -106,6 +114,78 @@ describe('toRecordArgs', () => {
     expect(args.p_reference_no).toBe('OR-9')
     expect(args.p_remarks).toBe('note')
     expect(args.p_kind).toBe('withdrawal')
+  })
+})
+
+describe('reversals (S18)', () => {
+  const orig = toContribution(ROW)
+  const rev = toContribution({
+    ...ROW,
+    id: 'c-2',
+    contribution_code: 'CT-000002',
+    reverses_contribution_id: 'c-1',
+  })
+  const wd = toContribution({ ...ROW, id: 'c-3', kind: 'withdrawal' })
+  const wdRev = toContribution({
+    ...ROW,
+    id: 'c-4',
+    kind: 'withdrawal',
+    reverses_contribution_id: 'c-3',
+  })
+
+  it('selects and maps reverses_contribution_id', () => {
+    expect(CONTRIBUTION_DETAIL_COLUMNS).toContain('reverses_contribution_id')
+    expect(orig.reversesId).toBeNull()
+    expect(rev.reversesId).toBe('c-1')
+  })
+
+  it('signedAmount: a reversal has the opposite sign of its kind', () => {
+    expect(signedAmount(orig)).toBe(123456)
+    expect(signedAmount(rev)).toBe(-123456)
+    expect(signedAmount(wd)).toBe(-123456)
+    expect(signedAmount(wdRev)).toBe(123456)
+  })
+
+  it('canReverse: only verified, non-reversal, not-yet-reversed rows', () => {
+    const map = reversalsByOriginal([orig, rev, wd])
+    expect(map.get('c-1')?.id).toBe('c-2')
+    expect(canReverse(orig, map)).toBe(false)
+    expect(canReverse(rev, map)).toBe(false)
+    expect(canReverse(wd, map)).toBe(true)
+    expect(canReverse({ ...wd, status: 'pending' }, map)).toBe(false)
+    expect(canReverse({ ...wd, status: 'rejected' }, map)).toBe(false)
+  })
+
+  it('reason must contain non-whitespace', () => {
+    for (const reason of ['', '   ', '\t\n']) {
+      expect(reverseContributionSchema.safeParse({ reason }).success).toBe(false)
+    }
+    expect(toReverseArgs('c-1', reverseContributionSchema.parse({ reason: ' typo ' }))).toEqual({
+      p_contribution_id: 'c-1',
+      p_reason: 'typo',
+    })
+  })
+
+  it('toAdjustArgs sends the new amount as exact integer centavos', () => {
+    const values = adjustContributionSchema.parse({
+      amount: '1,000.10',
+      account_id: 'a-2',
+      txn_date: '2026-04-02',
+      reason: ' wrong amount ',
+    })
+    expect(toAdjustArgs('c-1', values)).toEqual({
+      p_contribution_id: 'c-1',
+      p_new_amount_centavos: 100010,
+      p_new_account_id: 'a-2',
+      p_new_txn_date: '2026-04-02',
+      p_reason: 'wrong amount',
+    })
+    for (const amount of ['0', '1.234', 'abc', '-1']) {
+      expect(adjustContributionSchema.safeParse({ ...values, amount, reason: 'x' }).success).toBe(
+        false,
+      )
+    }
+    expect(adjustContributionSchema.safeParse({ ...values, account_id: '' }).success).toBe(false)
   })
 })
 

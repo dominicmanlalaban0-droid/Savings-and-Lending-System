@@ -14,6 +14,7 @@ import { DEFAULT_CURRENCY, DEFAULT_LOCALE, formatPHP } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 import {
   CONTRIBUTION_DETAIL_COLUMNS,
+  reversalSign,
   toContribution,
   type Contribution,
   type ContributionDetailRow,
@@ -172,15 +173,23 @@ export function verifiedOnly<T extends { status: string }>(rows: readonly T[]): 
   return rows.filter((r) => r.status === 'verified')
 }
 
-/** Mirror of the view for a list of rows: Σ verified contributions / withdrawals, savings (D9). */
-export function totalsOf(
-  rows: readonly Pick<Contribution, 'amount' | 'kind' | 'status'>[],
-): TotalsFigures {
+/** Row shape for client-side sums. `reversesId` set ⇒ a reversal row (S18), counted negatively. */
+type SummableRow = Pick<Contribution, 'amount' | 'kind' | 'status'> & {
+  reversesId?: string | null
+}
+
+/**
+ * Mirror of the view for a list of rows: Σ verified contributions / withdrawals, savings (D9).
+ * S18: a reversal row has the same kind as its original and is subtracted from that kind's sum,
+ * so a reversed original and its reversal net to zero (never double-counted).
+ */
+export function totalsOf(rows: readonly SummableRow[]): TotalsFigures {
   let contributions = 0n
   let withdrawals = 0n
   for (const r of verifiedOnly(rows)) {
-    if (r.kind === 'contribution') contributions += BigInt(r.amount)
-    else withdrawals += BigInt(r.amount)
+    const amount = reversalSign(r) * BigInt(r.amount)
+    if (r.kind === 'contribution') contributions += amount
+    else withdrawals += amount
   }
   return {
     totalContributions: contributions,
@@ -220,9 +229,11 @@ const ISO_DATE = /^(\d{4})-(\d{2})-\d{2}$/
  * Twelve months of verified contributions/withdrawals for `year` (empty months are zero).
  * The month is read from the calendar date string ('YYYY-MM-DD'), so there is no timezone shift
  * at month boundaries. Pending and rejected rows contribute zero.
+ * S18: a reversal is subtracted in the month it was booked (its own txn date, like the ledger),
+ * so the year's total nets the reversed original out exactly once.
  */
 export function monthlySummary(
-  rows: readonly Pick<Contribution, 'amount' | 'kind' | 'status' | 'txnDate'>[],
+  rows: readonly (SummableRow & Pick<Contribution, 'txnDate'>)[],
   year: number,
 ): MonthlySummary[] {
   const months = MONTH_LABELS.map((label, i) => ({
@@ -237,8 +248,9 @@ export function monthlySummary(
     if (!match || Number(match[1]) !== year) continue
     const m = months[Number(match[2]) - 1]
     if (!m) continue
-    if (r.kind === 'contribution') m.contributions += BigInt(r.amount)
-    else m.withdrawals += BigInt(r.amount)
+    const amount = reversalSign(r) * BigInt(r.amount)
+    if (r.kind === 'contribution') m.contributions += amount
+    else m.withdrawals += amount
   }
   for (const m of months) m.savings = m.contributions - m.withdrawals
   return months

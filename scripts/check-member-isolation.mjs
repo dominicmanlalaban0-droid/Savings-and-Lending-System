@@ -24,6 +24,8 @@
 // transaction / approve_ / reject_ / reverse_transaction / income_expense_summary are admin-only.
 // S28: fund_transfers / fund_transfer_details are admin-only (members 0 rows, anon refused);
 // record_ / approve_ / reject_ / reverse_fund_transfer are admin-only; the admin reads the seed.
+// S29: account_reconciliations / latest_reconciliations are admin-only (members 0 rows, anon
+// refused); record_reconciliation / account_balance_as_of are admin-only; the admin reads the seed.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -501,6 +503,12 @@ async function main() {
       ['approve_fund_transfer', { p_transfer_id: ownLoanId }],
       ['reject_fund_transfer', { p_transfer_id: ownLoanId, p_reason: 'probe' }],
       ['reverse_fund_transfer', { p_transfer_id: ownLoanId, p_reason: 'probe' }],
+      // S29 · reconciliation is admin-only.
+      [
+        'record_reconciliation',
+        { p_account_id: ownLoanId, p_as_of: '2026-01-01', p_counted_centavos: 0 },
+      ],
+      ['account_balance_as_of', { p_account_id: ownLoanId, p_as_of: '2026-01-01' }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -523,6 +531,19 @@ async function main() {
     }
     const tfWrite = await me.client.from('fund_transfers').insert({ amount_centavos: 1 })
     check(`${who}: fund_transfers insert refused`, Boolean(tfWrite.error), 'inserted')
+    // S29 · reconciliations are admin-only: a member sees none and cannot write.
+    for (const view of ['account_reconciliations', 'latest_reconciliations']) {
+      const r = await me.client.from(view).select('*')
+      check(
+        `${who}: ${view} → 0 rows`,
+        !r.error && r.data.length === 0,
+        r.error?.message ?? `${r.data?.length} rows`,
+      )
+    }
+    const rcWrite = await me.client
+      .from('account_reconciliations')
+      .insert({ counted_balance_centavos: 0 })
+    check(`${who}: account_reconciliations insert refused`, Boolean(rcWrite.error), 'inserted')
     // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
     for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
       const own = await me.client.from(table).select('id, member_id, loan_id')
@@ -794,6 +815,23 @@ async function main() {
       adminTransfers.data.every((r) => r.from_account_name && r.to_account_name),
     adminTransfers.error?.message ?? `${adminTransfers.data?.length} rows`,
   )
+  // S29 · the admin reads the seeded reconciliations and the per-account latest view.
+  const adminRecons = await admin.client
+    .from('account_reconciliations')
+    .select('id, recon_code, variance_centavos::text, status')
+  check(
+    'admin: reads the seeded reconciliations',
+    !adminRecons.error && adminRecons.data.length >= 2,
+    adminRecons.error?.message ?? `${adminRecons.data?.length} rows`,
+  )
+  const adminLatest = await admin.client
+    .from('latest_reconciliations')
+    .select('account_id, recon_code, changed_since_reconciliation')
+  check(
+    'admin: latest_reconciliations lists every fund location',
+    !adminLatest.error && adminLatest.data.some((r) => r.recon_code !== null),
+    adminLatest.error?.message ?? JSON.stringify(adminLatest.data),
+  )
   await admin.client.auth.signOut()
 
   console.log('# anon')
@@ -822,6 +860,8 @@ async function main() {
     'general_transactions',
     'fund_transfers',
     'fund_transfer_details',
+    'account_reconciliations',
+    'latest_reconciliations',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -855,6 +895,17 @@ async function main() {
     'anon: cannot call record_fund_transfer',
     Boolean(anonTransfer.error),
     JSON.stringify(anonTransfer.data),
+  )
+
+  const anonRecon = await anon.rpc('record_reconciliation', {
+    p_account_id: ownLoan,
+    p_as_of: '2026-01-01',
+    p_counted_centavos: 0,
+  })
+  check(
+    'anon: cannot call record_reconciliation',
+    Boolean(anonRecon.error),
+    JSON.stringify(anonRecon.data),
   )
 
   const anonList = await anon.storage.from('payment-receipts').list(sessions[0].userId)

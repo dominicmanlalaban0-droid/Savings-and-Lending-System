@@ -255,3 +255,21 @@ select public.record_fund_transfer('00000000-0000-4000-8000-0000000fa002',
   '00000000-0000-4000-8000-0000000fa001', 15000, '2026-03-26', null,
   'Seed: fake pending bank to cash transfer', false);
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------------
+-- S29 · FAKE reconciliations recorded through record_reconciliation() as the seed admin (no
+-- ledger entry is ever posted): Cash on Hand counted exactly at its ledger balance today
+-- (reconciled), and GCash Demo counted 10.00 short on 2026-03-31 (variance, with notes).
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a001","role":"authenticated"}', false);
+select public.record_reconciliation('00000000-0000-4000-8000-0000000fa001',
+  (now() at time zone 'Asia/Manila')::date,
+  public.account_balance_as_of('00000000-0000-4000-8000-0000000fa001',
+    (now() at time zone 'Asia/Manila')::date)::bigint,
+  null);
+select public.record_reconciliation('00000000-0000-4000-8000-0000000fa003', '2026-03-31',
+  greatest(public.account_balance_as_of('00000000-0000-4000-8000-0000000fa003', '2026-03-31')
+           - 1000, 0)::bigint,
+  'Seed: fake count, wallet statement 10.00 short (fee not yet recorded)');
+select set_config('request.jwt.claims', '', false);

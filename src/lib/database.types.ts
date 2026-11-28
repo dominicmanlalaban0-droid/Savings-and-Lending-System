@@ -23,7 +23,57 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "audit_logs": {
+            "account_reconciliations": {
+                  Row: {
+                    "account_id": string,"as_of_date": string,"counted_balance_centavos": number,"id": string,"ledger_balance_centavos": number,"notes": string | null,"recon_code": string,"recorded_at": string,"recorded_by": string,"status": string,"supersedes_id": string | null,"variance_centavos": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"as_of_date": string,"counted_balance_centavos": number,"id"?: string,"ledger_balance_centavos": number,"notes"?: string | null,"recon_code"?: string,"recorded_at"?: string,"recorded_by": string,"status"?: never,"supersedes_id"?: string | null,"variance_centavos"?: never
+                  }
+                  Update: {
+                    "account_id"?: string,"as_of_date"?: string,"counted_balance_centavos"?: number,"id"?: string,"ledger_balance_centavos"?: number,"notes"?: string | null,"recon_code"?: string,"recorded_at"?: string,"recorded_by"?: string,"status"?: never,"supersedes_id"?: string | null,"variance_centavos"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "account_reconciliations_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "account_reconciliations_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_reconciliations_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "account_reconciliations_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_reconciliations_supersedes_id_fkey"
+      columns: ["supersedes_id"]
+isOneToOne: true
+      referencedRelation: "account_reconciliations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_reconciliations_supersedes_id_fkey"
+      columns: ["supersedes_id"]
+isOneToOne: true
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["reconciliation_id"]
+    }
+                  ]
+                },"audit_logs": {
                   Row: {
                     "action": string,"actor_id": string | null,"actor_role": string | null,"changed_fields": (string)[] | null,"id": number,"new_data": Json | null,"occurred_at": string,"old_data": Json | null,"record_id": string | null,"table_name": string
                   }
@@ -61,6 +111,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_account_hint_fkey"
+      columns: ["account_hint"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
     },{
       foreignKeyName: "contribution_payment_submissions_contribution_id_fkey"
       columns: ["contribution_id"]
@@ -123,6 +179,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
     },{
       foreignKeyName: "contributions_ledger_transaction_id_fkey"
       columns: ["ledger_transaction_id"]
@@ -218,6 +280,12 @@ isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "financial_transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
+    },{
       foreignKeyName: "financial_transactions_approved_by_fkey"
       columns: ["approved_by"]
 isOneToOne: false
@@ -298,6 +366,12 @@ isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "fund_transfers_from_account_id_fkey"
+      columns: ["from_account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
+    },{
       foreignKeyName: "fund_transfers_in_transaction_id_fkey"
       columns: ["in_transaction_id"]
 isOneToOne: true
@@ -375,6 +449,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_to_account_id_fkey"
+      columns: ["to_account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
     }
                   ]
                 },"loan_applications": {
@@ -516,6 +596,12 @@ isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "loan_repayment_submissions_account_hint_fkey"
+      columns: ["account_hint"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
+    },{
       foreignKeyName: "loan_repayment_submissions_loan_id_fkey"
       columns: ["loan_id"]
 isOneToOne: false
@@ -595,6 +681,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
     },{
       foreignKeyName: "loan_repayments_ledger_transaction_id_fkey"
       columns: ["ledger_transaction_id"]
@@ -931,6 +1023,12 @@ isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "contributions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
+    },{
       foreignKeyName: "contributions_ledger_transaction_id_fkey"
       columns: ["ledger_transaction_id"]
 isOneToOne: true
@@ -1011,6 +1109,12 @@ isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "fund_transfers_from_account_id_fkey"
+      columns: ["from_account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
+    },{
       foreignKeyName: "fund_transfers_in_transaction_id_fkey"
       columns: ["in_transaction_id"]
 isOneToOne: true
@@ -1082,6 +1186,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_to_account_id_fkey"
+      columns: ["to_account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
     }
                   ]
                 },"general_transactions": {
@@ -1102,6 +1212,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "financial_accounts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["account_id"]
     },{
       foreignKeyName: "financial_transactions_approved_by_fkey"
       columns: ["approved_by"]
@@ -1138,6 +1254,32 @@ isOneToOne: true
 isOneToOne: true
       referencedRelation: "general_transactions"
       referencedColumns: ["reversed_by_transaction_id"]
+    }
+                  ]
+                },"latest_reconciliations": {
+                  Row: {
+                    "account_id": string,"account_name": string,"account_type": Database["public"]['Enums']["account_type"],"as_of_date": string | null,"changed_since_reconciliation": boolean | null,"counted_balance_centavos": number | null,"current_balance_centavos": number | null,"is_active": boolean,"ledger_balance_centavos": number | null,"ledger_balance_now_centavos": number | null,"notes": string | null,"recon_code": string | null,"reconciliation_id": string | null,"recorded_at": string | null,"recorded_by": string | null,"recorded_by_name": string | null,"status": string | null,"supersedes_id": string | null,"variance_centavos": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "account_reconciliations_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_reconciliations_supersedes_id_fkey"
+      columns: ["supersedes_id"]
+isOneToOne: true
+      referencedRelation: "account_reconciliations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "account_reconciliations_supersedes_id_fkey"
+      columns: ["supersedes_id"]
+isOneToOne: true
+      referencedRelation: "latest_reconciliations"
+      referencedColumns: ["reconciliation_id"]
     }
                   ]
                 },"loan_balances": {
@@ -1247,7 +1389,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "adjust_contribution":
+            "account_balance_as_of":
+{ Args: { "p_account_id": string,"p_as_of": string }; Returns: number
+                           },
+"adjust_contribution":
 { Args: { "p_contribution_id": string,"p_new_account_id": string,"p_new_amount_centavos": number,"p_new_txn_date": string,"p_reason": string }; Returns: string
                            },
 "admin_create_loan_application":
@@ -1369,6 +1514,9 @@ isOneToOne: false
                            },
 "record_loan_repayment":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_loan_id": string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string }; Returns: string
+                           },
+"record_reconciliation":
+{ Args: { "p_account_id": string,"p_as_of": string,"p_counted_centavos": number,"p_notes"?: string }; Returns: string
                            },
 "record_transaction":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_approve"?: boolean,"p_category"?: Database["public"]['Enums']["txn_category"],"p_description": string,"p_direction": Database["public"]['Enums']["txn_direction"],"p_member_id"?: string,"p_reference_no"?: string,"p_txn_date": string,"p_txn_type": Database["public"]['Enums']["txn_type"] }; Returns: string

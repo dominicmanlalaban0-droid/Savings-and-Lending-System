@@ -3,6 +3,7 @@ import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ContributionsPage } from '@/features/contributions/ContributionsPage'
 import { FinancePage } from '@/features/finance/FinancePage'
+import { ReconciliationPage } from '@/features/finance/ReconciliationPage'
 import { ApplyLoanPage } from '@/features/loans/ApplyLoanPage'
 import { LoanPaymentsQueuePage } from '@/features/loans/LoanPaymentsQueuePage'
 import { LoanDetailPage } from '@/features/loans/LoanReviewPage'
@@ -62,6 +63,7 @@ export function AppRoutes() {
             <Route path="loans/:id/review" element={<LoanDetailPage />} />
             <Route path="loan-payments" element={<LoanPaymentsQueuePage />} />
             <Route path="finance" element={<FinancePage />} />
+            <Route path="finance/reconciliation" element={<ReconciliationPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />

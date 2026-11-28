@@ -1,6 +1,7 @@
 /**
  * S27 · /admin/finance — receipts, disbursements, deposits and withdrawals (spec M6).
  * S28 · plus fund transfers between fund locations (TransfersPanel).
+ * S29 · links to /admin/finance/reconciliation (ReconciliationPage).
  * Every money rule lives in the database (D6 category ↔ type, D12 no overdraw, approved-only
  * balances, reversal-only corrections); this page collects input and shows the DB's errors.
  */
@@ -8,6 +9,7 @@ import { useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus } from 'lucide-react'
+import { Link } from 'react-router'
 import { PageHeader } from '@/app/pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/cards'
@@ -502,10 +504,15 @@ export function FinancePage({ getClient = loadClient }: { getClient?: GetClient 
         title="Finance"
         description="Cash receipts, disbursements, deposits and withdrawals. Only approved entries count in balances."
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-            New transaction
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link to="/admin/finance/reconciliation">Reconciliation</Link>
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <Plus aria-hidden="true" />
+              New transaction
+            </Button>
+          </div>
         }
       />
       <BalancesPanel

@@ -22,6 +22,16 @@ import {
   reverseFundTransfer,
   type RecordTransferArgs,
 } from './transfers'
+import {
+  balanceAsOfQueryKey,
+  fetchBalanceAsOf,
+  fetchLatestReconciliations,
+  fetchReconciliationHistory,
+  latestReconciliationsQueryKey,
+  reconciliationHistoryQueryKey,
+  recordReconciliation,
+  type RecordReconciliationArgs,
+} from './reconciliation'
 
 /** Receipts, disbursements, deposits, withdrawals and their reversals (admin-only by RLS). */
 export function useGeneralTransactions(getClient: GetClient = loadClient) {
@@ -101,4 +111,35 @@ export function useReverseFundTransfer(getClient: GetClient = loadClient) {
   return useFinanceMutation<{ id: string; reason: string }>(getClient, (client, a) =>
     reverseFundTransfer(client, a.id, a.reason),
   )
+}
+
+/* S29 · reconciliation ------------------------------------------------------------------------ */
+
+/** One row per fund location with its latest reconciliation (`latest_reconciliations`). */
+export function useLatestReconciliations(getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: latestReconciliationsQueryKey,
+    queryFn: async () => fetchLatestReconciliations(await getClient()),
+  })
+}
+
+/** Every reconciliation ever recorded, newest first (immutable history). */
+export function useReconciliationHistory(getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: reconciliationHistoryQueryKey,
+    queryFn: async () => fetchReconciliationHistory(await getClient()),
+  })
+}
+
+/** Ledger balance of a fund location as of a date (for the form's variance preview). */
+export function useBalanceAsOf(accountId: string, asOf: string, getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: balanceAsOfQueryKey(accountId, asOf),
+    queryFn: async () => fetchBalanceAsOf(await getClient(), accountId, asOf),
+    enabled: accountId !== '' && /^\d{4}-\d{2}-\d{2}$/.test(asOf),
+  })
+}
+
+export function useRecordReconciliation(getClient: GetClient = loadClient) {
+  return useFinanceMutation<RecordReconciliationArgs>(getClient, recordReconciliation)
 }

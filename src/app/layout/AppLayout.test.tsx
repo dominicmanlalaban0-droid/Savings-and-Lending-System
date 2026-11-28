@@ -141,6 +141,15 @@ describe('AppLayout', () => {
     expect(screen.getByText('Coming soon')).toBeInTheDocument()
   })
 
+  it('/admin/finance/reconciliation renders the reconciliation page under Finance (S29)', () => {
+    renderAt('/admin/finance/reconciliation', 'admin')
+    expect(screen.getByRole('heading', { level: 1, name: 'Reconciliation' })).toBeInTheDocument()
+    expect(within(sidebar()).getByRole('link', { name: 'Finance' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
   it('unknown paths inside an area keep the shell and show not found', () => {
     renderAt('/admin/nope', 'admin')
     expect(sidebar()).toBeInTheDocument()

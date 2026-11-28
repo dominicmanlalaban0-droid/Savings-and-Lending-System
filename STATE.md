@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T08:42:23Z (build-loop: S22 done)
+Last run: 2026-11-28T09:16:40Z (build-loop: S23 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -16,11 +16,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S23 · attempt 1/3 · checkers: pending
+- S24 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S23 · Repayment recording, submissions & interest-first allocation
+- S24 · Loan balances, quotes & statements (re-scoped)
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -57,6 +57,7 @@ _none_
 - S20 · Loan application · `c6c6695` · verified 2026-11-28 · pr/S20.md
 - S21 · Loan review: approve / reject · `b9aade6` · verified 2026-11-28 · pr/S21.md
 - S22 · Loan release · `da33d43` · verified 2026-11-28 · pr/S22.md
+- S23 · Repayments & interest-first allocation · `dee0733` · verified 2026-11-28 · pr/S23.md
 
 
 ## Escalated (human required)
@@ -89,6 +90,7 @@ _none_
 
 ## Watch List
 
+- From S23: profit (S30/S31, D6) must take interest income from `repayment_allocations`, not ledger categories. BACKLOG S24 allocation core was merged into S23; S24 re-scoped to balances/quotes/statements.
 - From S13 audit (advisory, deferred): category not constrained by txn_type (decide in S27/S30 for D6 profit); recorder may self-approve (`p_approve=true`) — confirm no maker-checker separation needed; txn_date unbounded.
 - From S10 audit (proposed hardening slice, needs human OK to add to BACKLOG): re-check application status before compensating in approve-application; whitespace-only reject remarks.
 - From S05 audit: every new table migration must `revoke all` from API roles and call `audit.attach()`; checkers must verify this per slice.

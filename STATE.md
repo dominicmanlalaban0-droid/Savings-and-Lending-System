@@ -16,7 +16,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S21 · attempt 1/3 · checkers: pending
+- S21 · attempt 2/3 · attempt 1: auditor REJECT (D18 unlink/relink bypass); fixing with mandatory set-once link
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

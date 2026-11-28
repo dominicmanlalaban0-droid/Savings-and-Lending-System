@@ -131,3 +131,23 @@ select public.submit_contribution_payment(75050, '2026-04-05', 'e_wallet', 'GC-R
   '00000000-0000-4000-8000-0000000fa003', null, null);
 
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------------
+-- S20 · a few FAKE loan applications (pending loans; no ledger effect), created through
+-- submit_loan_application() as each seed member and admin_create_loan_application() as the
+-- seed admin, exactly as in the app.
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000b001","role":"authenticated"}', false);
+select public.submit_loan_application(2500000, 6, 'Seed: fake small business capital');
+
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000b002","role":"authenticated"}', false);
+select public.submit_loan_application(1000050, 3, 'Seed: fake school fees');
+
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a001","role":"authenticated"}', false);
+select public.admin_create_loan_application('00000000-0000-4000-8000-0000000c0002', 500000, 12,
+  'Seed: fake application entered by the treasurer');
+
+select set_config('request.jwt.claims', '', false);

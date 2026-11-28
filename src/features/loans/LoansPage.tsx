@@ -1,0 +1,206 @@
+import { useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Plus } from 'lucide-react'
+import { PageHeader } from '@/app/pages'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/cards'
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
+import { FormModal } from '@/components/ui/dialogs'
+import { statusLabel } from '@/components/ui/status-badge'
+import { formatPHP } from '@/lib/money'
+import { Field, LoanRequestFields } from './ApplyLoanPage'
+import { useActiveMembers, useAdminCreateLoanApplication, useAdminLoans } from './hooks'
+import { LoanStatusCell } from './MyLoansPage'
+import {
+  adminLoanRequestSchema,
+  EMPTY_LOAN_REQUEST,
+  filterLoans,
+  formatSubmittedAt,
+  formatTerm,
+  INTEREST_METHOD_LABEL,
+  LOAN_FILTERS,
+  loadClient,
+  type AdminLoanRequestValues,
+  type GetClient,
+  type Loan,
+  type LoanFilter,
+} from './loans'
+
+export const LOANS_LOAD_FAILED = 'Could not load loans.'
+export const MEMBERS_LOAD_FAILED = 'Could not load members.'
+
+const SELECT_CLASS =
+  'flex h-9 w-full rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm aria-invalid:border-destructive'
+
+const invalidProps = (id: string, error: unknown) =>
+  error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-error` } : {}
+
+function NewApplicationModal({
+  getClient,
+  onClose,
+}: {
+  getClient: GetClient
+  onClose: () => void
+}) {
+  const members = useActiveMembers(getClient)
+  const create = useAdminCreateLoanApplication(getClient)
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<AdminLoanRequestValues>({
+    resolver: zodResolver(adminLoanRequestSchema),
+    defaultValues: { member_id: '', ...EMPTY_LOAN_REQUEST },
+  })
+
+  return (
+    <FormModal
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title="New loan application for a member"
+      description="Creates a Pending application on the member's behalf. It has no effect on any balance until it is approved and released."
+      submitLabel="Create application"
+      submitDisabled={!members.data}
+      onSubmit={handleSubmit(async (values) => {
+        await create.mutateAsync(values)
+        onClose()
+      })}
+    >
+      {members.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {MEMBERS_LOAD_FAILED}
+        </p>
+      ) : null}
+      <Field id="nla-member" label="Member" error={errors.member_id?.message}>
+        <select
+          id="nla-member"
+          className={SELECT_CLASS}
+          {...invalidProps('nla-member', errors.member_id)}
+          {...register('member_id')}
+        >
+          <option value="">Choose an active member…</option>
+          {(members.data ?? []).map((m) => (
+            <option key={m.id} value={m.id}>
+              {`${m.member_code} · ${m.full_name}`}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <LoanRequestFields idPrefix="nla" register={register} errors={errors} />
+    </FormModal>
+  )
+}
+
+/** Admin list of every loan application / loan (S20). Review and release arrive in S21/S22. */
+export function LoansPage({ getClient = loadClient }: { getClient?: GetClient }) {
+  const [filter, setFilter] = useState<LoanFilter>('all')
+  const [creating, setCreating] = useState(false)
+  const loans = useAdminLoans(getClient)
+  const rows = useMemo(() => filterLoans(loans.data ?? [], filter), [loans.data, filter])
+
+  const columns: DataTableColumn<Loan>[] = [
+    { id: 'code', header: 'Loan ID', accessor: (l) => l.code, sortable: true },
+    { id: 'member_code', header: 'Member ID', accessor: (l) => l.memberCode, sortable: true },
+    { id: 'borrower', header: 'Borrower', accessor: (l) => l.borrowerName, sortable: true },
+    {
+      id: 'amount',
+      header: 'Amount requested',
+      accessor: (l) => l.requestedAmount,
+      cell: (l) => formatPHP(l.requestedAmount),
+      sortable: true,
+      searchable: false,
+      align: 'right',
+    },
+    {
+      id: 'term',
+      header: 'Term',
+      accessor: (l) => l.requestedTermMonths,
+      cell: (l) => formatTerm(l.requestedTermMonths),
+      searchable: false,
+    },
+    { id: 'purpose', header: 'Purpose', accessor: (l) => l.purpose },
+    {
+      id: 'submitted',
+      header: 'Applied on',
+      accessor: (l) => l.submittedAt,
+      cell: (l) => formatSubmittedAt(l.submittedAt),
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'source',
+      header: 'Entered by',
+      accessor: (l) => (l.submittedByAdmin ? 'Admin' : 'Member'),
+      searchable: false,
+    },
+    {
+      id: 'interest',
+      header: 'Interest method',
+      accessor: () => INTEREST_METHOD_LABEL,
+      searchable: false,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      accessor: (l) => l.status,
+      cell: (l) => <LoanStatusCell loan={l} />,
+      sortable: true,
+      searchable: false,
+    },
+  ]
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Loans"
+        description="Loan applications and loans. Pending applications have no effect on any balance."
+        actions={
+          <Button type="button" onClick={() => setCreating(true)}>
+            <Plus aria-hidden="true" />
+            New application for member
+          </Button>
+        }
+      />
+      <Card className="p-4 sm:p-6">
+        {loans.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {LOANS_LOAD_FAILED}
+          </p>
+        ) : null}
+        <DataTable
+          caption="Loans"
+          searchPlaceholder="Search loan ID, member, purpose…"
+          data={rows}
+          columns={columns}
+          getRowId={(l) => l.id}
+          loading={loans.isLoading}
+          initialSort={{ columnId: 'submitted', direction: 'desc' }}
+          emptyMessage={filter === 'all' ? 'No loan applications yet.' : 'No loans in this status.'}
+          toolbar={
+            <label className="flex items-center gap-2 text-sm">
+              <span className="font-medium">Status</span>
+              <select
+                aria-label="Filter by status"
+                className="flex h-9 rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as LoanFilter)}
+              >
+                {LOAN_FILTERS.map((s) => (
+                  <option key={s} value={s}>
+                    {s === 'all' ? 'All' : statusLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+        />
+      </Card>
+      {creating ? (
+        <NewApplicationModal getClient={getClient} onClose={() => setCreating(false)} />
+      ) : null}
+    </div>
+  )
+}

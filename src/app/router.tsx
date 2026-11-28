@@ -2,6 +2,9 @@ import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ContributionsPage } from '@/features/contributions/ContributionsPage'
+import { ApplyLoanPage } from '@/features/loans/ApplyLoanPage'
+import { LoansPage } from '@/features/loans/LoansPage'
+import { MyLoansPage } from '@/features/loans/MyLoansPage'
 import { ApplicationsPage } from '@/features/membership/ApplicationsPage'
 import { ApplyPage } from '@/features/membership/ApplyPage'
 import { MemberProfilePage } from '@/features/members/MemberProfilePage'
@@ -49,6 +52,7 @@ export function AppRoutes() {
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="contributions" element={<ContributionsPage />} />
             <Route path="payments" element={<VerificationQueuePage />} />
+            <Route path="loans" element={<LoansPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />
@@ -61,6 +65,8 @@ export function AppRoutes() {
             <Route path="contributions" element={<MyContributionsPage />} />
             <Route path="payments" element={<PaymentsPage />} />
             <Route path="payments/new" element={<NewPaymentPage />} />
+            <Route path="loans" element={<MyLoansPage />} />
+            <Route path="loans/apply" element={<ApplyLoanPage />} />
             {comingSoonRoutes(MEMBER_NAV)}
             <Route path="*" element={<AreaNotFound home="/portal" />} />
           </Route>

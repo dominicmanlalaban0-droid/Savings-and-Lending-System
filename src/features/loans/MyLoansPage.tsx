@@ -1,0 +1,113 @@
+import { Link } from 'react-router'
+import { Plus } from 'lucide-react'
+import { PageHeader } from '@/app/pages'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/cards'
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
+import { StatusBadge } from '@/components/ui/status-badge'
+import { formatPHP } from '@/lib/money'
+import { useMyLoans } from './hooks'
+import {
+  formatSubmittedAt,
+  formatTerm,
+  loadClient,
+  PENDING_LOAN_NOTE,
+  type GetClient,
+  type Loan,
+} from './loans'
+
+export const MY_LOANS_LOAD_FAILED = 'Your loans could not be loaded.'
+
+export function LoanStatusCell({ loan }: { loan: Loan }) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <StatusBadge status={loan.status} />
+      {loan.status === 'pending' ? (
+        <span className="text-xs text-muted-foreground">{PENDING_LOAN_NOTE}</span>
+      ) : null}
+    </div>
+  )
+}
+
+/** The member's own loan applications and loans (read-only). */
+export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient }) {
+  const loans = useMyLoans(getClient)
+
+  const columns: DataTableColumn<Loan>[] = [
+    { id: 'code', header: 'Loan ID', accessor: (l) => l.code, sortable: true },
+    { id: 'application', header: 'Application ID', accessor: (l) => l.applicationCode },
+    {
+      id: 'submitted',
+      header: 'Applied on',
+      accessor: (l) => l.submittedAt,
+      cell: (l) => formatSubmittedAt(l.submittedAt),
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'amount',
+      header: 'Amount requested',
+      accessor: (l) => l.requestedAmount,
+      cell: (l) => formatPHP(l.requestedAmount),
+      sortable: true,
+      searchable: false,
+      align: 'right',
+    },
+    {
+      id: 'term',
+      header: 'Term',
+      accessor: (l) => l.requestedTermMonths,
+      cell: (l) => formatTerm(l.requestedTermMonths),
+      searchable: false,
+    },
+    { id: 'purpose', header: 'Purpose', accessor: (l) => l.purpose },
+    {
+      id: 'status',
+      header: 'Status',
+      accessor: (l) => l.status,
+      cell: (l) => <LoanStatusCell loan={l} />,
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'remarks',
+      header: 'Treasurer remarks',
+      accessor: (l) => l.reviewRemarks ?? '',
+      searchable: false,
+    },
+  ]
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="My loans"
+        description="Your loan applications and loans. A Pending application is not a loan yet: nothing is released or charged until the treasurer approves and releases it."
+        actions={
+          <Button asChild>
+            <Link to="/portal/loans/apply">
+              <Plus aria-hidden="true" />
+              Apply for a loan
+            </Link>
+          </Button>
+        }
+      />
+      <Card className="p-4 sm:p-6">
+        {loans.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            {MY_LOANS_LOAD_FAILED}
+          </p>
+        ) : null}
+        <DataTable
+          caption="My loans"
+          searchPlaceholder="Search loan ID or purpose…"
+          data={loans.data ?? []}
+          columns={columns}
+          getRowId={(l) => l.id}
+          loading={loans.isLoading}
+          initialSort={{ columnId: 'submitted', direction: 'desc' }}
+          emptyMessage="You have not applied for a loan yet."
+        />
+      </Card>
+    </div>
+  )
+}

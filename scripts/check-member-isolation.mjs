@@ -10,6 +10,8 @@
 // the other's payment submissions. (Uploads use fresh uuids; `db:reset` clears them.)
 // S16: members cannot verify/reject or read the pending count; the admin queue query works. An admin session
 // confirms the notes exist (so the member checks are not vacuous). Exits non-zero on failure.
+// S20: each member reads only their own loan applications / loans / loan_details and cannot use
+// the admin-only admin_create_loan_application; the admin reads both members' seeded loans.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -368,6 +370,51 @@ async function main() {
       pendingCount.error?.code === '42501',
       pendingCount.error?.code ?? `returned ${JSON.stringify(pendingCount.data)}`,
     )
+
+    // S20 · loan applications and loans: own only; the admin path is refused.
+    const loans = await me.client.from('loans').select('id, member_id, status')
+    check(
+      `${who}: loans → only own rows (and at least one seeded)`,
+      !loans.error && loans.data.length > 0 && loans.data.every((r) => r.member_id === me.memberId),
+      loans.error?.message ?? JSON.stringify(loans.data?.map((r) => r.member_id)),
+    )
+    const loanApps = await me.client.from('loan_applications').select('id, member_id')
+    check(
+      `${who}: loan_applications → only own rows (and at least one seeded)`,
+      !loanApps.error &&
+        loanApps.data.length > 0 &&
+        loanApps.data.every((r) => r.member_id === me.memberId),
+      loanApps.error?.message ?? JSON.stringify(loanApps.data?.map((r) => r.member_id)),
+    )
+    for (const table of ['loans', 'loan_applications', 'loan_details']) {
+      const r = await me.client.from(table).select('id').eq('member_id', other.memberId)
+      check(
+        `${who}: other member's ${table} → 0 rows`,
+        !r.error && r.data.length === 0,
+        r.error?.message ?? `${r.data?.length} rows`,
+      )
+    }
+    const details = await me.client.from('loan_details').select('member_id, interest_method')
+    check(
+      `${who}: loan_details → only own rows, daily_outstanding`,
+      !details.error &&
+        details.data.length > 0 &&
+        details.data.every(
+          (r) => r.member_id === me.memberId && r.interest_method === 'daily_outstanding',
+        ),
+      details.error?.message ?? JSON.stringify(details.data),
+    )
+    const adminCreate = await me.client.rpc('admin_create_loan_application', {
+      p_member_id: other.memberId,
+      p_amount_centavos: 100,
+      p_term_months: 1,
+      p_purpose: 'isolation probe',
+    })
+    check(
+      `${who}: admin_create_loan_application refused`,
+      adminCreate.error?.code === '42501',
+      adminCreate.error?.code ?? `returned ${JSON.stringify(adminCreate.data)}`,
+    )
   }
 
   check(
@@ -441,6 +488,20 @@ async function main() {
     !adminCount.error && adminCount.data === pendingRows,
     adminCount.error?.message ?? `${adminCount.data} vs ${pendingRows}`,
   )
+  // S20 · the admin reads every member's loans (so the member checks are not vacuous).
+  const adminLoans = await admin.client
+    .from('loan_details')
+    .select('member_id')
+    .in(
+      'member_id',
+      sessions.map((s) => s.memberId),
+    )
+  check(
+    'admin: reads the seeded loans of both members',
+    !adminLoans.error &&
+      sessions.every((s) => adminLoans.data.some((r) => r.member_id === s.memberId)),
+    adminLoans.error?.message ?? `${adminLoans.data?.length} rows`,
+  )
   await admin.client.auth.signOut()
 
   console.log('# anon')
@@ -455,6 +516,9 @@ async function main() {
     'contribution_details',
     'member_contribution_totals',
     'contribution_payment_submissions',
+    'loan_applications',
+    'loans',
+    'loan_details',
   ]) {
     const r = await anon.from(table).select('*')
     check(

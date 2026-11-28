@@ -1398,6 +1398,14 @@ isOneToOne: false
 "admin_create_loan_application":
 { Args: { "p_amount_centavos": number,"p_member_id": string,"p_purpose": string,"p_term_months": number }; Returns: string
                            },
+"admin_dashboard_metrics":
+{ Args: { "p_as_of"?: string }; Returns: {
+              "active_members": number,"as_of": string,"available_funds_centavos": string,"bank_balance_centavos": string,"cash_balance_centavos": string,"e_wallet_balance_centavos": string,"outstanding_interest_centavos": string,"outstanding_principal_centavos": string,"pending_loan_applications": number,"pending_payment_confirmations": number,"total_collections_centavos": string,"total_contributions_centavos": string,"total_loans_released_centavos": string,"total_members": number,"total_savings_centavos": string
+            }[]
+                           },
+"admin_dashboard_series":
+{ Args: { "p_year": number }; Returns: Json
+                           },
 "approve_fund_transfer":
 { Args: { "p_transfer_id": string }; Returns: undefined
                            },

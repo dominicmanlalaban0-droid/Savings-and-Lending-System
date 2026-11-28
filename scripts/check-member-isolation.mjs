@@ -26,6 +26,8 @@
 // record_ / approve_ / reject_ / reverse_fund_transfer are admin-only; the admin reads the seed.
 // S29: account_reconciliations / latest_reconciliations are admin-only (members 0 rows, anon
 // refused); record_reconciliation / account_balance_as_of are admin-only; the admin reads the seed.
+// S30: admin_dashboard_metrics / admin_dashboard_series are admin-only (members 42501, anon
+// refused); the admin reads exact text figures.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -509,6 +511,9 @@ async function main() {
         { p_account_id: ownLoanId, p_as_of: '2026-01-01', p_counted_centavos: 0 },
       ],
       ['account_balance_as_of', { p_account_id: ownLoanId, p_as_of: '2026-01-01' }],
+      // S30 · dashboard figures are admin-only.
+      ['admin_dashboard_metrics', {}],
+      ['admin_dashboard_series', { p_year: 2026 }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -804,6 +809,22 @@ async function main() {
     !adminSummary.error && adminSummary.data.length === 6,
     adminSummary.error?.message ?? JSON.stringify(adminSummary.data),
   )
+  // S30 · the admin reads the dashboard figures (money as exact integer text).
+  const adminMetrics = await admin.client.rpc('admin_dashboard_metrics')
+  check(
+    'admin: admin_dashboard_metrics returns one row with integer-text money',
+    !adminMetrics.error &&
+      adminMetrics.data.length === 1 &&
+      /^-?\d+$/.test(adminMetrics.data[0].available_funds_centavos) &&
+      adminMetrics.data[0].total_members > 0,
+    adminMetrics.error?.message ?? JSON.stringify(adminMetrics.data),
+  )
+  const adminSeries = await admin.client.rpc('admin_dashboard_series', { p_year: 2026 })
+  check(
+    'admin: admin_dashboard_series returns 12 months',
+    !adminSeries.error && adminSeries.data?.monthly?.length === 12,
+    adminSeries.error?.message ?? JSON.stringify(adminSeries.data),
+  )
   // S28 · the admin reads the seeded fund transfers with both fund-location names.
   const adminTransfers = await admin.client
     .from('fund_transfer_details')
@@ -884,6 +905,14 @@ async function main() {
     Boolean(anonSummary.error),
     JSON.stringify(anonSummary.data),
   )
+
+  for (const [fn, args] of [
+    ['admin_dashboard_metrics', {}],
+    ['admin_dashboard_series', { p_year: 2026 }],
+  ]) {
+    const r = await anon.rpc(fn, args)
+    check(`anon: cannot call ${fn}`, Boolean(r.error), JSON.stringify(r.data))
+  }
 
   const anonTransfer = await anon.rpc('record_fund_transfer', {
     p_from: ownLoan,

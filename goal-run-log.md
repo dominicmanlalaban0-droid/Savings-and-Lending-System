@@ -32,3 +32,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-28: S24 Loan balances, quotes & statements — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`0d12e3f`)
 - 2026-11-28: S25 Overdue detection — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`db72cdb`)
 - 2026-11-28: S26 Loan views (admin & member) — built, loop-verifier APPROVE, finance-auditor n/a, goal-verifier PASS → Done (`cab542b`)
+- 2026-11-28: S27 Receipts, disbursements, deposits, withdrawals — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`1a2569b`)

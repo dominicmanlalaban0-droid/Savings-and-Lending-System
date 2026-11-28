@@ -1,39 +1,38 @@
-# Goal: S27 · Receipts, disbursements, deposits, withdrawals
+# Goal: S28 · Fund transfers
 
 **Status:** IN_PROGRESS
-**Slice:** S27
+**Slice:** S28
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-28
 
 ## Objective
-Give the treasurer forms to record the organisation's general money movements — cash receipts (income), cash disbursements (expenses), deposits and withdrawals (non-income/non-expense inflows/outflows such as capital in or owner drawings) — each with approval status, categorised per D6 where applicable, audited, and reversible only via reversal. Also close two carried hardening items.
+Move money between the organisation's fund locations (Cash ↔ Bank ↔ E-Wallet) as one atomic transfer: a paired out-row and in-row linked by a transfer id, never counted as income or expense (spec M6), protected by D12, reversible only as a pair.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_general_transactions.sql` (no edits to earlier migrations; override via create or replace):
-  - Category ↔ type rules (D6; closes S13 advisory): `receipt` requires an income category (`loan_interest` not allowed here — interest comes only from loan allocations per S23 note; allowed: `fee`, `penalty`, `other_income`) and direction in; `disbursement` requires an expense category (`operating`, `bank_charge`, `other_expense`) and direction out; `deposit` (in) and `withdrawal` (out) require category `none`; `contribution`, `loan_release`, `loan_repayment`, `transfer`, `reversal`, `adjustment` keep their existing rules. Enforced by trigger for every role incl. owner, for new rows only (existing rows grandfathered — verify seed passes).
-  - Admin RPCs (or reuse `record_transaction` with these checks): create pending or approved-at-entry; approve/reject pending (reason required); reverse approved (S13 semantics, D12 guard applies to reversals of inflows). D12 overdraft applies on approval of outflows.
-  - Hardening from S25 audit: `run_overdue_evaluation` must also require `session_user`/`current_user` to be the scheduler role (postgres) when acting as scheduler with empty JWT claims — authenticated with empty claims must be rejected; pgTAP proves it.
-- [ ] Views: `general_transactions` (security_invoker, admin-only) listing these four types with account name, category, status, recorded/approved by; `income_expense_summary(p_from, p_to)` admin RPC returning Σ approved receipts by category and Σ approved disbursements by category for a date range — **transfers excluded** (S28 will add transfer rows; assert now by filtering on types) — exact numeric/bigint.
-- [ ] pgTAP: each type with valid category accepted, invalid combos rejected (incl. owner insert); pending → approve/reject once; reject reason required; reverse approved (and D12 refuses reversing a receipt into overdraft); approval of an outflow beyond balance refused; summary sums only approved rows by category and excludes pending/rejected/reversed-netted (define: reversal rows subtract); member/anon cannot read/call; audit rows; S13–S26 tests unchanged.
-- [ ] UI `/admin/finance`: DataTable of general transactions (type/status/category/date filters), "New transaction" FormModal (type → allowed categories, amount pesos → fromPesos, date, fund location with balance, reference no., description, approve now?), approve/reject/reverse actions with ConfirmDialog; account balances panel (from `account_balances`). Component tests.
+- [ ] New migration `<ts>_fund_transfers.sql` (no edits to earlier migrations): table `fund_transfers(id uuid pk, transfer_code 'TF-000001', from_account_id, to_account_id (≠ from), amount_centavos (>0, ≤1e14), transfer_date, reference_no, description, out_transaction_id unique, in_transaction_id unique, status approval_status, recorded_by, approved_by/at, reverses_transfer_id unique null, created_at)`; RLS admin-only; no API writes; immutable once approved; audited.
+- [ ] `public.record_fund_transfer(p_from, p_to, p_amount_centavos, p_date, p_reference_no, p_description, p_approve boolean default true)` admin-only SECURITY DEFINER (`search_path=''`): one transaction creates both ledger rows (txn_type `transfer`, category `none`, out from source / in to destination, same amount/date) + the transfer row, linked both ways; both accounts active; D12: approving the out-row must not overdraw the source (lock both accounts in a deterministic order to avoid deadlocks). Pending transfers: `approve_fund_transfer` / `reject_fund_transfer(reason)` act on both rows atomically.
+- [ ] `transfer` ledger type reserved for this path (guard + deferred pair check: every transfer ledger row belongs to exactly one fund_transfers row, pairs have equal amount/date/status and opposite directions); `record_transaction(...'transfer'...)` and owner orphan inserts rejected; single-leg `reverse_transaction` on a transfer row rejected; `reverse_fund_transfer(p_id, p_reason)` reverses both legs atomically (D12 applies to the destination outflow).
+- [ ] Transfers excluded from income and expense (explicit pgTAP: `income_expense_summary` unchanged before/after transfers; also ensure any category on transfer rows is `none`); Σ of all account balances unchanged by an approved transfer.
+- [ ] pgTAP: atomic pair; balances move by ±amount; same account rejected; inactive account rejected; overdraft rejected (exact balance OK); pending → approve/reject once, both legs together; reverse pair; double reverse rejected; member/anon cannot read/call; audit rows; S13–S27 tests unchanged.
+- [ ] UI `/admin/finance` "Transfer funds" FormModal (from/to with balances, amount pesos → fromPesos, date, reference, description, approve now) and transfers list with reverse action; component tests.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Fund transfers (S28), reconciliation (S29), dashboard KPIs (S30), profit computation (S31).
+- Reconciliation (S29), dashboards (S30).
 
 ## Allowed Paths
-- `supabase/migrations/*_general_transactions.sql`, `supabase/tests/**` (new file; existing only if a category-rule change requires fixture data change — report), `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/finance/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_fund_transfers.sql`, `supabase/tests/**` (new file), `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/finance/**`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
-money, migration
+money
 
 ## Context
-- Spec: docs/SPEC.md §4 M6 (every transaction field list; transfers not income/expense)
+- Spec: docs/SPEC.md §4 M6 ("Fund transfers between accounts must not be counted as income or expenses")
 - Decisions: D1, D6, D12
-- Prior: pr/S13 (ledger, advisory on category vs type), S14 (D12), S23 (interest income in allocations), S25 (hardening item)
+- Prior: pr/S13, S14, S22/S23 (reserved-type + deferred link patterns), S27
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

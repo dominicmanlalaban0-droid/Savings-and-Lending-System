@@ -216,3 +216,26 @@ select public.release_loan(l.id, '00000000-0000-4000-8000-0000000fa001', null, '
              200000, null, null, 'Seed: fake approval') as id
   ) l;
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------------
+-- S23 · on the released seed loan (released today, so 0 days of interest have accrued): the
+-- seed admin records one FAKE repayment through record_loan_repayment() (ledger receipt +
+-- interest-first allocation + loan_state + partially_paid), and member one submits one FAKE
+-- pending repayment confirmation through submit_loan_repayment() (zero effect until verified).
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a001","role":"authenticated"}', false);
+select public.record_loan_repayment(l.id, 50000, (now() at time zone 'Asia/Manila')::date,
+         'cash', '00000000-0000-4000-8000-0000000fa001', 'OR-RP-0001',
+         'Seed: fake first repayment')
+  from public.loans l
+ where l.member_id = '00000000-0000-4000-8000-0000000c0001' and l.status = 'active';
+
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000b001","role":"authenticated"}', false);
+select public.submit_loan_repayment(l.id, 30000, (now() at time zone 'Asia/Manila')::date,
+         'e_wallet', 'GC-RP-0001', '00000000-0000-4000-8000-0000000fa003',
+         'Seed: fake repayment confirmation', null)
+  from public.loans l
+ where l.member_id = '00000000-0000-4000-8000-0000000c0001' and l.status = 'partially_paid';
+select set_config('request.jwt.claims', '', false);

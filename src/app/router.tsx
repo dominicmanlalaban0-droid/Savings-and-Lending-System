@@ -3,6 +3,7 @@ import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ContributionsPage } from '@/features/contributions/ContributionsPage'
 import { ApplyLoanPage } from '@/features/loans/ApplyLoanPage'
+import { LoanPaymentsQueuePage } from '@/features/loans/LoanPaymentsQueuePage'
 import { LoanReviewPage } from '@/features/loans/LoanReviewPage'
 import { LoansPage } from '@/features/loans/LoansPage'
 import { MyLoansPage } from '@/features/loans/MyLoansPage'
@@ -16,6 +17,7 @@ import { VerificationQueuePage } from '@/features/payments/VerificationQueuePage
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
 import { MyContributionsPage } from '@/features/portal/MyContributionsPage'
 import { MyProfilePage } from '@/features/portal/MyProfilePage'
+import { PayLoanPage } from '@/features/portal/PayLoanPage'
 import { PortalDashboardPage } from '@/features/portal/PortalDashboardPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
@@ -55,6 +57,7 @@ export function AppRoutes() {
             <Route path="payments" element={<VerificationQueuePage />} />
             <Route path="loans" element={<LoansPage />} />
             <Route path="loans/:id/review" element={<LoanReviewPage />} />
+            <Route path="loan-payments" element={<LoanPaymentsQueuePage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />
@@ -69,6 +72,7 @@ export function AppRoutes() {
             <Route path="payments/new" element={<NewPaymentPage />} />
             <Route path="loans" element={<MyLoansPage />} />
             <Route path="loans/apply" element={<ApplyLoanPage />} />
+            <Route path="loans/:id/pay" element={<PayLoanPage />} />
             {comingSoonRoutes(MEMBER_NAV)}
             <Route path="*" element={<AreaNotFound home="/portal" />} />
           </Route>

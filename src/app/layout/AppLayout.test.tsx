@@ -93,6 +93,7 @@ describe('AppLayout', () => {
       'Contributions',
       'Payments',
       'Loans',
+      'Loan Payments',
       'Finance',
       'Profit Sharing',
       'Reports',

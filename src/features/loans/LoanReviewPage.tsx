@@ -29,6 +29,7 @@ import {
   type GetClient,
   type Loan,
 } from './loans'
+import { RecordRepaymentSection } from './RecordRepaymentSection'
 import { isReleasedStatus } from './release'
 import { ReleaseLoanSection, ReminderSchedule, SelfReleasedBadge } from './ReleaseLoanSection'
 import {
@@ -393,6 +394,9 @@ export function LoanReviewPage({
             today={start}
             getClient={getClient}
           />
+        ) : null}
+        {isReleasedStatus(l.status) ? (
+          <RecordRepaymentSection loan={l} today={start} getClient={getClient} />
         ) : null}
         {isReleasedStatus(l.status) ? (
           <ReminderSchedule loanId={l.id} getClient={getClient} />

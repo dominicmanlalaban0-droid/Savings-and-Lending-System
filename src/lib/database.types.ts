@@ -301,6 +301,148 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"loan_repayment_submissions": {
+                  Row: {
+                    "account_hint": string | null,"amount_centavos": number,"id": string,"loan_id": string,"member_id": string,"member_note": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_path": string | null,"reference_no": string | null,"repayment_id": string | null,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["contribution_status"],"submission_code": string,"submitted_at": string,"submitted_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_hint"?: string | null,"amount_centavos": number,"id"?: string,"loan_id": string,"member_id": string,"member_note"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_path"?: string | null,"reference_no"?: string | null,"repayment_id"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["contribution_status"],"submission_code"?: string,"submitted_at"?: string,"submitted_by": string
+                  }
+                  Update: {
+                    "account_hint"?: string | null,"amount_centavos"?: number,"id"?: string,"loan_id"?: string,"member_id"?: string,"member_note"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_path"?: string | null,"reference_no"?: string | null,"repayment_id"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["contribution_status"],"submission_code"?: string,"submitted_at"?: string,"submitted_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "loan_repayment_submissions_account_hint_fkey"
+      columns: ["account_hint"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_account_hint_fkey"
+      columns: ["account_hint"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_repayment_fk"
+      columns: ["repayment_id"]
+isOneToOne: true
+      referencedRelation: "loan_repayments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayment_submissions_submitted_by_fkey"
+      columns: ["submitted_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"loan_repayments": {
+                  Row: {
+                    "account_id": string,"amount_centavos": number,"created_at": string,"id": string,"ledger_transaction_id": string,"loan_id": string,"member_id": string,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"posting_seq": number,"recorded_by": string,"reference_no": string | null,"remarks": string | null,"repayment_code": string,"status": Database["public"]['Enums']["contribution_status"],"submission_id": string | null,"verified_at": string,"verified_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_id": string,"amount_centavos": number,"created_at"?: string,"id"?: string,"ledger_transaction_id": string,"loan_id": string,"member_id": string,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"posting_seq": number,"recorded_by": string,"reference_no"?: string | null,"remarks"?: string | null,"repayment_code"?: string,"status"?: Database["public"]['Enums']["contribution_status"],"submission_id"?: string | null,"verified_at"?: string,"verified_by": string
+                  }
+                  Update: {
+                    "account_id"?: string,"amount_centavos"?: number,"created_at"?: string,"id"?: string,"ledger_transaction_id"?: string,"loan_id"?: string,"member_id"?: string,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"posting_seq"?: number,"recorded_by"?: string,"reference_no"?: string | null,"remarks"?: string | null,"repayment_code"?: string,"status"?: Database["public"]['Enums']["contribution_status"],"submission_id"?: string | null,"verified_at"?: string,"verified_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "loan_repayments_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "loan_repayments_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "loan_repayments_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: true
+      referencedRelation: "loan_repayment_submissions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_verified_by_fkey"
+      columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"loan_state": {
                   Row: {
                     "accrued_from": string,"interest_carry_den": number,"interest_carry_num": number,"loan_id": string,"principal_outstanding_centavos": number,"unpaid_interest_centavos": number,"updated_at": string
@@ -472,6 +614,38 @@ isOneToOne: true
       columns: ["member_id"]
 isOneToOne: true
       referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"repayment_allocations": {
+                  Row: {
+                    "accrued_from": string,"accrued_to": string,"carry_den": number,"carry_num": number,"created_at": string,"days": number,"interest_paid_centavos": number,"interest_posted_centavos": number,"loan_id": string,"principal_after": number,"principal_paid_centavos": number,"repayment_id": string,"unpaid_interest_after": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accrued_from": string,"accrued_to": string,"carry_den": number,"carry_num": number,"created_at"?: string,"days": number,"interest_paid_centavos": number,"interest_posted_centavos": number,"loan_id": string,"principal_after": number,"principal_paid_centavos": number,"repayment_id": string,"unpaid_interest_after": number
+                  }
+                  Update: {
+                    "accrued_from"?: string,"accrued_to"?: string,"carry_den"?: number,"carry_num"?: number,"created_at"?: string,"days"?: number,"interest_paid_centavos"?: number,"interest_posted_centavos"?: number,"loan_id"?: string,"principal_after"?: number,"principal_paid_centavos"?: number,"repayment_id"?: string,"unpaid_interest_after"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "repayment_allocations_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loan_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "repayment_allocations_loan_id_fkey"
+      columns: ["loan_id"]
+isOneToOne: false
+      referencedRelation: "loans"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "repayment_allocations_repayment_id_fkey"
+      columns: ["repayment_id"]
+isOneToOne: true
+      referencedRelation: "loan_repayments"
       referencedColumns: ["id"]
     }
                   ]
@@ -647,6 +821,12 @@ isOneToOne: false
 "is_self_loan":
 { Args: { "p_loan_id": string }; Returns: boolean
                            },
+"loan_post_repayment":
+{ Args: { "p_account_id": string,"p_actor": string,"p_amount_centavos": number,"p_loan_id": string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no": string,"p_remarks": string,"p_submission_id": string,"p_today": string }; Returns: string
+                           },
+"loan_posting_active":
+{ Args: { "p_loan_id": string }; Returns: boolean
+                           },
 "loan_review_clean_remarks":
 { Args: { "p_remarks": string }; Returns: string
                            },
@@ -655,6 +835,12 @@ isOneToOne: false
                            },
 "loan_status_transition_allowed":
 { Args: { "p_from": Database["public"]['Enums']["loan_status"],"p_to": Database["public"]['Enums']["loan_status"] }; Returns: boolean
+                           },
+"loans_accrue_exact":
+{ Args: { "p_convention": string,"p_from": string,"p_principal": number,"p_rate_percent": number,"p_to": string }; Returns: Record<string, unknown>
+                           },
+"loans_compute_payment":
+{ Args: { "p_accrued_from": string,"p_amount": number,"p_carry_den": number,"p_carry_num": number,"p_convention": string,"p_principal": number,"p_rate_percent": number,"p_to": string,"p_unpaid_interest": number }; Returns: Record<string, unknown>
                            },
 "member_savings_centavos":
 { Args: { "p_member_id": string }; Returns: number
@@ -682,6 +868,9 @@ isOneToOne: false
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
                            },
+"record_loan_repayment":
+{ Args: { "p_account_id": string,"p_amount_centavos": number,"p_loan_id": string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string }; Returns: string
+                           },
 "record_transaction":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_approve"?: boolean,"p_category"?: Database["public"]['Enums']["txn_category"],"p_description": string,"p_direction": Database["public"]['Enums']["txn_direction"],"p_member_id"?: string,"p_reference_no"?: string,"p_txn_date": string,"p_txn_type": Database["public"]['Enums']["txn_type"] }; Returns: string
                            },
@@ -690,6 +879,9 @@ isOneToOne: false
                            },
 "reject_loan":
 { Args: { "p_loan_id": string,"p_remarks": string }; Returns: string
+                           },
+"reject_loan_repayment_submission":
+{ Args: { "p_remarks": string,"p_submission_id": string }; Returns: undefined
                            },
 "reject_payment_submission":
 { Args: { "p_remarks": string,"p_submission_id": string }; Returns: undefined
@@ -709,6 +901,9 @@ isOneToOne: false
 "reverse_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: string
                            },
+"round_half_up":
+{ Args: { "p_den": number,"p_num": number }; Returns: number
+                           },
 "set_admin_member_link":
 { Args: { "p_admin_profile_id": string,"p_member_id": string }; Returns: undefined
                            },
@@ -720,6 +915,12 @@ isOneToOne: false
                            },
 "submit_loan_application":
 { Args: { "p_amount_centavos": number,"p_purpose": string,"p_term_months": number }; Returns: string
+                           },
+"submit_loan_repayment":
+{ Args: { "p_account_hint"?: string,"p_amount_centavos": number,"p_loan_id": string,"p_member_note"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_path"?: string,"p_reference_no"?: string }; Returns: string
+                           },
+"verify_loan_repayment_submission":
+{ Args: { "p_account_id"?: string,"p_paid_on"?: string,"p_remarks"?: string,"p_submission_id": string }; Returns: string
                            },
 "verify_payment_submission":
 { Args: { "p_account_id": string,"p_remarks"?: string,"p_submission_id": string,"p_txn_date"?: string }; Returns: string

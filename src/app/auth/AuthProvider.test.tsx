@@ -98,11 +98,15 @@ describe('<AuthProvider />', () => {
   it("restores a persisted session and loads only the caller's own profile row", async () => {
     const fake = fakeClient({ session: session('u1'), profile: MEMBER })
     renderProvider(fake)
-    await waitFor(() => expect(state()).toBe('u1:member'))
+    // The probe ref is written in an effect after the DOM commit, so it is asserted inside
+    // waitFor together with the rendered state (it may lag the DOM by one tick).
+    await waitFor(() => {
+      expect(state()).toBe('u1:member')
+      expect(latest().profile).toEqual(MEMBER)
+    })
     expect(fake.client.from).toHaveBeenCalledWith('profiles')
     expect(fake.select).toHaveBeenCalledWith('id, role, must_change_password, member_id')
     expect(fake.calls).toEqual(['profiles:u1'])
-    expect(latest().profile).toEqual(MEMBER)
   })
 
   it('follows onAuthStateChange (sign-in, then sign-out)', async () => {

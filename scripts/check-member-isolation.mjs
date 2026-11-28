@@ -12,6 +12,8 @@
 // confirms the notes exist (so the member checks are not vacuous). Exits non-zero on failure.
 // S20: each member reads only their own loan applications / loans / loan_details and cannot use
 // the admin-only admin_create_loan_application; the admin reads both members' seeded loans.
+// S23: loan_repayments / repayment_allocations / loan_repayment_submissions are own-rows-only and
+// not writable; record/verify/reject repayment RPCs are admin-only; the admin queue embeds work.
 // S22: release_loan is admin-only; loan_reminder_schedule / loan_state are own-rows-only and
 // never writable through the API.
 //
@@ -441,10 +443,68 @@ async function main() {
       ['set_admin_member_link', { p_admin_profile_id: me.userId, p_member_id: me.memberId }],
       // S22 · release is admin-only too.
       ['release_loan', { p_loan_id: ownLoanId, p_account_id: ownLoanId }],
+      // S23 · recording / verifying / rejecting repayments are admin-only.
+      [
+        'record_loan_repayment',
+        {
+          p_loan_id: ownLoanId,
+          p_amount_centavos: 1,
+          p_paid_on: '2026-01-01',
+          p_payment_method: 'cash',
+          p_account_id: ownLoanId,
+        },
+      ],
+      ['verify_loan_repayment_submission', { p_submission_id: ownLoanId }],
+      ['reject_loan_repayment_submission', { p_submission_id: ownLoanId, p_remarks: 'probe' }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
     }
+    // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
+    for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
+      const own = await me.client.from(table).select('id, member_id, loan_id')
+      check(
+        `${who}: ${table} → only own rows`,
+        !own.error &&
+          own.data.every((r) => r.member_id === me.memberId) &&
+          // member.one has the seeded repayment and submission, so the check is not vacuous.
+          (me.email !== MEMBERS[0] || own.data.length > 0),
+        own.error?.message ?? JSON.stringify(own.data?.map((r) => r.member_id)),
+      )
+      const write = await me.client.from(table).insert({ loan_id: ownLoanId })
+      check(`${who}: ${table} insert refused`, Boolean(write.error), 'inserted')
+    }
+    const allocs = await me.client.from('repayment_allocations').select('repayment_id, loan_id')
+    check(
+      `${who}: repayment_allocations → only rows of own loans`,
+      !allocs.error &&
+        allocs.data.every((r) => loans.data.some((l) => l.id === r.loan_id)) &&
+        (me.email !== MEMBERS[0] || allocs.data.length > 0),
+      allocs.error?.message ?? JSON.stringify(allocs.data),
+    )
+    // The portal list query (same FK-hinted embeds as the admin queue) works for a member.
+    const portalSubs = await me.client
+      .from('loan_repayment_submissions')
+      .select(
+        'id, member_id, loan:loans!loan_repayment_submissions_loan_id_fkey(loan_code), ' +
+          'member:members!loan_repayment_submissions_member_id_fkey(member_code), ' +
+          'hint:financial_accounts!loan_repayment_submissions_account_hint_fkey(name)',
+      )
+    check(
+      `${who}: own repayment confirmations load with their loan code`,
+      !portalSubs.error &&
+        portalSubs.data.every((r) => r.member_id === me.memberId && r.loan?.loan_code),
+      portalSubs.error?.message ?? JSON.stringify(portalSubs.data?.[0]),
+    )
+    const otherRepay = await me.client
+      .from('loan_repayments')
+      .select('id')
+      .eq('member_id', other.memberId)
+    check(
+      `${who}: other member's repayments hidden`,
+      !otherRepay.error && otherRepay.data.length === 0,
+      otherRepay.error?.message ?? `${otherRepay.data?.length} rows`,
+    )
   }
 
   check(
@@ -532,6 +592,34 @@ async function main() {
       sessions.every((s) => adminLoans.data.some((r) => r.member_id === s.memberId)),
     adminLoans.error?.message ?? `${adminLoans.data?.length} rows`,
   )
+  // S23 · the admin queue query (FK-hinted embeds) reads both members' repayment confirmations.
+  const repayQueue = await admin.client
+    .from('loan_repayment_submissions')
+    .select(
+      'id, status, amount_centavos::text, ' +
+        'loan:loans!loan_repayment_submissions_loan_id_fkey(loan_code), ' +
+        'member:members!loan_repayment_submissions_member_id_fkey(member_code, full_name), ' +
+        'hint:financial_accounts!loan_repayment_submissions_account_hint_fkey(name)',
+    )
+  check(
+    'admin: loan repayment queue embeds loan, member and fund-location names',
+    !repayQueue.error &&
+      repayQueue.data.length > 0 &&
+      repayQueue.data.every((r) => r.loan?.loan_code && r.member?.member_code),
+    repayQueue.error?.message ?? JSON.stringify(repayQueue.data?.[0]),
+  )
+  const adminRepayments = await admin.client
+    .from('loan_repayments')
+    .select(
+      'id, amount_centavos::text, allocation:repayment_allocations(interest_paid_centavos::text, principal_paid_centavos::text)',
+    )
+  check(
+    'admin: reads repayments with their allocations',
+    !adminRepayments.error &&
+      adminRepayments.data.length > 0 &&
+      adminRepayments.data.every((r) => r.allocation),
+    adminRepayments.error?.message ?? JSON.stringify(adminRepayments.data?.[0]),
+  )
   await admin.client.auth.signOut()
 
   console.log('# anon')
@@ -551,6 +639,9 @@ async function main() {
     'loan_details',
     'loan_reminder_schedule',
     'loan_state',
+    'loan_repayments',
+    'repayment_allocations',
+    'loan_repayment_submissions',
   ]) {
     const r = await anon.from(table).select('*')
     check(

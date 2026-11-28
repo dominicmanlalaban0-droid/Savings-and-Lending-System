@@ -15,6 +15,7 @@ import {
   type GetClient,
   type Loan,
 } from './loans'
+import { isPayableStatus } from './repayments'
 
 export const MY_LOANS_LOAD_FAILED = 'Your loans could not be loaded.'
 
@@ -89,6 +90,20 @@ export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient 
       header: 'Treasurer remarks',
       accessor: (l) => l.reviewRemarks ?? '',
       searchable: false,
+    },
+    {
+      id: 'pay',
+      header: 'Repayment',
+      accessor: () => '',
+      searchable: false,
+      cell: (l) =>
+        isPayableStatus(l.status) ? (
+          <Button asChild size="sm" variant="outline">
+            <Link to={`/portal/loans/${l.id}/pay`} aria-label={`Pay ${l.code}`}>
+              Pay
+            </Link>
+          </Button>
+        ) : null,
     },
   ]
 

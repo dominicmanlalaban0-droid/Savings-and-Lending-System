@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T09:16:40Z (build-loop: S23 done)
+Last run: 2026-11-28T09:35:45Z (build-loop: S24 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -16,11 +16,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S24 · attempt 1/3 · checkers: pending
+- S25 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S24 · Loan balances, quotes & statements (re-scoped)
+- S25 · Overdue detection (awaiting overdue-rule decision)
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -58,6 +58,7 @@ _none_
 - S21 · Loan review: approve / reject · `b9aade6` · verified 2026-11-28 · pr/S21.md
 - S22 · Loan release · `da33d43` · verified 2026-11-28 · pr/S22.md
 - S23 · Repayments & interest-first allocation · `dee0733` · verified 2026-11-28 · pr/S23.md
+- S24 · Loan balances, quotes & statements · `0d12e3f` · verified 2026-11-28 · pr/S24.md
 
 
 ## Escalated (human required)
@@ -86,6 +87,7 @@ _none_
 | D16 | Non-member borrowers | Members only for now; non-member 10% rate stored in settings for later. | owner / 2026-11-28 |
 | D17 | Compounding | None — simple interest; unpaid accrued interest is carried as owed but never earns interest. | owner / 2026-11-28 |
 | D18 | Admin borrowing / self-approval | One Admin/Treasurer. The admin has a SEPARATE member account (separate login + email) for personal membership; both accounts link to the same member record. The admin may approve and release their own loan; such loans are flagged **Self-Approved Loan**, permanently audited (date/time, account used, action, affected record), included and easily identifiable in reports; audit/transaction history unalterable by admin. Optional org setting (default OFF) to require a different admin to approve/release loans belonging to an admin, for when more admins exist. A second admin must never be required by default. | owner (session Q&A) / 2026-11-28 |
+| D19 | Overdue rule | Monthly reminder schedule, 5-calendar-day grace, no fixed installment, no penalty. A loan is Overdue when a reminder date + 5 days has passed and verified payments have not covered the accrued-interest obligation for that period. Precise rule (orchestrator definition, owner to confirm): obligation(k) = interest accrued from release to reminder date k (exact, rounded half-up), given the actual principal path; covered if Σ interest_paid on postings with paid_on ≤ reminder_k + 5 days ≥ obligation(k); evaluated for the latest passed reminder. Re-evaluated after every verified payment and daily. Interest accrual continues regardless. Status changes, evaluations, payments audited. **Maturity (owner to confirm):** after the final reminder date + 5 days, any remaining balance is the obligation (setting `overdue_on_maturity_balance`, default on). | owner (session Q&A) / 2026-11-28 |
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List

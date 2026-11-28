@@ -1,37 +1,43 @@
-# Goal: S24 · Loan balances, quotes & statements (re-scoped)
+# Goal: S25 · Overdue detection (D19)
 
 **Status:** IN_PROGRESS
-**Slice:** S24
+**Slice:** S25
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-28
 
 ## Objective
-Expose each loan's balances exactly as the spec requires — principal paid, interest paid, remaining principal, accrued-but-unpaid interest (as of today), total outstanding — all derived from allocations and `loan_state`, never hand-maintained, and with paid interest never shown as unpaid. Provide a read-only payoff/interest quote as of a date and a per-loan statement (allocation history). (Allocation itself was delivered in S23.)
+Mark loans Overdue exactly per owner decision D19 (missed accrued-interest obligation after a reminder date + 5-day grace; no penalties; accrual continues), re-evaluate automatically after every verified payment and daily via a scheduled job, and record every evaluation and status change in the audit trail.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_loan_balances.sql`: view `loan_balances` (security_invoker): per loan — `principal_centavos`, `principal_paid_centavos` (Σ allocations), `interest_paid_centavos` (Σ allocations), `principal_outstanding_centavos` (from state; assert = principal − Σ principal_paid), `unpaid_interest_posted_centavos` (from state), `last_posted_on`, `total_paid_centavos`; consistency enforced by a pgTAP test over all seeded/fixture loans.
-- [ ] `public.loan_quote(p_loan_id uuid, p_as_of date default Manila today)` — STABLE SECURITY DEFINER read-only (`search_path=''`): returns `interest_accrued_since_last_posting_centavos` (rounded per D15 using the stored carry, not mutating state), `unpaid_interest_total_centavos` (posted unpaid + newly accrued), `principal_outstanding_centavos`, `payoff_centavos`; admin can quote any loan; member only own loans (check via ownership, else 42501/empty); `p_as_of` must be ≥ last posting date. Results must equal `src/lib/loans` `quote()` (cross-check pgTAP + Vitest on F1/F2 midpoints).
-- [ ] View `loan_statement` (security_invoker): one row per allocation in posting order with repayment code, paid_on, amount, interest posted/paid, principal paid, unpaid interest after, principal after — member sees own, admin all.
-- [ ] **Paid interest never shown as unpaid** (spec M5 / §11): explicit pgTAP + UI tests: after a payment that clears interest, `unpaid_interest_total` excludes it; after a partial interest payment, unpaid = posted − paid exactly; Σ interest_paid + unpaid_interest_total = Σ interest_posted + newly accrued.
-- [ ] UI: admin loan detail and member portal loan page show a balances panel (principal, principal paid, interest paid, remaining principal, interest due as of today, total outstanding/payoff — formatPHP), and a statement table; portal dashboard cards "Active Loans", "Outstanding Principal", "Outstanding Interest" now real (sum over own active/partially_paid/overdue loans, bigint). Component tests.
+- [ ] New migration `<ts>_loan_overdue.sql` (no edits to earlier migrations):
+  - Settings: `overdue_grace_days` reuse existing `grace_period_days` (D4 = 5); new `overdue_on_maturity_balance boolean not null default true` (D19 maturity rule, owner to confirm) — admin-editable, audited.
+  - `public.loan_interest_obligation(p_loan_id, p_as_of date) → bigint` (internal): interest accrued from loan_date up to `p_as_of` (exclusive per D14 [from, to)) along the **actual principal path** (replaying postings with paid_on < as_of via the S23 accrual function), rounded half-up per D15 (carry-consistent). Must equal the TS engine (`src/lib/loans`) on golden fixture paths.
+  - `public.evaluate_loan_overdue(p_loan_id, p_today date default Manila today)` (internal, SECURITY DEFINER, `search_path=''`): for loans in active/partially_paid/overdue: k = latest reminder with due_date + grace < p_today; if none → not overdue; obligation = `loan_interest_obligation(loan, due_k)`; paid = Σ allocation interest_paid where paid_on ≤ due_k + grace; overdue if paid < obligation; additionally if `overdue_on_maturity_balance` and p_today > final due_date + grace and (principal_outstanding + unpaid interest) > 0 → overdue. Transitions: not overdue→overdue; overdue→partially_paid (if any principal paid) or active when cured; never touches fully_paid. Writes an immutable `loan_overdue_evaluations` row (loan, evaluated_on, reminder_no, due_date, obligation, interest_paid_by_grace, maturity_flag, result, previous_status, new_status) only when the result or status changes (plus every run if cheap — document). Idempotent: running twice the same day changes nothing the second time.
+  - `public.run_overdue_evaluation(p_today date default null)` — evaluates all open loans; callable by admin (RPC) and by the scheduler; returns counts.
+  - Hook: after S23's posting succeeds, re-evaluate that loan in the same transaction (replace S23's status-setting via `create or replace` of the relevant internal function, keeping S23 tests green).
+  - pg_cron job (`select cron.schedule('overdue-daily', '5 16 * * *', ...)` = 00:05 Asia/Manila) created if the `pg_cron` extension is available; document the local/prod setup; if unavailable locally, the migration must not fail (guard with a DO block) and the README/doc notes the manual RPC.
+  - RLS: evaluations readable by admin and by the owning member; no writes by API roles; audited.
+- [ ] pgTAP (use explicit `p_today` to avoid clock dependence): F1 path evaluated at dates around each reminder + grace (current/overdue/cured); payment within grace prevents overdue; partial interest payment leaves overdue; payment after overdue cures it (status → partially_paid); principal outstanding but interest covered → NOT overdue (owner: "outstanding balance while still current"); maturity rule on/off; fully_paid untouched; idempotency; no penalty rows/ledger effect ever; evaluations audited; member/anon can't run; member sees only own evaluations.
+- [ ] Vitest cross-check: TS helper `interestObligation()` in `src/lib/loans` equals SQL obligation on fixture paths (hard-coded expectations from the pgTAP test).
+- [ ] UI: StatusBadge "Overdue" with reason tooltip (missed reminder #k / maturity); admin loans list filter for overdue; admin "Run overdue check now" button; member portal shows overdue notice with interest amount needed to become current. Component tests.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Overdue detection (S25), admin loan list/report enhancements (S26, S36), "Next Payment Due" uses reminder schedule (S26).
+- Penalties (D4: none). Notifications/emails. Reports (S36).
 
 ## Allowed Paths
-- `supabase/migrations/*_loan_balances.sql`, `supabase/tests/**` (new file), `src/lib/database.types.ts`, `docs/fixtures/**` (read-only)
-- `src/features/loans/**`, `src/features/portal/**`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_loan_overdue.sql`, `supabase/tests/**` (new file; existing only if a status/column list needs updating — report), `supabase/seed.sql`, `src/lib/database.types.ts`, `docs/**` (new doc only), `docs/fixtures/**` (read-only)
+- `src/lib/loans/**`, `src/features/loans/**`, `src/features/portal/**`, `src/features/settings/**`, `src/components/ui/status-badge.tsx`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
-money
+money, migration
 
 ## Context
-- Spec: docs/SPEC.md §4 M4 (balances), M5 (must distinguish principal/interest paid/remaining; never show paid interest as unpaid), §5, §11
-- Decisions: D2 (revised), D3, D14, D15, D17
-- Prior: pr/S19, S22, S23
+- Spec: docs/SPEC.md §4 M4/M5 (late payment monitoring, overdue tracking)
+- Decisions: D2 (revised), D3, D4, D14, D15, D17, **D19**
+- Prior: pr/S19, S22 (reminder schedule), S23 (posting; status), S24 (quote)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

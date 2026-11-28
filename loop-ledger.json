@@ -1,6 +1,1 @@
-{
-  "goal": "S24: Loan balances, quotes & statements",
-  "pattern": "pr-babysitter",
-  "level": "L2",
-  "attempts": []
-}
+{ "goal": "S25: Overdue detection", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }

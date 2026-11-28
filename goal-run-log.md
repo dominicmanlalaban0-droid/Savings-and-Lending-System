@@ -29,3 +29,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-28: S21 Loan review: approve / reject — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`b9aade6`)
 - 2026-11-28: S22 Loan release — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`da33d43`)
 - 2026-11-28: S23 Repayments & interest-first allocation — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`dee0733`)
+- 2026-11-28: S24 Loan balances, quotes & statements — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`0d12e3f`)

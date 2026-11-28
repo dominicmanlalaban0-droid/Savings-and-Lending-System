@@ -240,3 +240,18 @@ select public.submit_loan_repayment(l.id, 30000, (now() at time zone 'Asia/Manil
   from public.loans l
  where l.member_id = '00000000-0000-4000-8000-0000000c0001' and l.status = 'partially_paid';
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------------
+-- S28 · one FAKE approved fund transfer (Cash on Hand → GCash Demo) and one FAKE pending one
+-- (Bank → Cash on Hand), recorded through record_fund_transfer() as the seed admin, so each
+-- posts its OUT/IN ledger pair atomically (category none: never income or expense).
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a001","role":"authenticated"}', false);
+select public.record_fund_transfer('00000000-0000-4000-8000-0000000fa001',
+  '00000000-0000-4000-8000-0000000fa003', 20000, '2026-03-25', 'TF-REF-0001',
+  'Seed: fake cash to e-wallet transfer', true);
+select public.record_fund_transfer('00000000-0000-4000-8000-0000000fa002',
+  '00000000-0000-4000-8000-0000000fa001', 15000, '2026-03-26', null,
+  'Seed: fake pending bank to cash transfer', false);
+select set_config('request.jwt.claims', '', false);

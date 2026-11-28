@@ -133,6 +133,8 @@ function fakeClient(opts: { rpcError?: { message: string } } = {}) {
   const from = vi.fn((table: string) => {
     if (table === 'general_transactions') return { select: txSelect }
     if (table === 'account_balances') return { select: balSelect }
+    if (table === 'fund_transfer_details')
+      return { select: () => ({ order: async () => ({ data: [], error: null }) }) }
     throw new Error(`unexpected table ${table}`)
   })
   const rpc = vi.fn(async () =>

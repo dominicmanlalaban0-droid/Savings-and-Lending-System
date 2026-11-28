@@ -22,6 +22,8 @@
 // caller's own loan and refuses another member's (42501); anon can neither read nor quote.
 // S27: general_transactions is admin-only (members 0 rows, anon refused); record_general_
 // transaction / approve_ / reject_ / reverse_transaction / income_expense_summary are admin-only.
+// S28: fund_transfers / fund_transfer_details are admin-only (members 0 rows, anon refused);
+// record_ / approve_ / reject_ / reverse_fund_transfer are admin-only; the admin reads the seed.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -486,6 +488,19 @@ async function main() {
       ['reject_transaction', { p_transaction_id: ownLoanId, p_reason: 'probe' }],
       ['reverse_transaction', { p_transaction_id: ownLoanId, p_reason: 'probe' }],
       ['income_expense_summary', { p_from: '2026-01-01', p_to: '2026-12-31' }],
+      // S28 · fund transfers are admin-only.
+      [
+        'record_fund_transfer',
+        {
+          p_from: ownLoanId,
+          p_to: me.memberId,
+          p_amount_centavos: 1,
+          p_date: '2026-01-01',
+        },
+      ],
+      ['approve_fund_transfer', { p_transfer_id: ownLoanId }],
+      ['reject_fund_transfer', { p_transfer_id: ownLoanId, p_reason: 'probe' }],
+      ['reverse_fund_transfer', { p_transfer_id: ownLoanId, p_reason: 'probe' }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -497,6 +512,17 @@ async function main() {
       !general.error && general.data.length === 0,
       general.error?.message ?? `${general.data?.length} rows`,
     )
+    // S28 · fund transfers are admin-only: a member sees none and cannot write.
+    for (const view of ['fund_transfers', 'fund_transfer_details']) {
+      const r = await me.client.from(view).select('id')
+      check(
+        `${who}: ${view} → 0 rows`,
+        !r.error && r.data.length === 0,
+        r.error?.message ?? `${r.data?.length} rows`,
+      )
+    }
+    const tfWrite = await me.client.from('fund_transfers').insert({ amount_centavos: 1 })
+    check(`${who}: fund_transfers insert refused`, Boolean(tfWrite.error), 'inserted')
     // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
     for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
       const own = await me.client.from(table).select('id, member_id, loan_id')
@@ -757,6 +783,17 @@ async function main() {
     !adminSummary.error && adminSummary.data.length === 6,
     adminSummary.error?.message ?? JSON.stringify(adminSummary.data),
   )
+  // S28 · the admin reads the seeded fund transfers with both fund-location names.
+  const adminTransfers = await admin.client
+    .from('fund_transfer_details')
+    .select('id, transfer_code, amount_centavos::text, from_account_name, to_account_name')
+  check(
+    'admin: reads the seeded fund transfers with fund-location names',
+    !adminTransfers.error &&
+      adminTransfers.data.length > 0 &&
+      adminTransfers.data.every((r) => r.from_account_name && r.to_account_name),
+    adminTransfers.error?.message ?? `${adminTransfers.data?.length} rows`,
+  )
   await admin.client.auth.signOut()
 
   console.log('# anon')
@@ -783,6 +820,8 @@ async function main() {
     'loan_statement',
     'loan_overdue_evaluations',
     'general_transactions',
+    'fund_transfers',
+    'fund_transfer_details',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -804,6 +843,18 @@ async function main() {
     'anon: cannot call income_expense_summary',
     Boolean(anonSummary.error),
     JSON.stringify(anonSummary.data),
+  )
+
+  const anonTransfer = await anon.rpc('record_fund_transfer', {
+    p_from: ownLoan,
+    p_to: ownLoan,
+    p_amount_centavos: 1,
+    p_date: '2026-01-01',
+  })
+  check(
+    'anon: cannot call record_fund_transfer',
+    Boolean(anonTransfer.error),
+    JSON.stringify(anonTransfer.data),
   )
 
   const anonList = await anon.storage.from('payment-receipts').list(sessions[0].userId)

@@ -1,5 +1,6 @@
 /**
  * S27 · /admin/finance — receipts, disbursements, deposits and withdrawals (spec M6).
+ * S28 · plus fund transfers between fund locations (TransfersPanel).
  * Every money rule lives in the database (D6 category ↔ type, D12 no overdraw, approved-only
  * balances, reversal-only corrections); this page collects input and shows the DB's errors.
  */
@@ -51,6 +52,7 @@ import {
   type RecordGeneralArgs,
 } from './general'
 import type { AccountBalance } from './ledger'
+import { TransfersPanel } from './TransfersPanel'
 
 export const TRANSACTIONS_LOAD_FAILED = 'Could not load transactions.'
 export const BALANCES_LOAD_FAILED = 'Could not load fund location balances.'
@@ -511,6 +513,7 @@ export function FinancePage({ getClient = loadClient }: { getClient?: GetClient 
         loading={balances.isLoading}
         error={balances.isError}
       />
+      <TransfersPanel accounts={activeAccounts} getClient={getClient} />
       <Card className="p-4 sm:p-6">
         {transactions.isError ? (
           <p role="alert" className="text-sm text-destructive">

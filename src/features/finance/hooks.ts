@@ -13,6 +13,15 @@ import {
   type GetClient,
   type RecordGeneralArgs,
 } from './general'
+import {
+  approveFundTransfer,
+  fetchFundTransfers,
+  fundTransfersQueryKey,
+  recordFundTransfer,
+  rejectFundTransfer,
+  reverseFundTransfer,
+  type RecordTransferArgs,
+} from './transfers'
 
 /** Receipts, disbursements, deposits, withdrawals and their reversals (admin-only by RLS). */
 export function useGeneralTransactions(getClient: GetClient = loadClient) {
@@ -61,5 +70,35 @@ export function useRejectTransaction(getClient: GetClient = loadClient) {
 export function useReverseTransaction(getClient: GetClient = loadClient) {
   return useFinanceMutation<{ id: string; reason: string }>(getClient, (client, a) =>
     reverseTransaction(client, a.id, a.reason),
+  )
+}
+
+/* S28 · fund transfers ------------------------------------------------------------------------ */
+
+/** Fund transfers and reversal transfers (`fund_transfer_details`, admin-only by RLS). */
+export function useFundTransfers(getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: fundTransfersQueryKey,
+    queryFn: async () => fetchFundTransfers(await getClient()),
+  })
+}
+
+export function useRecordFundTransfer(getClient: GetClient = loadClient) {
+  return useFinanceMutation<RecordTransferArgs>(getClient, recordFundTransfer)
+}
+
+export function useApproveFundTransfer(getClient: GetClient = loadClient) {
+  return useFinanceMutation<string>(getClient, approveFundTransfer)
+}
+
+export function useRejectFundTransfer(getClient: GetClient = loadClient) {
+  return useFinanceMutation<{ id: string; reason: string }>(getClient, (client, a) =>
+    rejectFundTransfer(client, a.id, a.reason),
+  )
+}
+
+export function useReverseFundTransfer(getClient: GetClient = loadClient) {
+  return useFinanceMutation<{ id: string; reason: string }>(getClient, (client, a) =>
+    reverseFundTransfer(client, a.id, a.reason),
   )
 }

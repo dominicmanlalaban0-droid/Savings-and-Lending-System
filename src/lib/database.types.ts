@@ -267,6 +267,116 @@ isOneToOne: true
       referencedColumns: ["reversed_by_transaction_id"]
     }
                   ]
+                },"fund_transfers": {
+                  Row: {
+                    "amount_centavos": number,"approved_at": string | null,"approved_by": string | null,"created_at": string,"description": string | null,"from_account_id": string,"id": string,"in_transaction_id": string,"out_transaction_id": string,"recorded_by": string,"reference_no": string | null,"rejected_at": string | null,"rejected_by": string | null,"rejection_reason": string | null,"reverses_transfer_id": string | null,"status": Database["public"]['Enums']["approval_status"],"to_account_id": string,"transfer_code": string,"transfer_date": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_centavos": number,"approved_at"?: string | null,"approved_by"?: string | null,"created_at"?: string,"description"?: string | null,"from_account_id": string,"id"?: string,"in_transaction_id": string,"out_transaction_id": string,"recorded_by": string,"reference_no"?: string | null,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"reverses_transfer_id"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"to_account_id": string,"transfer_code"?: string,"transfer_date": string
+                  }
+                  Update: {
+                    "amount_centavos"?: number,"approved_at"?: string | null,"approved_by"?: string | null,"created_at"?: string,"description"?: string | null,"from_account_id"?: string,"id"?: string,"in_transaction_id"?: string,"out_transaction_id"?: string,"recorded_by"?: string,"reference_no"?: string | null,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"reverses_transfer_id"?: string | null,"status"?: Database["public"]['Enums']["approval_status"],"to_account_id"?: string,"transfer_code"?: string,"transfer_date"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fund_transfers_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_from_account_id_fkey"
+      columns: ["from_account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "fund_transfers_from_account_id_fkey"
+      columns: ["from_account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_in_transaction_id_fkey"
+      columns: ["in_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_in_transaction_id_fkey"
+      columns: ["in_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_in_transaction_id_fkey"
+      columns: ["in_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    },{
+      foreignKeyName: "fund_transfers_out_transaction_id_fkey"
+      columns: ["out_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_out_transaction_id_fkey"
+      columns: ["out_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_out_transaction_id_fkey"
+      columns: ["out_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    },{
+      foreignKeyName: "fund_transfers_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_rejected_by_fkey"
+      columns: ["rejected_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_reverses_transfer_id_fkey"
+      columns: ["reverses_transfer_id"]
+isOneToOne: true
+      referencedRelation: "fund_transfer_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_reverses_transfer_id_fkey"
+      columns: ["reverses_transfer_id"]
+isOneToOne: true
+      referencedRelation: "fund_transfer_details"
+      referencedColumns: ["reversed_by_transfer_id"]
+    },{
+      foreignKeyName: "fund_transfers_reverses_transfer_id_fkey"
+      columns: ["reverses_transfer_id"]
+isOneToOne: true
+      referencedRelation: "fund_transfers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_to_account_id_fkey"
+      columns: ["to_account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "fund_transfers_to_account_id_fkey"
+      columns: ["to_account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"loan_applications": {
                   Row: {
                     "application_code": string,"id": string,"member_id": string,"purpose": string,"requested_amount_centavos": number,"requested_term_months": number,"submitted_at": string,"submitted_by": string,"submitted_by_admin": boolean
@@ -876,6 +986,104 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"fund_transfer_details": {
+                  Row: {
+                    "amount_centavos": number,"approved_at": string | null,"approved_by": string | null,"approved_by_name": string | null,"created_at": string,"description": string | null,"from_account_id": string,"from_account_name": string,"id": string,"in_transaction_id": string,"in_txn_code": string,"out_transaction_id": string,"out_txn_code": string,"recorded_by": string,"recorded_by_name": string | null,"reference_no": string | null,"rejected_at": string | null,"rejection_reason": string | null,"reversed_by_transfer_code": string | null,"reversed_by_transfer_id": string | null,"reverses_transfer_code": string | null,"reverses_transfer_id": string | null,"status": Database["public"]['Enums']["approval_status"],"to_account_id": string,"to_account_name": string,"transfer_code": string,"transfer_date": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "fund_transfers_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_from_account_id_fkey"
+      columns: ["from_account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "fund_transfers_from_account_id_fkey"
+      columns: ["from_account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_in_transaction_id_fkey"
+      columns: ["in_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_in_transaction_id_fkey"
+      columns: ["in_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_in_transaction_id_fkey"
+      columns: ["in_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    },{
+      foreignKeyName: "fund_transfers_out_transaction_id_fkey"
+      columns: ["out_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_out_transaction_id_fkey"
+      columns: ["out_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_out_transaction_id_fkey"
+      columns: ["out_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    },{
+      foreignKeyName: "fund_transfers_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_reverses_transfer_id_fkey"
+      columns: ["reverses_transfer_id"]
+isOneToOne: true
+      referencedRelation: "fund_transfer_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_reverses_transfer_id_fkey"
+      columns: ["reverses_transfer_id"]
+isOneToOne: true
+      referencedRelation: "fund_transfer_details"
+      referencedColumns: ["reversed_by_transfer_id"]
+    },{
+      foreignKeyName: "fund_transfers_reverses_transfer_id_fkey"
+      columns: ["reverses_transfer_id"]
+isOneToOne: true
+      referencedRelation: "fund_transfers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "fund_transfers_to_account_id_fkey"
+      columns: ["to_account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "fund_transfers_to_account_id_fkey"
+      columns: ["to_account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"general_transactions": {
                   Row: {
                     "account_id": string,"account_name": string,"amount_centavos": number,"approval_status": Database["public"]['Enums']["approval_status"],"approved_at": string | null,"approved_by": string | null,"approved_by_name": string | null,"base_type": Database["public"]['Enums']["txn_type"] | null,"category": Database["public"]['Enums']["txn_category"],"description": string,"direction": Database["public"]['Enums']["txn_direction"],"id": string,"recorded_at": string,"recorded_by": string,"recorded_by_name": string | null,"reference_no": string | null,"rejected_at": string | null,"rejected_by": string | null,"rejection_reason": string | null,"reversed_by_transaction_id": string | null,"reversed_by_txn_code": string | null,"reverses_transaction_id": string | null,"reverses_txn_code": string | null,"txn_code": string,"txn_date": string,"txn_type": Database["public"]['Enums']["txn_type"]
@@ -1045,6 +1253,9 @@ isOneToOne: false
 "admin_create_loan_application":
 { Args: { "p_amount_centavos": number,"p_member_id": string,"p_purpose": string,"p_term_months": number }; Returns: string
                            },
+"approve_fund_transfer":
+{ Args: { "p_transfer_id": string }; Returns: undefined
+                           },
 "approve_loan":
 { Args: { "p_loan_id": string,"p_monthly_rate_percent"?: string,"p_principal_centavos": number,"p_remarks"?: string,"p_term_months"?: number }; Returns: string
                            },
@@ -1068,6 +1279,12 @@ isOneToOne: false
                            },
 "finalize_application_approval":
 { Args: { "p_admin_id": string,"p_application_id": string,"p_remarks": string,"p_user_id": string }; Returns: Json
+                           },
+"fund_transfer_check":
+{ Args: { "p_row": Json }; Returns: undefined
+                           },
+"fund_transfer_lock_accounts":
+{ Args: { "p_a": string,"p_b": string }; Returns: number
                            },
 "income_expense_summary":
 { Args: { "p_from": string,"p_to": string }; Returns: {
@@ -1144,6 +1361,9 @@ isOneToOne: false
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
                            },
+"record_fund_transfer":
+{ Args: { "p_amount_centavos": number,"p_approve"?: boolean,"p_date": string,"p_description"?: string,"p_from": string,"p_reference_no"?: string,"p_to": string }; Returns: string
+                           },
 "record_general_transaction":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_approve"?: boolean,"p_category": Database["public"]['Enums']["txn_category"],"p_description": string,"p_reference_no"?: string,"p_txn_date": string,"p_txn_type": Database["public"]['Enums']["txn_type"] }; Returns: string
                            },
@@ -1155,6 +1375,9 @@ isOneToOne: false
                            },
 "reject_application":
 { Args: { "p_application_id": string,"p_remarks": string }; Returns: undefined
+                           },
+"reject_fund_transfer":
+{ Args: { "p_reason": string,"p_transfer_id": string }; Returns: undefined
                            },
 "reject_loan":
 { Args: { "p_loan_id": string,"p_remarks": string }; Returns: string
@@ -1176,6 +1399,9 @@ isOneToOne: false
                            },
 "reverse_contribution_internal":
 { Args: { "p_actor": string,"p_contribution_id": string,"p_reason": string }; Returns: string
+                           },
+"reverse_fund_transfer":
+{ Args: { "p_reason": string,"p_transfer_id": string }; Returns: string
                            },
 "reverse_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: string

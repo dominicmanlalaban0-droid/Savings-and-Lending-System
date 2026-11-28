@@ -26,3 +26,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-28: S18 Contribution reversal / adjustment — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`7d0df73`)
 - 2026-11-28: S19 Interest engine (daily accrual) — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`82f8a64`)
 - 2026-11-28: S20 Loan application — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`c6c6695`)
+- 2026-11-28: S21 Loan review: approve / reject — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`b9aade6`)

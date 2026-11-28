@@ -1,42 +1,38 @@
-# Goal: S21 · Loan review: approve / reject (+ D18 self-approval controls)
+# Goal: S22 · Loan release
 
 **Status:** IN_PROGRESS
-**Slice:** S21
+**Slice:** S22
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-28
 
 ## Objective
-Let the admin review a pending loan: set the final principal, monthly rate (default from settings, D2 revised), and reminder term, preview the interest projection from the S19 engine, then approve or reject with remarks. Implement owner decision D18: the single admin may approve their own loan (via their separate member account's loan), but such loans are flagged Self-Approved, fully audited, and an optional setting can require a different admin.
+Release an approved loan: in one transaction, post the disbursement from the chosen fund location into the ledger (D12: cannot overdraw), set the loan date, start interest accrual (D2 revised: daily on outstanding principal from the release date), persist the reminder schedule (monthly dates, reminders only), and move the loan to Active. A loan can be released only once. D18 self-approval controls apply to release too.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_loan_review.sql` (do not edit earlier migrations):
-  - D18 identity link: `profiles.linked_member_id uuid null references members` for **admin** profiles only (check: role='admin' or null) — the admin's personal member record, which is separately linked to the admin's own member-role profile via `profiles.member_id` (unique, unchanged). Admin-only RPC `set_admin_member_link(p_admin_profile_id, p_member_id)` (audited). Helper `public.is_self_loan(p_loan_id)` = reviewer/acting admin's `linked_member_id` = loan.member_id OR acting user's own `member_id` = loan.member_id.
-  - Setting `require_second_admin_for_admin_loans boolean not null default false` on `system_settings` (D18 optional rule).
-  - `loans.self_approved boolean not null default false` set by the approve function when `is_self_loan`; immutable afterwards; exposed in `loan_details`.
-  - `public.approve_loan(p_loan_id, p_principal_centavos, p_monthly_rate_percent text default null, p_term_months int default null, p_remarks text default null)` — admin-only SECURITY DEFINER (`search_path=''`): lock loan, require pending; principal > 0 and ≤ 1e14 (and ≤ requested amount? — no: D5 no limits; allow admin to set any amount within cap); rate string parsed to numeric(7,4), 0 ≤ rate < 100, default = settings member rate; term 1..120 default requested term; snapshot `day_count_convention` from settings; set approved + reviewed_by/at/remarks + self_approved. If self loan and `require_second_admin_for_admin_loans` → reject with clear error.
-  - `public.reject_loan(p_loan_id, p_remarks)` — admin-only; remarks required (`[[:space:]]` check); pending→rejected; same D18 rule for flag/second-admin.
-  - Seed: link seed admin to a new fake member "Admin Person (Test)" with its own separate member auth account (e.g. admin.member@example.test) to exercise D18.
-- [ ] pgTAP: approve sets all fields + status; reject requires remarks; non-pending approve/reject fails; member/anon cannot call; bounds on principal/rate/term; rate default from settings; convention snapshotted; self-loan approve → `self_approved = true` and audit row with actor = admin; non-self → false; with setting ON, self approve/reject fails and a different admin succeeds; `self_approved` immutable (owner UPDATE fails); `linked_member_id` only on admin profiles; audit rows for every change; approval has zero ledger effect.
-- [ ] Admin UI `/admin/loans/:id/review` (or modal from S20 list): shows application, editable principal (pesos → fromPesos), rate (decimal string), term; **interest preview** using `src/lib/loans` — e.g. interest accrued for the first 30 days and a 1-month payoff quote at the default convention (labelled as an estimate on outstanding principal; no amortization schedule per D2); Approve (ConfirmDialog) / Reject (remarks). If self loan, a prominent "Self-Approved Loan" warning in the dialog; badge in lists. Component tests (mocked client).
-- [ ] Settings page: toggle for `require_second_admin_for_admin_loans` (with explanation); member-link management for admin profile (select member). Tests.
+- [ ] New migration `<ts>_loan_release.sql`: `public.release_loan(p_loan_id uuid, p_account_id uuid, p_release_date date default null (Manila today), p_reference_no text default null, p_remarks text default null)` — admin-only SECURITY DEFINER (`search_path=''`). One transaction: lock loan `FOR UPDATE`; require `approved`; apply D18 (`loan_review_require_allowed`-equivalent: admin must be linked; if self loan and `require_second_admin_for_admin_loans` → refuse; record `self_released boolean` on the loan, immutable); post one approved ledger row (txn_type `loan_release`, direction `out`, amount = principal, account, member_id, category `none`, `source_table='public.loans'`, source_id) — reserve `loan_release` type for this path only (guard like S14's contribution guard + deferred link check); D12 overdraft guard must reject insufficient funds; set `loan_date`, `released_by/at`, `due_date` = last reminder date, transition approved→released→active (both transitions audited); create reminder rows.
+- [ ] Table `loan_reminder_schedule(loan_id, installment_no, due_date, primary key (loan_id, installment_no))` — monthly from one month after release, clamped to month end (same rule as `src/lib/loans` `reminderDueDates`), `term_months` rows; documented as reminders/monitoring only (no amounts — D2 revised); immutable; RLS member own / admin all; audited.
+- [ ] Table `loan_state` (or columns on loans) initialised at release: `principal_outstanding_centavos = principal`, `unpaid_interest_centavos = 0`, `interest_carry_num/den = 0/1`, `accrued_from = loan_date` — the state S23/S24 will advance; only modifiable by internal functions (no API writes); invariants checked (non-negative).
+- [ ] Cannot release twice; cannot release pending/rejected; cannot release without sufficient fund balance; `reverse_transaction` on a loan_release ledger row rejected (reversal of a release is out of scope — document).
+- [ ] pgTAP: release → exactly one approved ledger out-row with principal amount, fund balance decreases by principal, loan active with loan_date, reminder rows count/dates (incl. Jan 31 → Feb 28/29 clamp), state initialised; double release fails; insufficient funds fails and leaves loan approved; non-approved fails; member/anon cannot call; D18 flag + second-admin rule; orphan `loan_release` ledger rows impossible; audit rows; S13–S21 tests unchanged.
+- [ ] Admin UI: on the loan review/detail page, "Release loan" FormModal (fund location with balance shown, release date default today, reference no.) → ConfirmDialog (warn if self loan). Shows reminder schedule after release. Member portal `/portal/loans` shows active loan with loan date and next reminder date. Component tests.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Release (S22, must also carry the D18 flag/rule), repayments (S23/S24), reports (S36 will surface the flag).
+- Repayment recording/allocation (S23/S24), overdue job (S25), detailed loan views (S26).
 
 ## Allowed Paths
-- `supabase/migrations/*_loan_review.sql`, `supabase/tests/**` (new file; existing only if a settings column list assertion needs the new column — report), `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/loans/**`, `src/features/settings/**`, `src/app/router.tsx`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_loan_release.sql`, `supabase/tests/**` (new file; existing only for column lists — report), `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/loans/**`, `src/features/portal/**`, `src/app/router.tsx`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
-money, security
+money, migration
 
 ## Context
-- Spec: docs/SPEC.md §4 M4 workflow 3, §6
-- Decisions: D2 (revised), D5, D14, D17, **D18** in STATE.md
-- Prior: pr/S20.md, pr/S19.md, pr/S04.md (profiles policies — no permissive policies; use RPCs)
+- Spec: docs/SPEC.md §4 M4 workflow 4–5
+- Decisions: D1, D2 (revised), D12, D14, D15, D17, D18
+- Prior: pr/S13, S14 (orphan guard pattern, D12), S19 (engine, reminderDueDates), S20, S21
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

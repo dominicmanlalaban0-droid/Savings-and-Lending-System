@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T04:59:12Z (build-loop: S20 done)
+Last run: 2026-11-28T08:17:16Z (build-loop: S21 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -16,11 +16,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S21 · attempt 2/3 · attempt 1: auditor REJECT (D18 unlink/relink bypass); fixing with mandatory set-once link
+- S22 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S21 · Loan review: approve / reject (+ D18 self-approval controls)
+- S22 · Loan release
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -55,10 +55,12 @@ _none_
 - S18 · Contribution reversal / adjustment · `7d0df73` · verified 2026-11-28 · pr/S18.md
 - S19 · Interest engine (daily accrual) · `82f8a64` · verified 2026-11-28 · pr/S19.md
 - S20 · Loan application · `c6c6695` · verified 2026-11-28 · pr/S20.md
+- S21 · Loan review: approve / reject · `b9aade6` · verified 2026-11-28 · pr/S21.md
 
 
 ## Escalated (human required)
 
+- **S21 (non-blocking, owner to accept)** · D18 residual: the admin's first link to their personal member record is trusted by the DB. Recommend: set it once at setup and review it in the audit log.
 - **S06 (non-blocking question)** · The first-login forced password change is enforced client-side + by an RPC that cannot prove the password changed. Should the server enforce it (e.g. compare `auth.users` password-change time, or block data access while `must_change_password` is true)? Loop continues; a follow-up slice can be added on your answer.
 
 ## Decisions

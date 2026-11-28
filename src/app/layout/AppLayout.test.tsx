@@ -101,6 +101,7 @@ describe('AppLayout', () => {
     expect(linkLabels(sidebar())).toEqual([
       'Dashboard',
       'Contributions',
+      'Payments',
       'Loans',
       'Profit Share',
       'Profile',
@@ -159,6 +160,7 @@ describe('AppLayout', () => {
     expect(linkLabels(drawer)).toEqual([
       'Dashboard',
       'Contributions',
+      'Payments',
       'Loans',
       'Profit Share',
       'Profile',

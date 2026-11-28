@@ -115,3 +115,19 @@ select public.record_contribution('00000000-0000-4000-8000-0000000c0002', '2026-
   'cash', '00000000-0000-4000-8000-0000000fa001', null, 'Seed: fake contribution');
 
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------------
+-- S15 · a few FAKE pending payment confirmations, submitted through
+-- submit_contribution_payment() as each seed member (no receipt; zero balance effect).
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000b001","role":"authenticated"}', false);
+select public.submit_contribution_payment(100000, '2026-04-01', 'bank_transfer', 'BT-0401',
+  '00000000-0000-4000-8000-0000000fa002', 'Seed: fake April contribution', null);
+
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000b002","role":"authenticated"}', false);
+select public.submit_contribution_payment(75050, '2026-04-05', 'e_wallet', 'GC-REF-0401',
+  '00000000-0000-4000-8000-0000000fa003', null, null);
+
+select set_config('request.jwt.claims', '', false);

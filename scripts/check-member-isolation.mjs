@@ -4,7 +4,10 @@
 // Signs in the seeded member.one / member.two accounts with the public anon key (never the
 // service-role key) and asserts, through PostgREST + RLS, that each member sees only their own
 // members/profiles rows, gets 0 rows for the other member's ids, sees no applications/audit
-// rows, gets no admin-only member notes, and cannot call admin-only RPCs. An admin session
+// rows, gets no admin-only member notes, and cannot call admin-only RPCs.
+// S15: each member uploads a tiny receipt into the private payment-receipts bucket (own
+// folder); the other member can neither read, list, overwrite nor delete it, and sees none of
+// the other's payment submissions. (Uploads use fresh uuids; `db:reset` clears them.) An admin session
 // confirms the notes exist (so the member checks are not vacuous). Exits non-zero on failure.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
@@ -72,6 +75,16 @@ async function main() {
     s.profiles = profiles
     s.members = members
     s.memberId = members.data?.[0]?.id ?? null
+  }
+
+  // S15 · each member uploads one receipt into their own folder (Storage API + RLS).
+  const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0])
+  for (const s of sessions) {
+    s.receipt = `${s.userId}/${randomUUID()}.png`
+    const up = await s.client.storage
+      .from('payment-receipts')
+      .upload(s.receipt, PNG, { contentType: 'image/png' })
+    check(`${s.email.split('@')[0]}: uploads a receipt to own folder`, !up.error, up.error?.message)
   }
 
   for (const [i, me] of sessions.entries()) {
@@ -236,6 +249,67 @@ async function main() {
       recordContribution.error?.code ?? 'no error',
     )
 
+    // S15 · payment submissions and receipt objects: own only.
+    const subs = await me.client
+      .from('contribution_payment_submissions')
+      .select('id, member_id, status')
+    check(
+      `${who}: payment submissions → only own rows (and at least one seeded)`,
+      !subs.error && subs.data.length > 0 && subs.data.every((r) => r.member_id === me.memberId),
+      subs.error?.message ?? JSON.stringify(subs.data?.map((r) => r.member_id)),
+    )
+    const otherSubs = await me.client
+      .from('contribution_payment_submissions')
+      .select('id')
+      .eq('member_id', other.memberId)
+    check(
+      `${who}: other member's payment submissions → 0 rows`,
+      !otherSubs.error && otherSubs.data.length === 0,
+      otherSubs.error?.message ?? `${otherSubs.data?.length} rows`,
+    )
+    const receipts = me.client.storage.from('payment-receipts')
+    const ownDl = await receipts.download(me.receipt)
+    check(`${who}: downloads own receipt`, !ownDl.error, ownDl.error?.message)
+    const otherDl = await receipts.download(other.receipt)
+    check(`${who}: other member's receipt download refused`, Boolean(otherDl.error), 'downloaded')
+    const otherSigned = await receipts.createSignedUrl(other.receipt, 60)
+    check(
+      `${who}: no signed URL for other member's receipt`,
+      Boolean(otherSigned.error) || !otherSigned.data?.signedUrl,
+      'signed URL issued',
+    )
+    const otherList = await receipts.list(other.userId)
+    check(
+      `${who}: listing other member's receipt folder → 0 objects`,
+      Boolean(otherList.error) || otherList.data.length === 0,
+      `${otherList.data?.length} objects`,
+    )
+    const intoOther = await receipts.upload(`${other.userId}/${randomUUID()}.png`, PNG, {
+      contentType: 'image/png',
+    })
+    check(`${who}: upload into other member's folder refused`, Boolean(intoOther.error), 'uploaded')
+    const overwrite = await receipts.upload(other.receipt, PNG, {
+      contentType: 'image/png',
+      upsert: true,
+    })
+    check(
+      `${who}: overwrite of other member's receipt refused`,
+      Boolean(overwrite.error),
+      'overwritten',
+    )
+    await receipts.remove([other.receipt, me.receipt])
+    const submitOther = await me.client.rpc('submit_contribution_payment', {
+      p_amount_centavos: 100,
+      p_paid_on: '2026-04-01',
+      p_payment_method: 'cash',
+      p_receipt_path: other.receipt,
+    })
+    check(
+      `${who}: submitting with the other member's receipt refused`,
+      submitOther.error?.code === '42501',
+      submitOther.error?.code ?? 'no error',
+    )
+
     const code = await me.client.rpc('next_member_code')
     check(
       `${who}: next_member_code refused`,
@@ -276,6 +350,27 @@ async function main() {
       sessions.every((s) => adminContribs.data.some((c) => c.member_id === s.memberId)),
     adminContribs.error?.message ?? `${adminContribs.data?.length} rows`,
   )
+  const adminSubs = await admin.client
+    .from('contribution_payment_submissions')
+    .select('member_id')
+    .in(
+      'member_id',
+      sessions.map((s) => s.memberId),
+    )
+  check(
+    'admin: reads the seeded payment submissions of both members',
+    !adminSubs.error &&
+      sessions.every((s) => adminSubs.data.some((r) => r.member_id === s.memberId)),
+    adminSubs.error?.message ?? `${adminSubs.data?.length} rows`,
+  )
+  for (const s of sessions) {
+    const dl = await admin.client.storage.from('payment-receipts').download(s.receipt)
+    check(
+      `admin: reads ${s.email.split('@')[0]}'s receipt (still present after delete attempts)`,
+      !dl.error,
+      dl.error?.message,
+    )
+  }
   await admin.client.auth.signOut()
 
   console.log('# anon')
@@ -289,6 +384,7 @@ async function main() {
     'contributions',
     'contribution_details',
     'member_contribution_totals',
+    'contribution_payment_submissions',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -297,6 +393,15 @@ async function main() {
       `${r.data?.length} rows`,
     )
   }
+
+  const anonList = await anon.storage.from('payment-receipts').list(sessions[0].userId)
+  check(
+    'anon: cannot list receipt objects',
+    Boolean(anonList.error) || anonList.data.length === 0,
+    `${anonList.data?.length} objects`,
+  )
+  const anonDl = await anon.storage.from('payment-receipts').download(sessions[0].receipt)
+  check('anon: cannot download a receipt', Boolean(anonDl.error), 'downloaded')
 
   for (const s of sessions) await s.client.auth.signOut()
 }

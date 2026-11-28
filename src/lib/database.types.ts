@@ -37,6 +37,68 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"contribution_payment_submissions": {
+                  Row: {
+                    "account_hint": string | null,"amount_centavos": number,"contribution_id": string | null,"id": string,"member_id": string,"member_note": string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_path": string | null,"reference_no": string | null,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["contribution_status"],"submission_code": string,"submitted_at": string,"submitted_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account_hint"?: string | null,"amount_centavos": number,"contribution_id"?: string | null,"id"?: string,"member_id": string,"member_note"?: string | null,"paid_on": string,"payment_method": Database["public"]['Enums']["payment_method"],"receipt_path"?: string | null,"reference_no"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["contribution_status"],"submission_code"?: string,"submitted_at"?: string,"submitted_by"?: string
+                  }
+                  Update: {
+                    "account_hint"?: string | null,"amount_centavos"?: number,"contribution_id"?: string | null,"id"?: string,"member_id"?: string,"member_note"?: string | null,"paid_on"?: string,"payment_method"?: Database["public"]['Enums']["payment_method"],"receipt_path"?: string | null,"reference_no"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["contribution_status"],"submission_code"?: string,"submitted_at"?: string,"submitted_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contribution_payment_submissions_account_hint_fkey"
+      columns: ["account_hint"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_account_hint_fkey"
+      columns: ["account_hint"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: true
+      referencedRelation: "contributions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_submitted_by_fkey"
+      columns: ["submitted_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"contributions": {
                   Row: {
                     "account_id": string,"amount_centavos": number,"contribution_code": string,"created_at": string,"id": string,"kind": Database["public"]['Enums']["contribution_kind"],"ledger_transaction_id": string | null,"member_id": string,"payment_method": Database["public"]['Enums']["payment_method"],"recorded_by": string,"reference_no": string | null,"remarks": string | null,"reverses_contribution_id": string | null,"status": Database["public"]['Enums']["contribution_status"],"txn_date": string,"verified_at": string | null,"verified_by": string | null,"contributions_check_ledger_link": undefined | null
@@ -386,11 +448,19 @@ isOneToOne: false
 "finalize_application_approval":
 { Args: { "p_admin_id": string,"p_application_id": string,"p_remarks": string,"p_user_id": string }; Returns: Json
                            },
+"is_active_member":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"payment_fund_locations":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"name": string
+            }[]
                            },
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
@@ -409,6 +479,9 @@ isOneToOne: false
                            },
 "set_member_notes":
 { Args: { "p_member_id": string,"p_notes": string }; Returns: string
+                           },
+"submit_contribution_payment":
+{ Args: { "p_account_hint"?: string,"p_amount_centavos": number,"p_member_note"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_path"?: string,"p_reference_no"?: string }; Returns: string
                            }
           }
           Enums: {

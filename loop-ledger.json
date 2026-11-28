@@ -8,6 +8,12 @@
       "action": "build+verify",
       "outcome": "failure",
       "error": "finance-auditor REJECT: ledger txn_type contribution possible without contributions row (seed TX-000001/TX-000004)"
+    },
+    {
+      "iteration": 2,
+      "action": "orphan fix + D12/D13",
+      "outcome": "failure",
+      "error": "finance-auditor ESCALATE: D12 reversal exemption lets fund go negative; resolved by applying D12 as written (no exemption)"
     }
   ]
 }

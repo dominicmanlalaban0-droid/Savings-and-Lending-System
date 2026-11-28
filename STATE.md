@@ -14,7 +14,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S14 · attempt 2/3 · attempt 1: loop-verifier APPROVE, finance-auditor REJECT (orphan `contribution` ledger rows); + D12/D13 applied
+- S14 · attempt 3/3 · attempt 2: verifier APPROVE, auditor ESCALATE (reversal exemption breaks D12 → apply D12 literally) · attempt 1: loop-verifier APPROVE, finance-auditor REJECT (orphan `contribution` ledger rows); + D12/D13 applied
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

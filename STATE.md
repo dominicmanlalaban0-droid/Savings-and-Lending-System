@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T04:37:45Z (build-loop: S19 done)
+Last run: 2026-11-28T04:59:12Z (build-loop: S20 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -16,11 +16,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S20 · attempt 1/3 · checkers: pending
+- S21 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S20 · Loan application
+- S21 · Loan review: approve / reject (+ D18 self-approval controls)
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -54,6 +54,7 @@ _none_
 - S17 · Contribution history & summaries · `c7eb4ea` · verified 2026-11-28 · pr/S17.md
 - S18 · Contribution reversal / adjustment · `7d0df73` · verified 2026-11-28 · pr/S18.md
 - S19 · Interest engine (daily accrual) · `82f8a64` · verified 2026-11-28 · pr/S19.md
+- S20 · Loan application · `c6c6695` · verified 2026-11-28 · pr/S20.md
 
 
 ## Escalated (human required)
@@ -80,6 +81,7 @@ _none_
 | D15 | Interest rounding | Accrue exactly (rational, no daily rounding); round half-up to the centavo only when posting (payment or statement); carry the sub-centavo residual forward so totals reconcile exactly. | owner / 2026-11-28 |
 | D16 | Non-member borrowers | Members only for now; non-member 10% rate stored in settings for later. | owner / 2026-11-28 |
 | D17 | Compounding | None — simple interest; unpaid accrued interest is carried as owed but never earns interest. | owner / 2026-11-28 |
+| D18 | Admin borrowing / self-approval | One Admin/Treasurer. The admin has a SEPARATE member account (separate login + email) for personal membership; both accounts link to the same member record. The admin may approve and release their own loan; such loans are flagged **Self-Approved Loan**, permanently audited (date/time, account used, action, affected record), included and easily identifiable in reports; audit/transaction history unalterable by admin. Optional org setting (default OFF) to require a different admin to approve/release loans belonging to an admin, for when more admins exist. A second admin must never be required by default. | owner (session Q&A) / 2026-11-28 |
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List

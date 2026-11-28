@@ -151,3 +151,50 @@ select public.admin_create_loan_application('00000000-0000-4000-8000-0000000c000
   'Seed: fake application entered by the treasurer');
 
 select set_config('request.jwt.claims', '', false);
+
+-- ---------------------------------------------------------------------------
+-- S21 · D18: the seed admin's PERSONAL membership. A separate member-role login
+-- (admin.member@example.test, password `password123`) is linked to the fake member
+-- "Admin Person (Test)" via profiles.member_id; the admin profile is linked to the same member
+-- via set_admin_member_link() (audited). That member applies for a loan, so reviewing it as the
+-- seed admin exercises the Self-Approved Loan flag.
+-- ---------------------------------------------------------------------------
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+)
+values
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-4000-8000-00000000a002',
+   'authenticated', 'authenticated', 'admin.member@example.test',
+   extensions.crypt('password123', extensions.gen_salt('bf')), now(),
+   '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '');
+
+insert into auth.identities (
+  id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at
+)
+select gen_random_uuid(), u.id, u.id::text, 'email',
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+       now(), now(), now()
+from auth.users u
+where u.email = 'admin.member@example.test';
+
+insert into public.members (id, full_name, contact_number, email, date_joined)
+values
+  ('00000000-0000-4000-8000-0000000c0003', 'Admin Person (Test)', '+00 000 000 0003',
+   'admin.member@example.test', '2026-01-05');
+
+update public.profiles set member_id = '00000000-0000-4000-8000-0000000c0003'
+where id = '00000000-0000-4000-8000-00000000a002';
+
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a001","role":"authenticated"}', false);
+select public.set_admin_member_link('00000000-0000-4000-8000-00000000a001',
+  '00000000-0000-4000-8000-0000000c0003');
+
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-00000000a002","role":"authenticated"}', false);
+select public.submit_loan_application(1500000, 6,
+  'Seed: fake personal loan of the treasurer (D18)');
+
+select set_config('request.jwt.claims', '', false);

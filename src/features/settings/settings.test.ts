@@ -25,6 +25,7 @@ const SEEDED: SystemSettings = {
   penalty_enabled: false,
   penalty_rate_monthly: '0.0000',
   reserve_percent: '0.00',
+  require_second_admin_for_admin_loans: false,
   updated_at: '2026-11-27T00:00:00Z',
   updated_by: null,
 }

@@ -243,7 +243,9 @@ describe('fetchMyMember', () => {
     await expect(fetchMyMember(fake.client)).resolves.toEqual(ME)
     expect(fake.from).toHaveBeenCalledTimes(1)
     expect(fake.from).toHaveBeenCalledWith('profiles')
-    expect(fake.select).toHaveBeenCalledWith(`member_id, member:members(${MY_MEMBER_COLUMNS})`)
+    expect(fake.select).toHaveBeenCalledWith(
+      `member_id, member:members!profiles_member_id_fkey(${MY_MEMBER_COLUMNS})`,
+    )
     expect(fake.maybeSingle).toHaveBeenCalledTimes(1)
     expect(fake.eq).not.toHaveBeenCalled()
     expect(fake.filter).not.toHaveBeenCalled()

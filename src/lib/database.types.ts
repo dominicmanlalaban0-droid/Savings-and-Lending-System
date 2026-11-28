@@ -277,14 +277,14 @@ isOneToOne: false
                   ]
                 },"loans": {
                   Row: {
-                    "application_id": string,"created_at": string,"day_count_convention": string | null,"due_date": string | null,"id": string,"loan_code": string,"loan_date": string | null,"member_id": string,"monthly_rate_percent": number | null,"principal_centavos": number | null,"released_at": string | null,"released_by": string | null,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["loan_status"],"term_months": number | null,"updated_at": string
+                    "application_id": string,"created_at": string,"day_count_convention": string | null,"due_date": string | null,"id": string,"loan_code": string,"loan_date": string | null,"member_id": string,"monthly_rate_percent": number | null,"principal_centavos": number | null,"released_at": string | null,"released_by": string | null,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"self_approved": boolean,"status": Database["public"]['Enums']["loan_status"],"term_months": number | null,"updated_at": string,"loan_review_require_allowed": boolean | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "loan_review_require_allowed"
                   Insert: {
-                    "application_id": string,"created_at"?: string,"day_count_convention"?: string | null,"due_date"?: string | null,"id"?: string,"loan_code"?: string,"loan_date"?: string | null,"member_id": string,"monthly_rate_percent"?: number | null,"principal_centavos"?: number | null,"released_at"?: string | null,"released_by"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["loan_status"],"term_months"?: number | null,"updated_at"?: string
+                    "application_id": string,"created_at"?: string,"day_count_convention"?: string | null,"due_date"?: string | null,"id"?: string,"loan_code"?: string,"loan_date"?: string | null,"member_id": string,"monthly_rate_percent"?: number | null,"principal_centavos"?: number | null,"released_at"?: string | null,"released_by"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"self_approved"?: boolean,"status"?: Database["public"]['Enums']["loan_status"],"term_months"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "application_id"?: string,"created_at"?: string,"day_count_convention"?: string | null,"due_date"?: string | null,"id"?: string,"loan_code"?: string,"loan_date"?: string | null,"member_id"?: string,"monthly_rate_percent"?: number | null,"principal_centavos"?: number | null,"released_at"?: string | null,"released_by"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["loan_status"],"term_months"?: number | null,"updated_at"?: string
+                    "application_id"?: string,"created_at"?: string,"day_count_convention"?: string | null,"due_date"?: string | null,"id"?: string,"loan_code"?: string,"loan_date"?: string | null,"member_id"?: string,"monthly_rate_percent"?: number | null,"principal_centavos"?: number | null,"released_at"?: string | null,"released_by"?: string | null,"review_remarks"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"self_approved"?: boolean,"status"?: Database["public"]['Enums']["loan_status"],"term_months"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -387,17 +387,29 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"id": string,"member_id": string | null,"must_change_password": boolean,"role": Database["public"]['Enums']["app_role"],"updated_at": string
+                    "created_at": string,"id": string,"linked_member_id": string | null,"member_id": string | null,"must_change_password": boolean,"role": Database["public"]['Enums']["app_role"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id": string,"member_id"?: string | null,"must_change_password"?: boolean,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                    "created_at"?: string,"id": string,"linked_member_id"?: string | null,"member_id"?: string | null,"must_change_password"?: boolean,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"member_id"?: string | null,"must_change_password"?: boolean,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"linked_member_id"?: string | null,"member_id"?: string | null,"must_change_password"?: boolean,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "profiles_linked_member_id_fkey"
+      columns: ["linked_member_id"]
+isOneToOne: true
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "profiles_linked_member_id_fkey"
+      columns: ["linked_member_id"]
+isOneToOne: true
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "profiles_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: true
@@ -413,14 +425,14 @@ isOneToOne: true
                   ]
                 },"system_settings": {
                   Row: {
-                    "allocation_order": (string)[],"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"penalty_enabled": boolean,"penalty_rate_monthly": number,"reserve_percent": number,"updated_at": string,"updated_by": string | null
+                    "allocation_order": (string)[],"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"penalty_enabled": boolean,"penalty_rate_monthly": number,"require_second_admin_for_admin_loans": boolean,"reserve_percent": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -500,7 +512,7 @@ isOneToOne: false
                   ]
                 },"loan_details": {
                   Row: {
-                    "application_code": string,"application_id": string,"borrower_name": string,"created_at": string,"day_count_convention": string | null,"due_date": string | null,"id": string,"interest_method": string | null,"loan_code": string,"loan_date": string | null,"member_code": string,"member_id": string,"monthly_rate_percent": number | null,"principal_centavos": number | null,"purpose": string,"released_at": string | null,"requested_amount_centavos": number,"requested_term_months": number,"review_remarks": string | null,"reviewed_at": string | null,"status": Database["public"]['Enums']["loan_status"],"submitted_at": string,"submitted_by_admin": boolean,"term_months": number | null,"updated_at": string
+                    "application_code": string,"application_id": string,"borrower_name": string,"created_at": string,"day_count_convention": string | null,"due_date": string | null,"id": string,"interest_method": string | null,"loan_code": string,"loan_date": string | null,"member_code": string,"member_id": string,"monthly_rate_percent": number | null,"principal_centavos": number | null,"purpose": string,"released_at": string | null,"requested_amount_centavos": number,"requested_term_months": number,"review_remarks": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"self_approved": boolean,"status": Database["public"]['Enums']["loan_status"],"submitted_at": string,"submitted_by_admin": boolean,"term_months": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -522,6 +534,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "members"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loans_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
     }
                   ]
                 },"member_contribution_totals": {
@@ -540,6 +558,9 @@ isOneToOne: false
                            },
 "admin_create_loan_application":
 { Args: { "p_amount_centavos": number,"p_member_id": string,"p_purpose": string,"p_term_months": number }; Returns: string
+                           },
+"approve_loan":
+{ Args: { "p_loan_id": string,"p_monthly_rate_percent"?: string,"p_principal_centavos": number,"p_remarks"?: string,"p_term_months"?: number }; Returns: string
                            },
 "approve_transaction":
 { Args: { "p_transaction_id": string }; Returns: undefined
@@ -565,6 +586,15 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_self_loan":
+{ Args: { "p_loan_id": string }; Returns: boolean
+                           },
+"loan_review_clean_remarks":
+{ Args: { "p_remarks": string }; Returns: string
+                           },
+"loan_review_require_allowed":
+{ Args: { "p_loan": Omit<Database["public"]['Tables']["loans"]['Row'], Database["public"]['Tables']["loans"]['ComputedFields']> }; Returns: boolean
+                           },
 "loan_status_transition_allowed":
 { Args: { "p_from": Database["public"]['Enums']["loan_status"],"p_to": Database["public"]['Enums']["loan_status"] }; Returns: boolean
                            },
@@ -588,6 +618,9 @@ isOneToOne: false
 "post_verified_contribution":
 { Args: { "p_account_id": string,"p_actor": string,"p_amount_centavos": number,"p_description_note"?: string,"p_kind": Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no": string,"p_remarks": string,"p_txn_date": string }; Returns: string
                            },
+"profile_is_borrower":
+{ Args: { "p_member_id": string,"p_profile_id": string }; Returns: boolean
+                           },
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
                            },
@@ -596,6 +629,9 @@ isOneToOne: false
                            },
 "reject_application":
 { Args: { "p_application_id": string,"p_remarks": string }; Returns: undefined
+                           },
+"reject_loan":
+{ Args: { "p_loan_id": string,"p_remarks": string }; Returns: string
                            },
 "reject_payment_submission":
 { Args: { "p_remarks": string,"p_submission_id": string }; Returns: undefined
@@ -611,6 +647,9 @@ isOneToOne: false
                            },
 "reverse_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: string
+                           },
+"set_admin_member_link":
+{ Args: { "p_admin_profile_id": string,"p_member_id": string }; Returns: undefined
                            },
 "set_member_notes":
 { Args: { "p_member_id": string,"p_notes": string }; Returns: string

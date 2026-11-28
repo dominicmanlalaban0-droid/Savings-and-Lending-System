@@ -152,7 +152,7 @@ export const LOAN_DETAIL_COLUMNS =
   'id, loan_code, application_code, member_id, member_code, borrower_name, status, ' +
   'requested_amount_centavos::text, requested_term_months, purpose, submitted_by_admin, ' +
   'submitted_at, principal_centavos::text, monthly_rate_percent::text, interest_method, ' +
-  'term_months, loan_date, due_date, review_remarks'
+  'term_months, loan_date, due_date, review_remarks, day_count_convention, self_approved'
 
 export type LoanDetailRow = {
   id: string
@@ -174,6 +174,10 @@ export type LoanDetailRow = {
   loan_date: string | null
   due_date: string | null
   review_remarks: string | null
+  /** Snapshotted at approval (S21, D14). */
+  day_count_convention: string | null
+  /** D18 "Self-Approved Loan" (set by the database at review; immutable). */
+  self_approved: boolean
 }
 
 export type Loan = {
@@ -198,6 +202,9 @@ export type Loan = {
   loanDate: string | null
   dueDate: string | null
   reviewRemarks: string | null
+  dayCountConvention: string | null
+  /** D18: reviewed by an admin linked to the borrower's member record. */
+  selfApproved: boolean
 }
 
 function amountInRange(value: string | number): Centavos {
@@ -229,6 +236,8 @@ export function toLoan(row: LoanDetailRow): Loan {
     loanDate: row.loan_date,
     dueDate: row.due_date,
     reviewRemarks: row.review_remarks,
+    dayCountConvention: row.day_count_convention,
+    selfApproved: row.self_approved,
   }
 }
 
@@ -239,6 +248,17 @@ export async function fetchLoans(client: TypedSupabaseClient): Promise<Loan[]> {
     .order('submitted_at', { ascending: false })
   if (error) throw new Error(error.message)
   return ((data ?? []) as unknown as LoanDetailRow[]).map(toLoan)
+}
+
+/** One loan by id (RLS decides visibility); null when not found / not visible. */
+export async function fetchLoan(client: TypedSupabaseClient, id: string): Promise<Loan | null> {
+  const { data, error } = await client
+    .from('loan_details')
+    .select(LOAN_DETAIL_COLUMNS)
+    .eq('id', id)
+    .maybeSingle()
+  if (error) throw new Error(error.message)
+  return data ? toLoan(data as unknown as LoanDetailRow) : null
 }
 
 export function filterLoans(loans: readonly Loan[], filter: LoanFilter): Loan[] {
@@ -261,6 +281,8 @@ export async function fetchActiveMembers(client: TypedSupabaseClient): Promise<M
 /** Cache keys; the user id only scopes the cache (it is never sent as a filter). */
 export const myLoansQueryKey = (userId: string) => ['portal', 'loans', userId] as const
 export const adminLoansQueryKey = ['admin', 'loans'] as const
+export const adminLoanQueryKey = (id: string) => ['admin', 'loans', id] as const
+export const selfLoanQueryKey = (id: string) => ['admin', 'loans', id, 'is-self'] as const
 export const activeMembersQueryKey = ['admin', 'loan-active-members'] as const
 
 const submittedFormat = new Intl.DateTimeFormat('en-PH', {

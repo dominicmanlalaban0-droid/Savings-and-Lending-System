@@ -40,7 +40,8 @@ export const myMemberQueryKey = (userId: string) => ['portal', 'my-member', user
 export async function fetchMyMember(client: TypedSupabaseClient): Promise<MyMember | null> {
   const { data, error } = await client
     .from('profiles')
-    .select(`member_id, member:members(${MY_MEMBER_COLUMNS})`)
+    // S21: profiles has a second FK to members (D18 linked_member_id) — name the one we mean.
+    .select(`member_id, member:members!profiles_member_id_fkey(${MY_MEMBER_COLUMNS})`)
     .maybeSingle()
   if (error) throw new Error(error.message)
   if (!data?.member_id || !data.member) return null

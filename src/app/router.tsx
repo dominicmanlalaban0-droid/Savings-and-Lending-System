@@ -3,6 +3,7 @@ import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ContributionsPage } from '@/features/contributions/ContributionsPage'
 import { ApplyLoanPage } from '@/features/loans/ApplyLoanPage'
+import { LoanReviewPage } from '@/features/loans/LoanReviewPage'
 import { LoansPage } from '@/features/loans/LoansPage'
 import { MyLoansPage } from '@/features/loans/MyLoansPage'
 import { ApplicationsPage } from '@/features/membership/ApplicationsPage'
@@ -53,6 +54,7 @@ export function AppRoutes() {
             <Route path="contributions" element={<ContributionsPage />} />
             <Route path="payments" element={<VerificationQueuePage />} />
             <Route path="loans" element={<LoansPage />} />
+            <Route path="loans/:id/review" element={<LoanReviewPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />

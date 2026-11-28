@@ -4,7 +4,15 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 import { SETTINGS_COLUMNS, type SystemSettings } from './settings'
-import { SAVE_FAILED, SAVE_SUCCESS, SettingsPage } from './SettingsPage'
+import { D18_EXPLANATION } from './settings'
+import {
+  ADMIN_LINK_EXPLANATION,
+  LINK_FAILED,
+  LINK_SAVED,
+  SAVE_FAILED,
+  SAVE_SUCCESS,
+  SettingsPage,
+} from './SettingsPage'
 import { useSettings } from './useSettings'
 
 const SEEDED: SystemSettings = {
@@ -24,13 +32,23 @@ const SEEDED: SystemSettings = {
   penalty_enabled: false,
   penalty_rate_monthly: '0.0000',
   reserve_percent: '0.00',
+  require_second_admin_for_admin_loans: false,
   updated_at: '2026-11-27T00:00:00Z',
   updated_by: null,
 }
 
 type Result = { data: unknown; error: { message: string } | null }
 
-function fakeClient(opts: { load?: Result; save?: Result } = {}) {
+const ADMIN_ID = 'a0000001-0000-4000-8000-000000000001'
+const ADMINS = [{ id: ADMIN_ID, linked_member_id: null as string | null }]
+const MEMBERS = [
+  { id: 'm-1', member_code: 'M-000001', full_name: 'Fake One' },
+  { id: 'm-3', member_code: 'M-000003', full_name: 'Admin Person (Test)' },
+]
+
+function fakeClient(
+  opts: { load?: Result; save?: Result; admins?: typeof ADMINS; linkError?: string } = {},
+) {
   const loadSingle = vi.fn(async () => opts.load ?? { data: SEEDED, error: null })
   const saveSingle = vi.fn(async () => opts.save ?? { data: SEEDED, error: null })
   const saveSelect = vi.fn(() => ({ single: saveSingle }))
@@ -40,9 +58,32 @@ function fakeClient(opts: { load?: Result; save?: Result } = {}) {
     return { eq }
   })
   const select = vi.fn(() => ({ single: loadSingle }))
-  const from = vi.fn(() => ({ select, update }))
-  const client = { from } as unknown as TypedSupabaseClient
-  return { from, select, update, eq, saveSelect, getClient: async () => client }
+  const profilesOrder = vi.fn(async () => ({ data: opts.admins ?? ADMINS, error: null }))
+  const profilesEq = vi.fn(() => ({ order: profilesOrder }))
+  const profilesSelect = vi.fn(() => ({ eq: profilesEq }))
+  const membersOrder = vi.fn(async () => ({ data: MEMBERS, error: null }))
+  const from = vi.fn((table: string) => {
+    if (table === 'profiles') return { select: profilesSelect }
+    if (table === 'members') return { select: () => ({ order: membersOrder }) }
+    return { select, update }
+  })
+  const rpc = vi.fn(async (fn: string, args?: unknown) => {
+    void args
+    if (fn !== 'set_admin_member_link') throw new Error(`unexpected rpc ${fn}`)
+    return { data: null, error: opts.linkError ? { message: opts.linkError } : null }
+  })
+  const client = { from, rpc } as unknown as TypedSupabaseClient
+  return {
+    from,
+    select,
+    update,
+    eq,
+    saveSelect,
+    rpc,
+    profilesEq,
+    profilesOrder,
+    getClient: async () => client,
+  }
 }
 
 function renderPage(fake: ReturnType<typeof fakeClient>) {
@@ -164,6 +205,7 @@ describe('SettingsPage', () => {
       penalty_enabled: false,
       penalty_rate_monthly: '0.0000',
       reserve_percent: '12.50',
+      require_second_admin_for_admin_loans: false,
     })
     expect(fake.eq).toHaveBeenCalledWith('id', true)
     expect(fake.saveSelect).toHaveBeenCalledWith(SETTINGS_COLUMNS)
@@ -182,5 +224,71 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       `${SAVE_FAILED} new row violates row-level security policy`,
     )
+  })
+
+  it('shows the D18 toggle OFF by default with its explanation, and saves it', async () => {
+    const saved: SystemSettings = { ...SEEDED, require_second_admin_for_admin_loans: true }
+    const fake = fakeClient({ save: { data: saved, error: null } })
+    renderPage(fake)
+    await screen.findByDisplayValue('Savings & Lending')
+    const toggle = screen.getByLabelText(
+      'Require a different administrator for loans of an administrator',
+    ) as HTMLInputElement
+    expect(toggle.checked).toBe(false)
+    expect(toggle).toHaveAccessibleDescription(`${D18_EXPLANATION} Off by default.`)
+    fireEvent.click(toggle)
+    submit()
+    expect(await screen.findByRole('status')).toHaveTextContent(SAVE_SUCCESS)
+    expect(fake.update).toHaveBeenCalledWith(
+      expect.objectContaining({ require_second_admin_for_admin_loans: true }),
+    )
+    await waitFor(() => expect(toggle.checked).toBe(true))
+  })
+
+  it('links an admin account to a member record through the RPC (D18)', async () => {
+    const fake = fakeClient()
+    renderPage(fake)
+    const select = (await screen.findByLabelText(
+      /Personal member record of admin account a0000001/,
+    )) as HTMLSelectElement
+    expect(fake.profilesEq).toHaveBeenCalledWith('role', 'admin')
+    expect(select.value).toBe('')
+    const save = screen.getByRole('button', { name: 'Save link' })
+    expect(save).toBeDisabled()
+    fireEvent.change(select, { target: { value: 'm-3' } })
+    fireEvent.click(save)
+    expect(await screen.findByText(LINK_SAVED)).toBeInTheDocument()
+    expect(fake.rpc).toHaveBeenCalledWith('set_admin_member_link', {
+      p_admin_profile_id: ADMIN_ID,
+      p_member_id: 'm-3',
+    })
+    // The admin list is refreshed after saving.
+    await waitFor(() => expect(fake.profilesOrder).toHaveBeenCalledTimes(2))
+  })
+
+  it('explains the mandatory, set-once link and never offers clearing it (D18)', async () => {
+    const fake = fakeClient({
+      admins: [{ id: ADMIN_ID, linked_member_id: 'm-3' }],
+      linkError:
+        'your personal member record is already linked: only a different administrator can change it',
+    })
+    renderPage(fake)
+    const select = (await screen.findByLabelText(
+      /Personal member record of admin account/,
+    )) as HTMLSelectElement
+    expect(screen.getByText(ADMIN_LINK_EXPLANATION)).toBeInTheDocument()
+    expect(ADMIN_LINK_EXPLANATION).toMatch(/before they can approve or reject loans/)
+    expect(ADMIN_LINK_EXPLANATION).toMatch(/Set-once/)
+    await waitFor(() => expect(select.value).toBe('m-3'))
+    expect([...select.options].map((o) => o.value)).toEqual(['m-1', 'm-3'])
+    fireEvent.change(select, { target: { value: 'm-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save link' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `${LINK_FAILED} your personal member record is already linked`,
+    )
+    expect(fake.rpc).toHaveBeenCalledWith('set_admin_member_link', {
+      p_admin_profile_id: ADMIN_ID,
+      p_member_id: 'm-1',
+    })
   })
 })

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus } from 'lucide-react'
+import { Link } from 'react-router'
 import { PageHeader } from '@/app/pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/cards'
@@ -11,6 +12,7 @@ import { statusLabel } from '@/components/ui/status-badge'
 import { formatPHP } from '@/lib/money'
 import { Field, LoanRequestFields } from './ApplyLoanPage'
 import { useActiveMembers, useAdminCreateLoanApplication, useAdminLoans } from './hooks'
+import { SelfApprovedBadge } from './LoanReviewPage'
 import { LoanStatusCell } from './MyLoansPage'
 import {
   adminLoanRequestSchema,
@@ -94,7 +96,7 @@ function NewApplicationModal({
   )
 }
 
-/** Admin list of every loan application / loan (S20). Review and release arrive in S21/S22. */
+/** Admin list of every loan application / loan (S20); review via /admin/loans/:id/review (S21). */
 export function LoansPage({ getClient = loadClient }: { getClient?: GetClient }) {
   const [filter, setFilter] = useState<LoanFilter>('all')
   const [creating, setCreating] = useState(false)
@@ -146,8 +148,35 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
       id: 'status',
       header: 'Status',
       accessor: (l) => l.status,
-      cell: (l) => <LoanStatusCell loan={l} />,
+      cell: (l) => (
+        <div className="flex flex-col items-start gap-1">
+          <LoanStatusCell loan={l} />
+          {l.selfApproved ? <SelfApprovedBadge status={l.status} /> : null}
+        </div>
+      ),
       sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      accessor: (l) => l.status,
+      cell: (l) =>
+        l.status === 'pending' ? (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/admin/loans/${l.id}/review`} aria-label={`Review ${l.code}`}>
+              Review
+            </Link>
+          </Button>
+        ) : (
+          <Link
+            to={`/admin/loans/${l.id}/review`}
+            className="text-sm underline underline-offset-2"
+            aria-label={`View ${l.code}`}
+          >
+            View
+          </Link>
+        ),
       searchable: false,
     },
   ]

@@ -29,7 +29,8 @@ select col_not_null('public', 'members', 'date_joined', 'members.date_joined is 
 
 select has_table('public', 'profiles', 'profiles table exists');
 select columns_are('public', 'profiles', array[
-  'id', 'role', 'must_change_password', 'member_id', 'created_at', 'updated_at'
+  'id', 'role', 'must_change_password', 'member_id', 'created_at', 'updated_at',
+  'linked_member_id'  -- S21 (D18)
 ], 'profiles has the expected columns');
 select col_is_pk('public', 'profiles', 'id', 'profiles.id is the primary key');
 select fk_ok('public', 'profiles', 'id', 'auth', 'users', 'id', 'profiles.id -> auth.users.id');

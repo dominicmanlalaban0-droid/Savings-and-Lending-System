@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { PageHeader } from '@/app/pages'
@@ -7,11 +8,17 @@ import { Card } from '@/components/ui/cards'
 import { Input } from '@/components/ui/input'
 import {
   ALLOCATION_BUCKETS,
+  D18_EXPLANATION,
   DAY_COUNT_CONVENTIONS,
   DAY_COUNT_LABELS,
+  fetchAdminProfiles,
+  fetchLinkableMembers,
+  setAdminMemberLink,
   settingsFormSchema,
   toFormValues,
   type SettingsFormInput,
+  type AdminProfile,
+  type LinkableMember,
   type SettingsFormValues,
   type SystemSettings,
 } from './settings'
@@ -20,6 +27,16 @@ import { loadClient, useSettings, useUpdateSettings, type GetClient } from './us
 export const SAVE_SUCCESS = 'Settings saved.'
 export const SAVE_FAILED = 'Could not save settings.'
 export const LOAD_FAILED = 'Could not load settings.'
+export const LINK_SAVED = 'Member link saved.'
+export const LINK_FAILED = 'Could not save the member link.'
+export const LINKS_LOAD_FAILED = 'Could not load administrator accounts.'
+export const ADMIN_LINK_EXPLANATION =
+  'Required: every administrator must link their account to their own personal member record ' +
+  '(their separate member login stays a normal member account) before they can approve or ' +
+  'reject loans. Loans of that member reviewed by this administrator are flagged Self-Approved ' +
+  'Loan. Set-once: you can set your own link only while it is empty; afterwards only a ' +
+  'different administrator can replace it, and a link can never be cleared. A member with an ' +
+  'open loan, or with a loan this administrator reviewed, cannot be linked. Changes are audited.'
 
 const SELECT_CLASS =
   'flex h-9 w-full rounded-md border border-border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm'
@@ -252,6 +269,30 @@ function SettingsForm({ settings, getClient }: { settings: SystemSettings; getCl
         </Field>
       </Card>
 
+      <Card className="grid gap-4 p-6">
+        <h2 className="text-lg font-semibold">Administrator loans</h2>
+        <div className="flex items-start gap-2">
+          <input
+            id="require_second_admin_for_admin_loans"
+            type="checkbox"
+            className="mt-1"
+            aria-describedby="require_second_admin_for_admin_loans-hint"
+            {...register('require_second_admin_for_admin_loans')}
+          />
+          <div className="space-y-1">
+            <label htmlFor="require_second_admin_for_admin_loans" className="text-sm font-medium">
+              Require a different administrator for loans of an administrator
+            </label>
+            <p
+              id="require_second_admin_for_admin_loans-hint"
+              className="text-xs text-muted-foreground"
+            >
+              {D18_EXPLANATION} Off by default.
+            </p>
+          </div>
+        </div>
+      </Card>
+
       <Card className="grid gap-4 p-6 sm:grid-cols-2">
         <h2 className="text-lg font-semibold sm:col-span-2">Profit sharing</h2>
         <Field id="reserve_percent" label="Reserve (% of profit)" error={e.reserve_percent}>
@@ -273,6 +314,117 @@ function SettingsForm({ settings, getClient }: { settings: SystemSettings; getCl
   )
 }
 
+const adminProfilesKey = ['settings', 'admin-profiles'] as const
+const linkableMembersKey = ['settings', 'linkable-members'] as const
+
+function AdminLinkRow({
+  admin,
+  members,
+  getClient,
+}: {
+  admin: AdminProfile
+  members: LinkableMember[]
+  getClient: GetClient
+}) {
+  const queryClient = useQueryClient()
+  const [value, setValue] = useState(admin.linked_member_id ?? '')
+  const [status, setStatus] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
+  const save = useMutation({
+    mutationFn: async (memberId: string | null) =>
+      setAdminMemberLink(await getClient(), admin.id, memberId),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: adminProfilesKey })
+    },
+  })
+  const id = `admin-link-${admin.id}`
+  const label = `Personal member record of admin account ${admin.id.slice(0, 8)}`
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <select
+          id={id}
+          className={SELECT_CLASS}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        >
+          {admin.linked_member_id === null ? <option value="">Not linked</option> : null}
+          {members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {`${m.member_code} · ${m.full_name}`}
+            </option>
+          ))}
+        </select>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={save.isPending || value === (admin.linked_member_id ?? '')}
+          onClick={async () => {
+            setStatus(null)
+            try {
+              await save.mutateAsync(value === '' ? null : value)
+              setStatus({ kind: 'success', text: LINK_SAVED })
+            } catch (e) {
+              setStatus({
+                kind: 'error',
+                text: e instanceof Error && e.message ? `${LINK_FAILED} ${e.message}` : LINK_FAILED,
+              })
+            }
+          }}
+        >
+          Save link
+        </Button>
+      </div>
+      {status ? (
+        <p
+          role={status.kind === 'success' ? 'status' : 'alert'}
+          className={
+            status.kind === 'success' ? 'text-sm text-emerald-700' : 'text-sm text-destructive'
+          }
+        >
+          {status.text}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/** D18: link each administrator account to the administrator's personal member record. */
+function AdminMemberLinks({ getClient }: { getClient: GetClient }) {
+  const admins = useQuery({
+    queryKey: adminProfilesKey,
+    queryFn: async () => fetchAdminProfiles(await getClient()),
+  })
+  const members = useQuery({
+    queryKey: linkableMembersKey,
+    queryFn: async () => fetchLinkableMembers(await getClient()),
+  })
+  return (
+    <Card className="grid gap-4 p-6" aria-label="Administrator member links">
+      <h2 className="text-lg font-semibold">Administrator member links</h2>
+      <p className="text-sm text-muted-foreground">{ADMIN_LINK_EXPLANATION}</p>
+      {admins.isError || members.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {LINKS_LOAD_FAILED}
+        </p>
+      ) : admins.data && members.data ? (
+        admins.data.map((a) => (
+          <AdminLinkRow
+            key={`${a.id}:${a.linked_member_id ?? ''}`}
+            admin={a}
+            members={members.data}
+            getClient={getClient}
+          />
+        ))
+      ) : (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      )}
+    </Card>
+  )
+}
+
 /** `/admin/settings` — view and change the organisation's rules (admin only). */
 export function SettingsPage({ getClient = loadClient }: { getClient?: GetClient }) {
   const { data, error, isPending } = useSettings(getClient)
@@ -291,6 +443,7 @@ export function SettingsPage({ getClient = loadClient }: { getClient?: GetClient
       ) : (
         <SettingsForm settings={data} getClient={getClient} />
       )}
+      <AdminMemberLinks getClient={getClient} />
     </div>
   )
 }

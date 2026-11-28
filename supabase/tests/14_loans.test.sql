@@ -24,7 +24,7 @@ select columns_are('public', 'loans',
   array['id', 'loan_code', 'application_id', 'member_id', 'status', 'principal_centavos',
         'monthly_rate_percent', 'day_count_convention', 'term_months', 'loan_date', 'due_date',
         'reviewed_by', 'reviewed_at', 'review_remarks', 'released_by', 'released_at',
-        'created_at', 'updated_at'],
+        'created_at', 'updated_at', 'self_approved'],  -- self_approved: S21 (D18)
   'loans columns');
 select col_type_is('public', 'loan_applications', 'requested_amount_centavos', 'bigint',
   'requested amount is bigint centavos (D1)');

@@ -52,6 +52,8 @@ export type SystemSettings = {
   penalty_rate_monthly: string
   /** Percent of profit kept as reserve, exact decimal string, e.g. "10.00". */
   reserve_percent: string
+  /** D18 (default false): a different admin must review/release loans of an admin. */
+  require_second_admin_for_admin_loans: boolean
   updated_at: string
   updated_by: string | null
 }
@@ -63,7 +65,7 @@ export const SETTINGS_COLUMNS =
   'member_interest_rate_monthly::text, nonmember_interest_rate_monthly::text, ' +
   'day_count_convention, interest_compounding, allocation_order, ' +
   'grace_period_days, penalty_enabled, penalty_rate_monthly::text, reserve_percent::text, ' +
-  'updated_at, updated_by'
+  'require_second_admin_for_admin_loans, updated_at, updated_by'
 
 // ---------------------------------------------------------------------------
 // Form schema — mirrors the DB checks in *_system_settings.sql
@@ -128,6 +130,7 @@ export const settingsFormSchema = z
       .string()
       .trim()
       .regex(PERCENT_RE, 'Enter a percentage from 0 to 100, up to 2 decimal places.'),
+    require_second_admin_for_admin_loans: z.boolean(),
   })
   .refine((v) => v.penalty_enabled || ZERO_RE.test(v.penalty_rate_monthly), {
     path: ['penalty_rate_monthly'],
@@ -151,6 +154,7 @@ export function toFormValues(s: SystemSettings): SettingsFormInput {
     penalty_enabled: s.penalty_enabled,
     penalty_rate_monthly: s.penalty_rate_monthly,
     reserve_percent: s.reserve_percent,
+    require_second_admin_for_admin_loans: s.require_second_admin_for_admin_loans,
   }
 }
 
@@ -196,4 +200,50 @@ export async function updateSettings(
     .single()
   if (error) throw new Error(error.message)
   return data as unknown as SystemSettings
+}
+
+// ---------------------------------------------------------------------------
+// D18 · admin ↔ personal member record link (profiles.linked_member_id)
+// ---------------------------------------------------------------------------
+
+export const D18_EXPLANATION =
+  'The administrator may approve and release loans of their own member record; such loans are ' +
+  'flagged "Self-Approved Loan" and permanently audited. Turn this on (when there is more than ' +
+  'one administrator) to require a DIFFERENT administrator for loans of an administrator.'
+
+export type AdminProfile = { id: string; linked_member_id: string | null }
+export type LinkableMember = { id: string; member_code: string; full_name: string }
+
+/** Admin profiles (admins read every profile through RLS). */
+export async function fetchAdminProfiles(client: TypedSupabaseClient): Promise<AdminProfile[]> {
+  const { data, error } = await client
+    .from('profiles')
+    .select('id, linked_member_id')
+    .eq('role', 'admin')
+    .order('created_at')
+  if (error) throw new Error(error.message)
+  return data ?? []
+}
+
+export async function fetchLinkableMembers(client: TypedSupabaseClient): Promise<LinkableMember[]> {
+  const { data, error } = await client
+    .from('members')
+    .select('id, member_code, full_name')
+    .order('full_name')
+  if (error) throw new Error(error.message)
+  return data ?? []
+}
+
+/** Sets or clears (memberId = null) the link; the database checks admin-only and D18 rules. */
+export async function setAdminMemberLink(
+  client: TypedSupabaseClient,
+  adminProfileId: string,
+  memberId: string | null,
+): Promise<void> {
+  const { error } = await client.rpc('set_admin_member_link', {
+    p_admin_profile_id: adminProfileId,
+    // Generated types do not model the nullable argument; null clears the link.
+    p_member_id: memberId as string,
+  })
+  if (error) throw new Error(error.message)
 }

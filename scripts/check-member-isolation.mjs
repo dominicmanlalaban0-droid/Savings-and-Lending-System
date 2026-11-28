@@ -114,7 +114,7 @@ async function main() {
     // The portal's own query: profiles → members, no filter.
     const portal = await me.client
       .from('profiles')
-      .select('member_id, member:members(id, member_code, full_name)')
+      .select('member_id, member:members!profiles_member_id_fkey(id, member_code, full_name)')
       .maybeSingle()
     check(
       `${who}: portal query (profiles → members) returns own member`,
@@ -415,6 +415,16 @@ async function main() {
       adminCreate.error?.code === '42501',
       adminCreate.error?.code ?? `returned ${JSON.stringify(adminCreate.data)}`,
     )
+    // S21 · review RPCs are admin-only (even on the member's own loan).
+    const ownLoanId = loans.data?.[0]?.id
+    for (const [fn, args] of [
+      ['approve_loan', { p_loan_id: ownLoanId, p_principal_centavos: 100 }],
+      ['reject_loan', { p_loan_id: ownLoanId, p_remarks: 'isolation probe' }],
+      ['set_admin_member_link', { p_admin_profile_id: me.userId, p_member_id: me.memberId }],
+    ]) {
+      const r = await me.client.rpc(fn, args)
+      check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
+    }
   }
 
   check(

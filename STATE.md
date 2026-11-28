@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T08:17:16Z (build-loop: S21 done)
+Last run: 2026-11-28T08:42:23Z (build-loop: S22 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -16,11 +16,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S22 · attempt 1/3 · checkers: pending
+- S23 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S22 · Loan release
+- S23 · Repayment recording, submissions & interest-first allocation
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -56,6 +56,7 @@ _none_
 - S19 · Interest engine (daily accrual) · `82f8a64` · verified 2026-11-28 · pr/S19.md
 - S20 · Loan application · `c6c6695` · verified 2026-11-28 · pr/S20.md
 - S21 · Loan review: approve / reject · `b9aade6` · verified 2026-11-28 · pr/S21.md
+- S22 · Loan release · `da33d43` · verified 2026-11-28 · pr/S22.md
 
 
 ## Escalated (human required)

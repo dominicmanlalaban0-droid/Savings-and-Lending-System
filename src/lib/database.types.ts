@@ -462,6 +462,15 @@ isOneToOne: false
               "id": string,"name": string
             }[]
                            },
+"payment_review_remarks":
+{ Args: { "p_remarks": string }; Returns: string
+                           },
+"pending_payment_confirmations_count":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"post_verified_contribution":
+{ Args: { "p_account_id": string,"p_actor": string,"p_amount_centavos": number,"p_description_note"?: string,"p_kind": Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no": string,"p_remarks": string,"p_txn_date": string }; Returns: string
+                           },
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
                            },
@@ -470,6 +479,9 @@ isOneToOne: false
                            },
 "reject_application":
 { Args: { "p_application_id": string,"p_remarks": string }; Returns: undefined
+                           },
+"reject_payment_submission":
+{ Args: { "p_remarks": string,"p_submission_id": string }; Returns: undefined
                            },
 "reject_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: undefined
@@ -482,6 +494,9 @@ isOneToOne: false
                            },
 "submit_contribution_payment":
 { Args: { "p_account_hint"?: string,"p_amount_centavos": number,"p_member_note"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_path"?: string,"p_reference_no"?: string }; Returns: string
+                           },
+"verify_payment_submission":
+{ Args: { "p_account_id": string,"p_remarks"?: string,"p_submission_id": string,"p_txn_date"?: string }; Returns: string
                            }
           }
           Enums: {

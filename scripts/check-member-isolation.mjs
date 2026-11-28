@@ -7,7 +7,8 @@
 // rows, gets no admin-only member notes, and cannot call admin-only RPCs.
 // S15: each member uploads a tiny receipt into the private payment-receipts bucket (own
 // folder); the other member can neither read, list, overwrite nor delete it, and sees none of
-// the other's payment submissions. (Uploads use fresh uuids; `db:reset` clears them.) An admin session
+// the other's payment submissions. (Uploads use fresh uuids; `db:reset` clears them.)
+// S16: members cannot verify/reject or read the pending count; the admin queue query works. An admin session
 // confirms the notes exist (so the member checks are not vacuous). Exits non-zero on failure.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
@@ -316,6 +317,34 @@ async function main() {
       code.error?.code === '42501',
       code.error?.code ?? `returned ${JSON.stringify(code.data)}`,
     )
+
+    // S16 · the verification queue is admin-only, even for the member's own submission.
+    const own = await me.client.from('contribution_payment_submissions').select('id').limit(1)
+    const ownId = own.data?.[0]?.id ?? randomUUID()
+    const verify = await me.client.rpc('verify_payment_submission', {
+      p_submission_id: ownId,
+      p_account_id: randomUUID(),
+    })
+    check(
+      `${who}: verify_payment_submission refused (own submission)`,
+      verify.error?.code === '42501',
+      verify.error?.code ?? `returned ${JSON.stringify(verify.data)}`,
+    )
+    const rejectSub = await me.client.rpc('reject_payment_submission', {
+      p_submission_id: ownId,
+      p_remarks: 'x',
+    })
+    check(
+      `${who}: reject_payment_submission refused`,
+      rejectSub.error?.code === '42501',
+      rejectSub.error?.code ?? 'no error',
+    )
+    const pendingCount = await me.client.rpc('pending_payment_confirmations_count')
+    check(
+      `${who}: pending_payment_confirmations_count refused`,
+      pendingCount.error?.code === '42501',
+      pendingCount.error?.code ?? `returned ${JSON.stringify(pendingCount.data)}`,
+    )
   }
 
   check(
@@ -371,6 +400,24 @@ async function main() {
       dl.error?.message,
     )
   }
+  // S16 · the admin queue query (members + hinted fund location embedded) and the live count.
+  const queue = await admin.client
+    .from('contribution_payment_submissions')
+    .select(
+      'id, status, amount_centavos::text, member:members(member_code, full_name), hint:financial_accounts(name)',
+    )
+  const pendingRows = (queue.data ?? []).filter((r) => r.status === 'pending').length
+  check(
+    'admin: verification queue embeds member and fund-location names',
+    !queue.error && queue.data.length > 0 && queue.data.every((r) => r.member?.member_code),
+    queue.error?.message ?? JSON.stringify(queue.data?.[0]),
+  )
+  const adminCount = await admin.client.rpc('pending_payment_confirmations_count')
+  check(
+    'admin: pending_payment_confirmations_count equals the pending rows',
+    !adminCount.error && adminCount.data === pendingRows,
+    adminCount.error?.message ?? `${adminCount.data} vs ${pendingRows}`,
+  )
   await admin.client.auth.signOut()
 
   console.log('# anon')

@@ -21,7 +21,9 @@ vi.mock('@/lib/supabase', () => {
     status: 'active',
   }
   const maybeSingle = async () => ({ data: { member_id: member.id, member }, error: null })
-  return { supabase: { from: () => ({ select: () => ({ maybeSingle }) }) } }
+  // /admin: the dashboard's pending payment confirmations count (S16).
+  const rpc = async () => ({ data: 0, error: null })
+  return { supabase: { from: () => ({ select: () => ({ maybeSingle }) }), rpc } }
 })
 
 beforeAll(() => {
@@ -82,6 +84,7 @@ describe('AppLayout', () => {
       'Members',
       'Applications',
       'Contributions',
+      'Payments',
       'Loans',
       'Finance',
       'Profit Sharing',

@@ -2,7 +2,13 @@ import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 import { PageHeader } from '@/app/pages'
 import { ChartCard, StatCard } from '@/components/ui/cards'
 import { centavos, formatPHP, sum, type Centavos } from '@/lib/money'
-import { ADMIN_KPI_DEFS, useAdminDashboard, type KpiKey } from './useAdminDashboard'
+import {
+  ADMIN_KPI_DEFS,
+  loadClient,
+  useAdminDashboard,
+  type GetClient,
+  type KpiKey,
+} from './useAdminDashboard'
 
 /** KPI groups, in spec M1 order. */
 const SECTIONS: readonly { title: string; keys: readonly KpiKey[] }[] = [
@@ -48,8 +54,8 @@ function tooltipPHP(value: unknown): string {
 
 const AXIS_TICK = { fill: 'var(--muted-foreground)', fontSize: 12 }
 
-export function AdminDashboardPage() {
-  const { data, isPending, isError } = useAdminDashboard()
+export function AdminDashboardPage({ getClient = loadClient }: { getClient?: GetClient }) {
+  const { data, isPending, isError } = useAdminDashboard(getClient)
   const kpis = data?.kpis
 
   return (
@@ -58,7 +64,7 @@ export function AdminDashboardPage() {
         title="Dashboard"
         description={
           data?.isPlaceholder
-            ? 'Sample figures for layout preview — live, verified totals are connected later.'
+            ? 'Sample figures for layout preview (except Pending Payment Confirmations, which is live) — verified totals are connected later.'
             : 'Key financial indicators for the organisation.'
         }
       />

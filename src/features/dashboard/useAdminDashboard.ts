@@ -1,10 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { fromPesos, sum, type Centavos } from '@/lib/money'
+import type { TypedSupabaseClient } from '@/lib/supabase'
 
 /**
- * Admin dashboard data (spec §4 M1). PLACEHOLDER values only — real, verified-only figures
- * are wired up in S30 by replacing `fetchAdminDashboard`. Money is always `Centavos`.
+ * Admin dashboard data (spec §4 M1). "Pending Payment Confirmations" is REAL since S16 (the
+ * admin-only `pending_payment_confirmations_count()` RPC); every other value is still a
+ * PLACEHOLDER until S30 wires up verified-only figures. Money is always `Centavos`.
  */
+
+export type GetClient = () => Promise<TypedSupabaseClient>
+
+/** The supabase client is loaded lazily so importing this module never requires env vars. */
+export const loadClient: GetClient = () => import('@/lib/supabase').then((m) => m.supabase)
 
 export type AdminKpis = {
   totalMembers: number
@@ -93,13 +100,32 @@ export function placeholderAdminDashboard(): AdminDashboardData {
   }
 }
 
-/** Placeholder fetcher; S30 swaps this for verified-only Supabase queries. */
-export async function fetchAdminDashboard(): Promise<AdminDashboardData> {
-  return placeholderAdminDashboard()
+/** Real count of payment confirmations awaiting review (admin-only RPC). */
+export async function fetchPendingPaymentConfirmations(
+  client: TypedSupabaseClient,
+): Promise<number> {
+  const { data, error } = await client.rpc('pending_payment_confirmations_count')
+  if (error) throw new Error(error.message)
+  if (typeof data !== 'number' || !Number.isSafeInteger(data) || data < 0) {
+    throw new RangeError(`Invalid pending confirmations count: ${String(data)}`)
+  }
+  return data
+}
+
+/** Placeholder figures plus the real pending-confirmations count; S30 replaces the rest. */
+export async function fetchAdminDashboard(
+  client: TypedSupabaseClient,
+): Promise<AdminDashboardData> {
+  const base = placeholderAdminDashboard()
+  const pendingPaymentConfirmations = await fetchPendingPaymentConfirmations(client)
+  return { ...base, kpis: { ...base.kpis, pendingPaymentConfirmations } }
 }
 
 export const adminDashboardQueryKey = ['admin-dashboard'] as const
 
-export function useAdminDashboard() {
-  return useQuery({ queryKey: adminDashboardQueryKey, queryFn: fetchAdminDashboard })
+export function useAdminDashboard(getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: adminDashboardQueryKey,
+    queryFn: async () => fetchAdminDashboard(await getClient()),
+  })
 }

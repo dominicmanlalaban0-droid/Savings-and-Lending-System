@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/app/auth/auth-context'
+import { contributionsQueryKey } from '@/features/contributions/contributions'
+import { adminDashboardQueryKey } from '@/features/dashboard/useAdminDashboard'
 import {
   fetchFundLocations,
   fetchMySubmissions,
@@ -12,6 +14,14 @@ import {
   type GetClient,
   type SubmitPaymentValues,
 } from './payments'
+import {
+  fetchVerificationQueue,
+  rejectSubmission,
+  verificationQueueQueryKey,
+  verifySubmission,
+  type RejectArgs,
+  type VerifyArgs,
+} from './verification'
 
 function useUserId(): string {
   const { session } = useAuth()
@@ -54,5 +64,45 @@ export function useSubmitPayment(getClient: GetClient = loadClient) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: mySubmissionsQueryKey(userId) })
     },
+  })
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Admin verification queue (S16)                                                                  */
+/* ---------------------------------------------------------------------------------------------- */
+
+/** Every submission (admin-only by RLS); the status filter is applied client-side. */
+export function useVerificationQueue(getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: verificationQueueQueryKey,
+    queryFn: async () => fetchVerificationQueue(await getClient()),
+  })
+}
+
+/** After a decision: refresh the queue, contribution lists and the dashboard's pending count. */
+function useInvalidateAfterReview() {
+  const queryClient = useQueryClient()
+  return async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: verificationQueueQueryKey }),
+      queryClient.invalidateQueries({ queryKey: contributionsQueryKey }),
+      queryClient.invalidateQueries({ queryKey: adminDashboardQueryKey }),
+    ])
+  }
+}
+
+export function useVerifySubmission(getClient: GetClient = loadClient) {
+  const invalidate = useInvalidateAfterReview()
+  return useMutation({
+    mutationFn: async (args: VerifyArgs) => verifySubmission(await getClient(), args),
+    onSettled: invalidate,
+  })
+}
+
+export function useRejectSubmission(getClient: GetClient = loadClient) {
+  const invalidate = useInvalidateAfterReview()
+  return useMutation({
+    mutationFn: async (args: RejectArgs) => rejectSubmission(await getClient(), args),
+    onSettled: invalidate,
   })
 }

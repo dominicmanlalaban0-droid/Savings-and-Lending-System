@@ -8,6 +8,7 @@ import { MemberProfilePage } from '@/features/members/MemberProfilePage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { NewPaymentPage } from '@/features/payments/NewPaymentPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
+import { VerificationQueuePage } from '@/features/payments/VerificationQueuePage'
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
 import { MyProfilePage } from '@/features/portal/MyProfilePage'
 import { PortalDashboardPage } from '@/features/portal/PortalDashboardPage'
@@ -46,6 +47,7 @@ export function AppRoutes() {
             <Route path="members/:id" element={<MemberProfilePage />} />
             <Route path="applications" element={<ApplicationsPage />} />
             <Route path="contributions" element={<ContributionsPage />} />
+            <Route path="payments" element={<VerificationQueuePage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />

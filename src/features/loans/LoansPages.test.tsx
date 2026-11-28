@@ -9,12 +9,7 @@ import { ApplyLoanPage } from './ApplyLoanPage'
 import { LOAN_LOAD_FAILED, LoanReviewPage } from './LoanReviewPage'
 import { LOANS_LOAD_FAILED, LoansPage } from './LoansPage'
 import { MY_LOANS_LOAD_FAILED, MyLoansPage } from './MyLoansPage'
-import {
-  INTEREST_METHOD_LABEL,
-  LOAN_DETAIL_COLUMNS,
-  PENDING_LOAN_NOTE,
-  type LoanDetailRow,
-} from './loans'
+import { LOAN_DETAIL_COLUMNS, PENDING_LOAN_NOTE, type LoanDetailRow } from './loans'
 import {
   SECOND_ADMIN_REQUIRED,
   SELF_APPROVED_LABEL,
@@ -85,6 +80,8 @@ const ROWS: LoanDetailRow[] = [
   },
 ]
 
+const EMPTY = { data: [], error: null }
+
 function fakeClient(opts: { listError?: boolean; rpcError?: { message: string } } = {}) {
   const order = vi.fn(async () =>
     opts.listError ? { data: null, error: { message: 'boom' } } : { data: ROWS, error: null },
@@ -102,6 +99,7 @@ function fakeClient(opts: { listError?: boolean; rpcError?: { message: string } 
   const from = vi.fn((table: string) => {
     if (table === 'loan_details') return { select }
     if (table === 'members') return { select: membersSelect }
+    if (table === 'loan_balances') return { select: () => ({ order: async () => EMPTY }) }
     throw new Error(`unexpected table ${table}`)
   })
   const rpc = vi.fn(async (fn: string, args?: unknown) => {
@@ -234,14 +232,14 @@ describe('ApplyLoanPage', () => {
 })
 
 describe('LoansPage (admin)', () => {
-  it('lists all loans with borrower, source, interest method and a status filter', async () => {
+  it('lists all loans with borrower, principal (requested until approved), rate and a status filter', async () => {
     renderAt('/admin/loans')
     expect(await screen.findByText('LN-000001')).toBeInTheDocument()
     const ana = rowOf('LN-000001')
     expect(within(ana).getByText('Fake Ana')).toBeInTheDocument()
-    expect(within(ana).getByText('Member')).toBeInTheDocument()
-    expect(within(ana).getByText(INTEREST_METHOD_LABEL)).toBeInTheDocument()
-    expect(within(rowOf('LN-000002')).getByText('Admin')).toBeInTheDocument()
+    expect(within(ana).getByText('requested')).toBeInTheDocument()
+    expect(ana.textContent).toContain('25,000.50')
+    expect(rowOf('LN-000003').textContent).toContain('5%')
 
     fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'rejected' } })
     expect(screen.queryByText('LN-000001')).not.toBeInTheDocument()
@@ -302,7 +300,7 @@ describe('LoansPage (admin) · S21', () => {
     await screen.findByText('LN-000001')
     expect(
       within(rowOf('LN-000001')).getByRole('link', { name: 'Review LN-000001' }),
-    ).toHaveAttribute('href', '/admin/loans/l1/review')
+    ).toHaveAttribute('href', '/admin/loans/l1')
     expect(within(rowOf('LN-000002')).queryByRole('link', { name: /review/i })).toBeNull()
     expect(within(rowOf('LN-000003')).getByText(SELF_APPROVED_LABEL)).toBeInTheDocument()
     expect(within(rowOf('LN-000001')).queryByText(SELF_APPROVED_LABEL)).toBeNull()
@@ -344,6 +342,13 @@ function reviewClient(
   const from = vi.fn((table: string) => {
     if (table === 'loan_details') return { select }
     if (table === 'system_settings') return { select: () => ({ single: settingsSingle }) }
+    // S26 detail page: activity history (audit log + overdue evaluations).
+    if (table === 'audit_logs') {
+      return { select: () => ({ eq: () => ({ eq: () => ({ order: async () => EMPTY }) }) }) }
+    }
+    if (table === 'loan_overdue_evaluations') {
+      return { select: () => ({ eq: () => ({ order: async () => EMPTY }) }) }
+    }
     throw new Error(`unexpected table ${table}`)
   })
   const rpc = vi.fn(async (fn: string, args?: unknown) => {
@@ -385,7 +390,7 @@ const input = (label: string) => screen.getByLabelText(label) as HTMLInputElemen
 describe('LoanReviewPage', () => {
   it('shows the application, defaults (requested amount/term, settings rate) and a preview', async () => {
     const fake = renderReview()
-    expect(await screen.findByText('M-000001 · Fake Ana')).toBeInTheDocument()
+    expect(await screen.findByTestId('loan-overview')).toBeInTheDocument()
     expect(fake.eq).toHaveBeenCalledWith('id', 'l1')
     expect(fake.rpc).toHaveBeenCalledWith('is_self_loan', { p_loan_id: 'l1' })
     expect(screen.getByText('Fake capital')).toBeInTheDocument()
@@ -409,7 +414,7 @@ describe('LoanReviewPage', () => {
 
   it('approves through a ConfirmDialog with integer centavos and the exact rate string', async () => {
     const fake = renderReview()
-    await screen.findByText('M-000001 · Fake Ana')
+    await screen.findByTestId('loan-overview')
     fireEvent.change(input('Approved principal (PHP)'), { target: { value: '20,000.00' } })
     fireEvent.change(input('Monthly interest rate (%)'), { target: { value: '3.5' } })
     fireEvent.change(input('Reminder term (months)'), { target: { value: '9' } })
@@ -430,7 +435,7 @@ describe('LoanReviewPage', () => {
 
   it('validates before opening the dialog', async () => {
     const fake = renderReview()
-    await screen.findByText('M-000001 · Fake Ana')
+    await screen.findByTestId('loan-overview')
     fireEvent.change(input('Approved principal (PHP)'), { target: { value: '0' } })
     fireEvent.change(input('Monthly interest rate (%)'), { target: { value: '100' } })
     fireEvent.change(input('Reminder term (months)'), { target: { value: '121' } })
@@ -444,7 +449,7 @@ describe('LoanReviewPage', () => {
 
   it('keeps the dialog open with the database error', async () => {
     renderReview(reviewClient({ rpcError: { message: 'loan LN-000001 is approved' } }))
-    await screen.findByText('M-000001 · Fake Ana')
+    await screen.findByTestId('loan-overview')
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve loan' }))
@@ -453,7 +458,7 @@ describe('LoanReviewPage', () => {
 
   it('rejects with required remarks', async () => {
     const fake = renderReview()
-    await screen.findByText('M-000001 · Fake Ana')
+    await screen.findByTestId('loan-overview')
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reject loan' }))
@@ -472,7 +477,7 @@ describe('LoanReviewPage', () => {
 
   it('warns prominently on a self loan, in the page and in the dialogs (D18)', async () => {
     renderReview(reviewClient({ isSelf: true }))
-    await screen.findByText('M-000001 · Fake Ana')
+    await screen.findByTestId('loan-overview')
     expect(screen.getByRole('alert')).toHaveTextContent(SELF_APPROVED_LABEL)
     expect(screen.getByRole('alert')).toHaveTextContent(SELF_LOAN_WARNING)
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
@@ -489,7 +494,7 @@ describe('LoanReviewPage', () => {
 
   it('blocks review of a self loan when a second admin is required (D18 setting)', async () => {
     renderReview(reviewClient({ isSelf: true, requireSecond: true }))
-    await screen.findByText('M-000001 · Fake Ana')
+    await screen.findByTestId('loan-overview')
     expect(screen.getByRole('alert')).toHaveTextContent(SECOND_ADMIN_REQUIRED)
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled()
@@ -497,7 +502,7 @@ describe('LoanReviewPage', () => {
 
   it('does not block other admins when the setting is on', async () => {
     renderReview(reviewClient({ isSelf: false, requireSecond: true }))
-    await screen.findByText('M-000001 · Fake Ana')
+    await screen.findByTestId('loan-overview')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
   })

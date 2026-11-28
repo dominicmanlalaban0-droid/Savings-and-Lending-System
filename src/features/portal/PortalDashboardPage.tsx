@@ -5,11 +5,15 @@ import { formatDateJoined, loadClient, type GetClient } from '@/features/members
 import { formatExactPHP, ZERO_TOTALS, type TotalsFigures } from '@/features/contributions/summaries'
 import { formatPHP } from '@/lib/money'
 import { ZERO_LOAN_TOTALS, type MyLoanTotals } from '@/features/loans/balances'
+import { useMyPaymentDues } from '@/features/loans/hooks'
+import { NEXT_PAYMENT_LOAD_FAILED, type NextPaymentDue } from '@/features/loans/views'
+import { todayInManila, type ISODate } from '@/lib/dates'
 import { useMyContributionTotals, useMyLoanTotals, useMyMember } from './hooks'
 import {
   CONTRIBUTIONS_NOTE,
   LOAN_TOTALS_NOTE,
-  LOANS_NOTE,
+  NEXT_PAYMENT_CARD_NOTE,
+  NEXT_PAYMENT_NONE,
   MY_LOAN_TOTALS_LOAD_FAILED,
   MY_MEMBER_LOAD_FAILED,
   MY_MEMBER_NOT_LINKED,
@@ -52,16 +56,32 @@ function Greeting({ getClient }: { getClient: GetClient }) {
   )
 }
 
+/** "Next Payment Due" card text: the most urgent due of the member's open loans (S26). */
+function nextPaymentCard(due: NextPaymentDue | null): { value: string; hint: string } {
+  if (!due) return { value: NEXT_PAYMENT_NONE, hint: NEXT_PAYMENT_CARD_NOTE }
+  const amount = due.amount === null ? 'amount unavailable' : formatPHP(due.amount)
+  return {
+    value: due.kind === 'overdue' ? 'Now (overdue)' : formatDateJoined(due.date),
+    hint: `${amount} · ${due.code} · ${due.description}`,
+  }
+}
+
 export function PortalDashboardPage({
   getClient = loadClient,
   summary = PLACEHOLDER_PORTAL_SUMMARY,
+  today,
 }: {
   getClient?: GetClient
-  /** Next payment / transactions are placeholders until S26 / S33. */
+  /** Recent transactions are a placeholder until S33. */
   summary?: PortalSummary
+  /** Asia/Manila calendar date; injectable for deterministic tests. */
+  today?: ISODate
 }) {
   const s = summary
-  const next = s.nextPaymentDue
+  const dues = useMyPaymentDues(getClient, today ?? todayInManila())
+  const next = dues.isError
+    ? { value: '—', hint: NEXT_PAYMENT_CARD_NOTE }
+    : nextPaymentCard(dues.next)
   // Real verified-only figures (S17); pending submissions never reach this view.
   const totals = useMyContributionTotals(getClient)
   const money = (pick: (t: TotalsFigures) => bigint) =>
@@ -88,6 +108,11 @@ export function PortalDashboardPage({
         {totals.isError ? (
           <p role="alert" className="text-sm text-danger">
             {MY_TOTALS_LOAD_FAILED}
+          </p>
+        ) : null}
+        {dues.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            {NEXT_PAYMENT_LOAD_FAILED}
           </p>
         ) : null}
         {loanTotals.isError ? (
@@ -128,8 +153,9 @@ export function PortalDashboardPage({
           />
           <StatCard
             label="Next Payment Due"
-            value={next ? formatDateJoined(next.date) : 'None'}
-            hint={next ? `${formatPHP(next.amount)} · ${LOANS_NOTE}` : LOANS_NOTE}
+            value={next.value}
+            hint={next.hint}
+            loading={dues.isPending}
           />
         </div>
       </section>

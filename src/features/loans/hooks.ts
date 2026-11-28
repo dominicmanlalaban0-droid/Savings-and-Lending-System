@@ -16,6 +16,14 @@ import {
   type GetClient,
   type LoanRequestValues,
 } from './loans'
+import type { ISODate } from '@/lib/dates'
+import {
+  allLoanBalancesQueryKey,
+  fetchAllLoanBalances,
+  fetchMyPaymentDues,
+  myPaymentDuesQueryKey,
+  pickNextPaymentDue,
+} from './views'
 
 function useUserId(): string {
   const { session } = useAuth()
@@ -83,4 +91,26 @@ export function useRunOverdueCheck(getClient: GetClient = loadClient) {
       await queryClient.invalidateQueries({ queryKey: adminLoansQueryKey })
     },
   })
+}
+
+/** S26 · every released loan's balances for the admin list (admin RLS). */
+export function useAllLoanBalances(getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: allLoanBalancesQueryKey,
+    queryFn: async () => fetchAllLoanBalances(await getClient()),
+  })
+}
+
+/**
+ * S26 · the caller's own open loans' next payment due (RLS-isolated; quotes from the server).
+ * `next` is the most urgent one (overdue first, then the earliest date).
+ */
+export function useMyPaymentDues(getClient: GetClient, today: ISODate) {
+  const userId = useUserId()
+  const query = useQuery({
+    queryKey: myPaymentDuesQueryKey(userId, today),
+    queryFn: async () => fetchMyPaymentDues(await getClient(), today),
+    enabled: userId !== '',
+  })
+  return { ...query, next: query.data ? pickNextPaymentDue(query.data) : null }
 }

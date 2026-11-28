@@ -194,6 +194,13 @@ function fakeClient(
     if (table === 'loan_repayment_submissions') {
       return { select: () => ({ eq: submissionsEq, order: order(submissions) }) }
     }
+    // S26 detail page: overdue evaluations (reminder status, history) and the audit trail.
+    if (table === 'loan_overdue_evaluations') {
+      return { select: () => ({ eq: () => ({ order: order([]) }) }) }
+    }
+    if (table === 'audit_logs') {
+      return { select: () => ({ eq: () => ({ eq: () => ({ order: order([]) }) }) }) }
+    }
     throw new Error(`unexpected table ${table}`)
   })
   const rpcAsync = async (fn: string, args?: unknown) => {
@@ -713,12 +720,11 @@ describe('balances panel & statement (S24)', () => {
     expect(screen.queryByTestId('loan-balances')).not.toBeInTheDocument()
   })
 
-  it('my loans: released loans that are no longer payable link to their statement', async () => {
+  it('my loans: released loans that are no longer payable link to their details & statement', async () => {
     renderAt('/portal/loans', fakeClient({ loan: { ...LOAN, status: 'fully_paid' } }), 'member')
-    expect(await screen.findByRole('link', { name: 'Statement LN-000001' })).toHaveAttribute(
-      'href',
-      '/portal/loans/l1/pay',
-    )
+    const link = await screen.findByRole('link', { name: 'View LN-000001' })
+    expect(link).toHaveAttribute('href', '/portal/loans/l1')
+    expect(link).toHaveTextContent('Details & statement')
     expect(screen.queryByRole('link', { name: 'Pay LN-000001' })).not.toBeInTheDocument()
   })
 })

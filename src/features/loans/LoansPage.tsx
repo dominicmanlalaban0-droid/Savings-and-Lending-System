@@ -9,23 +9,24 @@ import { Card } from '@/components/ui/cards'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { FormModal } from '@/components/ui/dialogs'
 import { statusLabel } from '@/components/ui/status-badge'
-import { formatPHP } from '@/lib/money'
+import { formatPHP, type Centavos } from '@/lib/money'
 import { Field, LoanRequestFields } from './ApplyLoanPage'
 import {
   useActiveMembers,
   useAdminCreateLoanApplication,
   useAdminLoans,
+  useAllLoanBalances,
   useRunOverdueCheck,
 } from './hooks'
-import { SelfApprovedBadge } from './LoanReviewPage'
+import { SelfApprovedBadge } from './LoanDetailSections'
 import { LoanStatusCell } from './MyLoansPage'
+import { SelfReleasedBadge } from './ReleaseLoanSection'
+import { formatRate, LIST_BALANCES_LOAD_FAILED } from './views'
 import {
   adminLoanRequestSchema,
   EMPTY_LOAN_REQUEST,
   filterLoans,
   formatSubmittedAt,
-  formatTerm,
-  INTEREST_METHOD_LABEL,
   LOAN_FILTERS,
   loadClient,
   overdueRunSummary,
@@ -103,11 +104,16 @@ function NewApplicationModal({
   )
 }
 
-/** Admin list of every loan application / loan (S20); review via /admin/loans/:id/review (S21). */
+/**
+ * Admin list of every loan application / loan (S20, S26): principal, rate, status (Overdue
+ * reason, D18 self flags), loan date, outstanding principal and posted-unpaid interest (from
+ * `loan_balances`, verified repayments only) and next reminder. Detail at /admin/loans/:id.
+ */
 export function LoansPage({ getClient = loadClient }: { getClient?: GetClient }) {
   const [filter, setFilter] = useState<LoanFilter>('all')
   const [creating, setCreating] = useState(false)
   const loans = useAdminLoans(getClient)
+  const balances = useAllLoanBalances(getClient)
   const rows = useMemo(() => filterLoans(loans.data ?? [], filter), [loans.data, filter])
   const overdueCount = useMemo(
     () => (loans.data ?? []).filter((l) => l.status === 'overdue').length,
@@ -115,46 +121,39 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
   )
   const runOverdue = useRunOverdueCheck(getClient)
 
+  const balanceOf = (l: Loan) => balances.data?.get(l.id) ?? null
+  const money = (c: Centavos | null | undefined) =>
+    c === null || c === undefined ? '—' : formatPHP(c)
+
   const columns: DataTableColumn<Loan>[] = [
     { id: 'code', header: 'Loan ID', accessor: (l) => l.code, sortable: true },
     { id: 'member_code', header: 'Member ID', accessor: (l) => l.memberCode, sortable: true },
     { id: 'borrower', header: 'Borrower', accessor: (l) => l.borrowerName, sortable: true },
     {
-      id: 'amount',
-      header: 'Amount requested',
-      accessor: (l) => l.requestedAmount,
-      cell: (l) => formatPHP(l.requestedAmount),
+      id: 'principal',
+      header: 'Principal',
+      accessor: (l) => l.principal ?? l.requestedAmount,
+      cell: (l) =>
+        l.principal !== null ? (
+          formatPHP(l.principal)
+        ) : (
+          <span>
+            {formatPHP(l.requestedAmount)}
+            <span className="block text-xs text-muted-foreground">requested</span>
+          </span>
+        ),
       sortable: true,
       searchable: false,
       align: 'right',
     },
     {
-      id: 'term',
-      header: 'Term',
-      accessor: (l) => l.requestedTermMonths,
-      cell: (l) => formatTerm(l.requestedTermMonths),
-      searchable: false,
-    },
-    { id: 'purpose', header: 'Purpose', accessor: (l) => l.purpose },
-    {
-      id: 'submitted',
-      header: 'Applied on',
-      accessor: (l) => l.submittedAt,
-      cell: (l) => formatSubmittedAt(l.submittedAt),
+      id: 'rate',
+      header: 'Rate / month',
+      accessor: (l) => l.monthlyRatePercent,
+      cell: (l) => (l.monthlyRatePercent === null ? '—' : `${formatRate(l.monthlyRatePercent)}%`),
       sortable: true,
       searchable: false,
-    },
-    {
-      id: 'source',
-      header: 'Entered by',
-      accessor: (l) => (l.submittedByAdmin ? 'Admin' : 'Member'),
-      searchable: false,
-    },
-    {
-      id: 'interest',
-      header: 'Interest method',
-      accessor: () => INTEREST_METHOD_LABEL,
-      searchable: false,
+      align: 'right',
     },
     {
       id: 'status',
@@ -164,11 +163,55 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
         <div className="flex flex-col items-start gap-1">
           <LoanStatusCell loan={l} />
           {l.selfApproved ? <SelfApprovedBadge status={l.status} /> : null}
+          {l.selfReleased ? <SelfReleasedBadge /> : null}
         </div>
       ),
       sortable: true,
       searchable: false,
     },
+    {
+      id: 'loan_date',
+      header: 'Loan date',
+      accessor: (l) => l.loanDate,
+      cell: (l) => l.loanDate ?? '—',
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'outstanding',
+      header: 'Outstanding principal',
+      accessor: (l) => balanceOf(l)?.principalOutstanding,
+      cell: (l) => money(balanceOf(l)?.principalOutstanding),
+      sortable: true,
+      searchable: false,
+      align: 'right',
+    },
+    {
+      id: 'unpaid_interest',
+      header: 'Unpaid interest (posted)',
+      accessor: (l) => balanceOf(l)?.unpaidInterestPosted,
+      cell: (l) => money(balanceOf(l)?.unpaidInterestPosted),
+      sortable: true,
+      searchable: false,
+      align: 'right',
+    },
+    {
+      id: 'next_reminder',
+      header: 'Next reminder',
+      accessor: (l) => l.nextReminderDate,
+      cell: (l) => l.nextReminderDate ?? '—',
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'submitted',
+      header: 'Applied on',
+      accessor: (l) => l.submittedAt,
+      cell: (l) => formatSubmittedAt(l.submittedAt),
+      sortable: true,
+      searchable: false,
+    },
+    { id: 'purpose', header: 'Purpose', accessor: (l) => l.purpose },
     {
       id: 'actions',
       header: 'Actions',
@@ -176,13 +219,13 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
       cell: (l) =>
         l.status === 'pending' ? (
           <Button variant="outline" size="sm" asChild>
-            <Link to={`/admin/loans/${l.id}/review`} aria-label={`Review ${l.code}`}>
+            <Link to={`/admin/loans/${l.id}`} aria-label={`Review ${l.code}`}>
               Review
             </Link>
           </Button>
         ) : (
           <Link
-            to={`/admin/loans/${l.id}/review`}
+            to={`/admin/loans/${l.id}`}
             className="text-sm underline underline-offset-2"
             aria-label={`View ${l.code}`}
           >
@@ -229,6 +272,11 @@ export function LoansPage({ getClient = loadClient }: { getClient?: GetClient })
         {loans.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {LOANS_LOAD_FAILED}
+          </p>
+        ) : null}
+        {balances.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {LIST_BALANCES_LOAD_FAILED}
           </p>
         ) : null}
         <DataTable

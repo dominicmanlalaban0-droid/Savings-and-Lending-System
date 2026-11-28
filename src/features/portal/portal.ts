@@ -61,21 +61,21 @@ export type RecentTransaction = {
   amount: Centavos
 }
 
-export type NextPaymentDue = { date: ISODate; amount: Centavos }
-
 /**
  * Spec §5 member dashboard figures that are still placeholders. Total Contributions and Total
  * Savings are real since S17 (`member_contribution_totals`, verified only); Active Loans,
  * Outstanding Principal and Outstanding Interest are real since S24 (`loan_balances` +
- * `loan_quote()`, verified repayments only).
+ * `loan_quote()`, verified repayments only); Next Payment Due is real since S26
+ * (`loan_details` reminders + `loan_quote()`).
  */
 export type PortalSummary = {
-  nextPaymentDue: NextPaymentDue | null
   recentTransactions: readonly RecentTransaction[]
 }
 
 export const CONTRIBUTIONS_NOTE = 'Verified only — pending payments are not counted'
-export const LOANS_NOTE = 'Available after the loans module'
+export const NEXT_PAYMENT_CARD_NOTE =
+  'Open loans · next reminder date and the interest needed to be current by then'
+export const NEXT_PAYMENT_NONE = 'None'
 export const LOAN_TOTALS_NOTE =
   'Active, partially paid and overdue loans · interest due as of today · verified payments only'
 export const MY_LOAN_TOTALS_LOAD_FAILED = 'Your loan balances could not be loaded.'
@@ -90,11 +90,9 @@ export const myContributionsQueryKey = (userId: string) =>
   ['portal', 'my-contributions', userId] as const
 
 /**
- * PLACEHOLDER: Next Payment Due arrives with S26 (reminder schedule) and Recent Transactions
- * with S33. Nothing here is read from the database.
+ * PLACEHOLDER: Recent Transactions arrive with S33. Nothing here is read from the database.
  */
 export const PLACEHOLDER_PORTAL_SUMMARY: PortalSummary = {
-  nextPaymentDue: null,
   recentTransactions: [],
 }
 

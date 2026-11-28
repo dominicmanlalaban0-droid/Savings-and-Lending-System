@@ -61,6 +61,7 @@ export function StatusBadge({
   status,
   tone,
   tooltip,
+  label,
   className,
 }: {
   status: string
@@ -68,6 +69,8 @@ export function StatusBadge({
   tone?: StatusTone
   /** Reason shown on hover (e.g. why a loan is Overdue); also exposed as the accessible description. */
   tooltip?: string
+  /** Display text instead of the title-cased status (e.g. a sentence with an amount). */
+  label?: string
   className?: string
 }) {
   const resolved = tone ?? statusTone(status)
@@ -83,7 +86,7 @@ export function StatusBadge({
       )}
     >
       <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-      {statusLabel(status)}
+      {label ?? statusLabel(status)}
     </span>
   )
 }

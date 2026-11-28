@@ -23,6 +23,8 @@ import {
   type LoanBalanceRow,
   type LoanQuoteRow,
 } from '@/features/loans/balances'
+import type { LoanDetailRow } from '@/features/loans/loans'
+import { NEXT_PAYMENT_LOAD_FAILED } from '@/features/loans/views'
 import { MyContributionsPage, PENDING_LABEL } from './MyContributionsPage'
 import { MyProfilePage } from './MyProfilePage'
 import { PortalDashboardPage } from './PortalDashboardPage'
@@ -30,7 +32,7 @@ import {
   CONTRIBUTIONS_NOTE,
   fetchMyMember,
   LOAN_TOTALS_NOTE,
-  LOANS_NOTE,
+  NEXT_PAYMENT_CARD_NOTE,
   MY_LOAN_TOTALS_LOAD_FAILED,
   MY_MEMBER_COLUMNS,
   MY_MEMBER_LOAD_FAILED,
@@ -213,6 +215,9 @@ function fakePortalClient(
     submissions?: SubmissionRow[]
     loanBalances?: LoanBalanceRow[]
     loanBalancesError?: { message: string } | null
+    /** S26: own loans (loan_details) for the Next Payment Due card. */
+    loanDetails?: LoanDetailRow[]
+    loanDetailsError?: { message: string } | null
   } = {},
 ) {
   const row = opts.row === undefined ? { member_id: ME.id, member: ME } : opts.row
@@ -244,13 +249,22 @@ function fakePortalClient(
       : { data: opts.loanBalances ?? [], error: null },
   )
   const balancesSelect = vi.fn(() => ({ in: balancesIn, eq, filter, match }))
-  const rpc = vi.fn((_fn: string, args: { p_loan_id: string }) => ({
-    select: async () => ({ data: [QUOTES[args.p_loan_id]], error: null }),
+  const rpc = vi.fn((_fn: string, args: { p_loan_id: string; p_as_of?: string }) => ({
+    select: async () => ({
+      data: [{ ...QUOTES[args.p_loan_id], ...(args.p_as_of ? { as_of: args.p_as_of } : {}) }],
+      error: null,
+    }),
   }))
+  const detailsOrder = vi.fn(async () =>
+    opts.loanDetailsError
+      ? { data: null, error: opts.loanDetailsError }
+      : { data: opts.loanDetails ?? [], error: null },
+  )
   const update = vi.fn()
   const del = vi.fn()
   const from = vi.fn((table: string) => {
     if (table === 'loan_balances') return { select: balancesSelect }
+    if (table === 'loan_details') return { select: () => ({ order: detailsOrder }) }
     if (table === 'member_contribution_totals') return { select: totalsSelect }
     if (table === 'contribution_details') return { select: detailsSelect }
     if (table === 'contribution_payment_submissions') return { select: submissionsSelect }
@@ -380,8 +394,8 @@ describe('PortalDashboardPage', () => {
     }
     expect(within(card('Outstanding Principal')).getByText('₱0.00')).toBeInTheDocument()
     expect(within(card('Outstanding Interest')).getByText('₱0.00')).toBeInTheDocument()
-    expect(within(card('Next Payment Due')).getByText('None')).toBeInTheDocument()
-    expect(within(card('Next Payment Due')).getByText(LOANS_NOTE)).toBeInTheDocument()
+    expect(await within(card('Next Payment Due')).findByText('None')).toBeInTheDocument()
+    expect(within(card('Next Payment Due')).getByText(NEXT_PAYMENT_CARD_NOTE)).toBeInTheDocument()
 
     expect(screen.getByRole('heading', { name: 'Recent Transactions' })).toBeInTheDocument()
     expect(screen.getByText(TRANSACTIONS_NOTE)).toBeInTheDocument()
@@ -421,8 +435,8 @@ describe('PortalDashboardPage', () => {
     expect(within(card('Total Savings')).getByText('—')).toBeInTheDocument()
   })
 
-  it('placeholder summary is empty (next payment / transactions arrive with S26/S33)', () => {
-    expect(PLACEHOLDER_PORTAL_SUMMARY).toEqual({ nextPaymentDue: null, recentTransactions: [] })
+  it('placeholder summary is empty (transactions arrive with S33)', () => {
+    expect(PLACEHOLDER_PORTAL_SUMMARY).toEqual({ recentTransactions: [] })
   })
 
   it('loan cards are real (S24): own open loans, remaining principal, interest due today', async () => {
@@ -463,17 +477,12 @@ describe('PortalDashboardPage', () => {
 
   it('formats typed Centavos / ISO date figures when a summary is supplied', async () => {
     const summary: PortalSummary = {
-      nextPaymentDue: { date: '2026-12-05', amount: centavos(2_500_00) },
       recentTransactions: [
         { id: 't1', date: '2026-11-20', description: 'Contribution', amount: centavos(500_00) },
       ],
     }
     const fake = fakePortalClient()
     renderWith(<PortalDashboardPage getClient={async () => fake.client} summary={summary} />)
-    expect(within(card('Next Payment Due')).getByText('Dec 5, 2026')).toBeInTheDocument()
-    expect(
-      within(card('Next Payment Due')).getByText(`₱2,500.00 · ${LOANS_NOTE}`),
-    ).toBeInTheDocument()
     const list = screen.getByRole('list', { name: 'Recent transactions list' })
     expect(within(list).getByText('Contribution')).toBeInTheDocument()
     expect(within(list).getByText('₱500.00')).toBeInTheDocument()
@@ -491,6 +500,86 @@ describe('PortalDashboardPage', () => {
     const fake = fakePortalClient({ error: { message: 'boom' } })
     renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
     expect(await screen.findByText(MY_MEMBER_LOAD_FAILED)).toBeInTheDocument()
+  })
+})
+
+/* ---------------------------------------------------------------------------------------------- */
+/* S26 · Next Payment Due card                                                                     */
+/* ---------------------------------------------------------------------------------------------- */
+
+const OWN_LOAN: LoanDetailRow = {
+  id: 'l-1',
+  loan_code: 'LN-000001',
+  application_code: 'LA-000001',
+  member_id: ME.id,
+  member_code: ME.member_code,
+  borrower_name: ME.full_name,
+  status: 'partially_paid',
+  requested_amount_centavos: '1000000',
+  requested_term_months: 3,
+  purpose: 'Fake capital',
+  submitted_by_admin: false,
+  submitted_at: '2026-01-10T01:00:00Z',
+  principal_centavos: '1000000',
+  monthly_rate_percent: '5.0000',
+  interest_method: 'daily_outstanding',
+  term_months: 3,
+  loan_date: '2026-01-15',
+  due_date: '2026-04-15',
+  review_remarks: null,
+  day_count_convention: 'actual_days_in_month',
+  self_approved: false,
+  self_released: false,
+  next_reminder_date: '2026-03-15',
+}
+
+describe('PortalDashboardPage · Next Payment Due (S26)', () => {
+  it('is real: next reminder date ≥ today with the interest needed to be current (server quote)', async () => {
+    const fake = fakePortalClient({ loanDetails: [OWN_LOAN] })
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} today="2026-03-01" />)
+    expect(await within(card('Next Payment Due')).findByText('Mar 15, 2026')).toBeInTheDocument()
+    // Quote l-1 as of the reminder date: unpaid interest total ₱213.11 (never paid interest).
+    expect(
+      within(card('Next Payment Due')).getByText(/₱213\.11 · LN-000001 · Interest needed/),
+    ).toBeInTheDocument()
+    expect(fake.rpc).toHaveBeenCalledWith('loan_quote', { p_loan_id: 'l-1', p_as_of: '2026-03-15' })
+  })
+
+  it('an overdue loan is due now, with the D19 shortfall', async () => {
+    const overdue: LoanDetailRow = {
+      ...OWN_LOAN,
+      status: 'overdue',
+      overdue_reason: 'missed_reminder',
+      overdue_reminder_no: 1,
+      overdue_reminder_due_date: '2026-02-15',
+      overdue_grace_ends_on: '2026-02-20',
+      overdue_interest_shortfall_centavos: '32419',
+      overdue_balance_centavos: '1032419',
+      overdue_evaluated_on: '2026-02-21',
+    }
+    const fake = fakePortalClient({ loanDetails: [{ ...OWN_LOAN, id: 'l-2' }, overdue] })
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} today="2026-03-01" />)
+    expect(await within(card('Next Payment Due')).findByText('Now (overdue)')).toBeInTheDocument()
+    expect(within(card('Next Payment Due')).getByText(/₱324\.19 · LN-000001/)).toBeInTheDocument()
+  })
+
+  it('"None" when no loan is open (fully paid / pending)', async () => {
+    const fake = fakePortalClient({
+      loanDetails: [
+        { ...OWN_LOAN, status: 'fully_paid' },
+        { ...OWN_LOAN, id: 'l-9', status: 'pending', principal_centavos: null },
+      ],
+    })
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} today="2026-03-01" />)
+    expect(await within(card('Next Payment Due')).findByText('None')).toBeInTheDocument()
+    expect(fake.rpc).not.toHaveBeenCalled()
+  })
+
+  it('"—" with an alert when the loans cannot be loaded', async () => {
+    const fake = fakePortalClient({ loanDetailsError: { message: 'boom' } })
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} today="2026-03-01" />)
+    expect(await screen.findByText(NEXT_PAYMENT_LOAD_FAILED)).toBeInTheDocument()
+    expect(within(card('Next Payment Due')).getByText('—')).toBeInTheDocument()
   })
 })
 

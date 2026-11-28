@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/cards'
 import { ConfirmDialog, FormModal } from '@/components/ui/dialogs'
 import { Input } from '@/components/ui/input'
-import { StatusBadge } from '@/components/ui/status-badge'
 import { DAY_COUNT_LABELS } from '@/features/settings/settings'
 import { useSettings } from '@/features/settings/useSettings'
 import { todayInManila, type ISODate } from '@/lib/dates'
@@ -20,9 +19,7 @@ import {
   adminLoanQueryKey,
   adminLoansQueryKey,
   fetchLoan,
-  formatSubmittedAt,
   formatTerm,
-  INTEREST_METHOD_LABEL,
   loadClient,
   parsePesos,
   selfLoanQueryKey,
@@ -32,7 +29,8 @@ import {
 import { LoanBalancesSection } from './LoanBalancesSection'
 import { RecordRepaymentSection } from './RecordRepaymentSection'
 import { isReleasedStatus } from './release'
-import { ReleaseLoanSection, ReminderSchedule, SelfReleasedBadge } from './ReleaseLoanSection'
+import { ReleaseLoanSection } from './ReleaseLoanSection'
+import { ActivitySection, LoanOverview, ReminderStatusSection } from './LoanDetailSections'
 import {
   approveLoan,
   approveSchema,
@@ -45,7 +43,6 @@ import {
   rejectSchema,
   SECOND_ADMIN_REQUIRED,
   SELF_APPROVED_LABEL,
-  selfFlagLabel,
   SELF_LOAN_WARNING,
   toApproveArgs,
   toRejectArgs,
@@ -90,18 +87,7 @@ export const LOAN_NOT_FOUND = 'Loan not found.'
 const invalidProps = (id: string, error: unknown) =>
   error ? { 'aria-invalid': true as const, 'aria-describedby': `${id}-error` } : {}
 
-/** D18 badge, shown wherever a self-approved loan is listed. */
-export function SelfApprovedBadge({ status }: { status: string }) {
-  return (
-    <span
-      data-tone="warning"
-      className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-soft px-2 py-0.5 text-xs font-medium whitespace-nowrap text-warning"
-    >
-      <ShieldAlert className="size-3" aria-hidden="true" />
-      {selfFlagLabel(status)}
-    </span>
-  )
-}
+export { SelfApprovedBadge } from './LoanDetailSections'
 
 function SelfLoanWarning({ blocked }: { blocked: boolean }) {
   return (
@@ -115,34 +101,6 @@ function SelfLoanWarning({ blocked }: { blocked: boolean }) {
         <span>{blocked ? SECOND_ADMIN_REQUIRED : SELF_LOAN_WARNING}</span>
       </div>
     </div>
-  )
-}
-
-function Summary({ loan }: { loan: Loan }) {
-  const rows: [string, string][] = [
-    ['Loan ID', loan.code],
-    ['Application ID', loan.applicationCode],
-    ['Borrower', `${loan.memberCode} · ${loan.borrowerName}`],
-    ['Amount requested', formatPHP(loan.requestedAmount)],
-    ['Term requested', formatTerm(loan.requestedTermMonths)],
-    ['Purpose', loan.purpose],
-    ['Applied on', formatSubmittedAt(loan.submittedAt)],
-    ['Entered by', loan.submittedByAdmin ? 'Admin' : 'Member'],
-    ['Interest method', INTEREST_METHOD_LABEL],
-  ]
-  if (loan.principal !== null) rows.push(['Approved principal', formatPHP(loan.principal)])
-  if (loan.loanDate !== null) rows.push(['Loan date', loan.loanDate])
-  if (loan.dueDate !== null) rows.push(['Last reminder date', loan.dueDate])
-  if (loan.nextReminderDate !== null) rows.push(['Next reminder', loan.nextReminderDate])
-  return (
-    <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-      {rows.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="font-medium text-muted-foreground">{k}</dt>
-          <dd>{v}</dd>
-        </div>
-      ))}
-    </dl>
   )
 }
 
@@ -347,8 +305,12 @@ function ReviewForm({
   )
 }
 
-/** `/admin/loans/:id/review` — approve (with terms) or reject a pending loan (S21, D18). */
-export function LoanReviewPage({
+/**
+ * `/admin/loans/:id` (and the older `/admin/loans/:id/review`) — the admin loan detail page
+ * (S26): overview of every M4 field, review (S21, D18), release (S22), balances + statement
+ * (S24), record repayment (S23), reminder schedule with D19 status (S25) and activity history.
+ */
+export function LoanDetailPage({
   getClient = loadClient,
   today,
 }: {
@@ -377,52 +339,88 @@ export function LoanReviewPage({
     const l = loan.data
     const isSelf = self.data
     const blocked = isSelf && settings.data.require_second_admin_for_admin_loans
+    const released = isReleasedStatus(l.status)
+    const sections: [string, string][] = [
+      ['overview', 'Overview'],
+      ...(l.status === 'pending' ? [['review', 'Review'] as [string, string]] : []),
+      ...(l.status === 'approved' ? [['release', 'Release'] as [string, string]] : []),
+      ...(released
+        ? ([
+            ['balances', 'Balances & statement'],
+            ['repayment', 'Record repayment'],
+            ['reminders', 'Reminder schedule'],
+          ] as [string, string][])
+        : []),
+      ['history', 'Activity history'],
+    ]
     body = (
       <div className="flex flex-col gap-6">
-        <Card className="flex flex-col gap-4 p-4 sm:p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={l.status} />
-            {l.selfApproved ? <SelfApprovedBadge status={l.status} /> : null}
-            {l.selfReleased ? <SelfReleasedBadge /> : null}
-          </div>
-          <Summary loan={l} />
-        </Card>
-        {l.status === 'approved' ? (
-          <ReleaseLoanSection
-            loan={l}
-            isSelf={isSelf}
-            blocked={blocked}
-            today={start}
-            getClient={getClient}
-          />
-        ) : null}
-        {isReleasedStatus(l.status) ? (
-          <LoanBalancesSection loanId={l.id} getClient={getClient} />
-        ) : null}
-        {isReleasedStatus(l.status) ? (
-          <RecordRepaymentSection loan={l} today={start} getClient={getClient} />
-        ) : null}
-        {isReleasedStatus(l.status) ? (
-          <ReminderSchedule loanId={l.id} getClient={getClient} />
-        ) : null}
-        {l.status !== 'pending' ? (
+        <nav aria-label="Loan sections" className="flex flex-wrap gap-2 text-sm">
+          {sections.map(([id, label]) => (
+            <a
+              key={id}
+              href={`#loan-${id}`}
+              className="rounded-md border px-2 py-1 underline-offset-2 hover:underline"
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+        <section id="loan-overview" aria-label="Overview">
+          <Card className="flex flex-col gap-4 p-4 sm:p-6">
+            <h2 className="font-semibold">Overview</h2>
+            <LoanOverview loan={l} />
+          </Card>
+        </section>
+        {l.status === 'pending' ? (
+          <section id="loan-review" aria-label="Review">
+            <Card className="flex flex-col gap-4 p-4 sm:p-6">
+              {isSelf ? <SelfLoanWarning blocked={blocked} /> : null}
+              <ReviewForm
+                loan={l}
+                isSelf={isSelf}
+                blocked={blocked}
+                defaultRate={settings.data.member_interest_rate_monthly}
+                convention={settings.data.day_count_convention}
+                today={start}
+                getClient={getClient}
+              />
+            </Card>
+          </section>
+        ) : (
           <p className="text-sm text-muted-foreground">
             {`This loan is ${l.status.replace('_', ' ')} and can no longer be reviewed.`}
           </p>
-        ) : (
-          <Card className="flex flex-col gap-4 p-4 sm:p-6">
-            {isSelf ? <SelfLoanWarning blocked={blocked} /> : null}
-            <ReviewForm
+        )}
+        {l.status === 'approved' ? (
+          <section id="loan-release" aria-label="Release">
+            <ReleaseLoanSection
               loan={l}
               isSelf={isSelf}
               blocked={blocked}
-              defaultRate={settings.data.member_interest_rate_monthly}
-              convention={settings.data.day_count_convention}
               today={start}
               getClient={getClient}
             />
-          </Card>
-        )}
+          </section>
+        ) : null}
+        {released ? (
+          <section id="loan-balances" aria-label="Balances and statement">
+            <LoanBalancesSection loanId={l.id} getClient={getClient} />
+          </section>
+        ) : null}
+        {released ? (
+          <section id="loan-repayment" aria-label="Record repayment">
+            <RecordRepaymentSection loan={l} today={start} getClient={getClient} />
+          </section>
+        ) : null}
+        {released ? (
+          <section id="loan-reminders" aria-label="Reminder schedule">
+            <ReminderStatusSection loan={l} today={start} getClient={getClient} />
+          </section>
+        ) : null}
+        <section id="loan-history" aria-label="Activity history">
+          <ActivitySection loanId={l.id} getClient={getClient} />
+        </section>
       </div>
     )
   }
@@ -430,10 +428,18 @@ export function LoanReviewPage({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Review loan"
-        description="Set the final principal, monthly rate and reminder term, then approve or reject. Approval has no effect on any balance until the loan is released."
+        title={loan.data ? `Loan ${loan.data.code}` : 'Loan'}
+        description="Application, review, release, balances, reminder schedule and history. Approval has no effect on any balance until the loan is released."
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/admin/loans">All loans</Link>
+          </Button>
+        }
       />
       {body}
     </div>
   )
 }
+
+/** S21 name kept for existing links/tests. */
+export const LoanReviewPage = LoanDetailPage

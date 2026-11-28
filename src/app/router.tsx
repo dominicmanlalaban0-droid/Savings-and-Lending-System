@@ -4,8 +4,9 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { ContributionsPage } from '@/features/contributions/ContributionsPage'
 import { ApplyLoanPage } from '@/features/loans/ApplyLoanPage'
 import { LoanPaymentsQueuePage } from '@/features/loans/LoanPaymentsQueuePage'
-import { LoanReviewPage } from '@/features/loans/LoanReviewPage'
+import { LoanDetailPage } from '@/features/loans/LoanReviewPage'
 import { LoansPage } from '@/features/loans/LoansPage'
+import { MyLoanDetailPage } from '@/features/loans/MyLoanDetailPage'
 import { MyLoansPage } from '@/features/loans/MyLoansPage'
 import { ApplicationsPage } from '@/features/membership/ApplicationsPage'
 import { ApplyPage } from '@/features/membership/ApplyPage'
@@ -56,7 +57,8 @@ export function AppRoutes() {
             <Route path="contributions" element={<ContributionsPage />} />
             <Route path="payments" element={<VerificationQueuePage />} />
             <Route path="loans" element={<LoansPage />} />
-            <Route path="loans/:id/review" element={<LoanReviewPage />} />
+            <Route path="loans/:id" element={<LoanDetailPage />} />
+            <Route path="loans/:id/review" element={<LoanDetailPage />} />
             <Route path="loan-payments" element={<LoanPaymentsQueuePage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
@@ -72,6 +74,7 @@ export function AppRoutes() {
             <Route path="payments/new" element={<NewPaymentPage />} />
             <Route path="loans" element={<MyLoansPage />} />
             <Route path="loans/apply" element={<ApplyLoanPage />} />
+            <Route path="loans/:id" element={<MyLoanDetailPage />} />
             <Route path="loans/:id/pay" element={<PayLoanPage />} />
             {comingSoonRoutes(MEMBER_NAV)}
             <Route path="*" element={<AreaNotFound home="/portal" />} />

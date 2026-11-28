@@ -6,7 +6,10 @@ import { Card } from '@/components/ui/cards'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { formatPHP } from '@/lib/money'
-import { useMyLoans } from './hooks'
+import { useMyLoans, useMyPaymentDues } from './hooks'
+import { NextPaymentDuePanel } from './LoanDetailSections'
+import { NEXT_PAYMENT_LOAD_FAILED } from './views'
+import { todayInManila, type ISODate } from '@/lib/dates'
 import {
   formatSubmittedAt,
   formatTerm,
@@ -44,9 +47,18 @@ export function LoanStatusCell({ loan }: { loan: Loan }) {
   )
 }
 
-/** The member's own loan applications and loans (read-only). */
-export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient }) {
+/** The member's own loan applications and loans (read-only) with the Next Payment Due (S26). */
+export function MyLoansPage({
+  getClient = loadClient,
+  today,
+}: {
+  getClient?: GetClient
+  /** Asia/Manila calendar date; injectable for deterministic tests. */
+  today?: ISODate
+}) {
+  const day = today ?? todayInManila()
   const loans = useMyLoans(getClient)
+  const dues = useMyPaymentDues(getClient, day)
   const overdue = (loans.data ?? []).filter(
     (l): l is Loan & { overdue: OverdueInfo } => l.overdue !== null,
   )
@@ -109,24 +121,26 @@ export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient 
       searchable: false,
     },
     {
-      id: 'pay',
-      header: 'Repayment',
+      id: 'actions',
+      header: 'Actions',
       accessor: () => '',
       searchable: false,
-      cell: (l) =>
-        isPayableStatus(l.status) ? (
-          <Button asChild size="sm" variant="outline">
-            <Link to={`/portal/loans/${l.id}/pay`} aria-label={`Pay ${l.code}`}>
-              Pay
-            </Link>
-          </Button>
-        ) : isReleasedStatus(l.status) ? (
+      cell: (l) => (
+        <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" variant="ghost">
-            <Link to={`/portal/loans/${l.id}/pay`} aria-label={`Statement ${l.code}`}>
-              Statement
+            <Link to={`/portal/loans/${l.id}`} aria-label={`View ${l.code}`}>
+              {isReleasedStatus(l.status) ? 'Details & statement' : 'Details'}
             </Link>
           </Button>
-        ) : null,
+          {isPayableStatus(l.status) ? (
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/portal/loans/${l.id}/pay`} aria-label={`Pay ${l.code}`}>
+                Pay
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      ),
     },
   ]
 
@@ -143,6 +157,11 @@ export function MyLoansPage({ getClient = loadClient }: { getClient?: GetClient 
             </Link>
           </Button>
         }
+      />
+      <NextPaymentDuePanel
+        due={dues.next}
+        loading={dues.isPending}
+        error={dues.isError ? NEXT_PAYMENT_LOAD_FAILED : null}
       />
       {overdue.length > 0 ? (
         <Card className="border-danger/40 p-4 sm:p-6" aria-labelledby="overdue-notice-title">

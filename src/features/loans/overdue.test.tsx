@@ -89,9 +89,32 @@ function fakeClient(opts: { runError?: boolean } = {}) {
   const select = vi.fn(() => ({ order }))
   const from = vi.fn((table: string) => {
     if (table === 'loan_details') return { select }
+    // S26: the admin list joins loan_balances (none here → "—").
+    if (table === 'loan_balances') {
+      return { select: () => ({ order: async () => ({ data: [], error: null }) }) }
+    }
     throw new Error(`unexpected table ${table}`)
   })
-  const rpc = vi.fn(async (fn: string) => {
+  // S26: My loans asks loan_quote() for the Next Payment Due of an open, non-overdue loan.
+  const quote = (args: { p_loan_id: string; p_as_of?: string }) => ({
+    select: async () => ({
+      data: [
+        {
+          loan_id: args.p_loan_id,
+          as_of: args.p_as_of ?? '2026-03-01',
+          last_posted_on: '2026-02-15',
+          days: 28,
+          principal_outstanding_centavos: '1000000',
+          unpaid_interest_posted_centavos: '0',
+          interest_accrued_since_last_posting_centavos: '45000',
+          unpaid_interest_total_centavos: '45000',
+          payoff_centavos: '1045000',
+        },
+      ],
+      error: null,
+    }),
+  })
+  const runRpc = async (fn: string) => {
     if (fn !== 'run_overdue_evaluation') throw new Error(`unexpected rpc ${fn}`)
     return opts.runError
       ? { data: null, error: { message: 'only administrators can run the overdue check' } }
@@ -108,7 +131,10 @@ function fakeClient(opts: { runError?: boolean } = {}) {
           ],
           error: null,
         }
-  })
+  }
+  const rpc = vi.fn((fn: string, args?: { p_loan_id: string; p_as_of?: string }) =>
+    fn === 'loan_quote' && args ? quote(args) : runRpc(fn),
+  )
   const client = { from, rpc } as unknown as TypedSupabaseClient
   return { from, select, order, rpc, getClient: async () => client }
 }

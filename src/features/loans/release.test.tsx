@@ -116,6 +116,13 @@ function fakeClient(
     }
     if (table === 'account_balances') return { select: fundsSelect }
     if (table === 'loan_reminder_schedule') return { select: () => ({ eq: remindersEq }) }
+    // S26 detail page: overdue evaluations (reminder status, history) and the audit trail.
+    const empty = async () => ({ data: [], error: null })
+    if (table === 'loan_overdue_evaluations')
+      return { select: () => ({ eq: () => ({ order: empty }) }) }
+    if (table === 'audit_logs') {
+      return { select: () => ({ eq: () => ({ eq: () => ({ order: empty }) }) }) }
+    }
     throw new Error(`unexpected table ${table}`)
   })
   const rpc = vi.fn(async (fn: string, args?: unknown) => {

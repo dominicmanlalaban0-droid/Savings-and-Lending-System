@@ -1,38 +1,39 @@
-# Goal: S18 · Contribution reversal / adjustment
+# Goal: S19 · Interest engine (daily accrual on outstanding principal)
 
 **Status:** IN_PROGRESS
-**Slice:** S18
+**Slice:** S19
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-28
 
 ## Objective
-Let the treasurer correct a verified contribution or withdrawal without ever editing or deleting history: a reversal creates a linked reversing contribution and a linked reversing ledger row atomically; an adjustment is a reversal plus a correctly-recorded replacement. Originals stay untouched and everything is audited.
+Implement the pure, exact loan-calculation engine for the owner's revised method (D2/D3/D14–D17): simple interest accrues daily on the current outstanding principal using a configurable day-count convention; accrued interest is rounded half-up to the centavo only at posting with the residual carried forward; every payment goes to accrued interest first, then principal; future interest is computed on the new principal. Also align `system_settings` with the revised decisions.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_contribution_reversal.sql` (do not edit earlier migrations; use `create or replace`/`drop trigger … create trigger` in this file): replace the S14 guard that blocked `reverse_transaction()` on a contribution's ledger row so that contribution ledger rows can only be reversed through the new contribution reversal path (direct `reverse_transaction` on them still rejected), and allow `contributions.reverses_contribution_id` (S14 blocked non-null) only via that path.
-- [ ] `public.reverse_contribution(p_contribution_id uuid, p_reason text)` — admin-only SECURITY DEFINER (`search_path=''`), reason required (non-whitespace via `[[:space:]]`). One transaction: lock original `FOR UPDATE`; require verified and not already reversed and not itself a reversal; insert reversing contribution (same member, same amount, opposite effect — model as same kind with `reverses_contribution_id` set and excluded/negated in totals, or opposite kind; document choice) as verified; create the reversing ledger row via the S13 reversal semantics (linked by `reverses_transaction_id`, opposite direction, same account/amount, approved); link; audited. D12 applies: reversing a contribution (an outflow from the fund) must fail if the fund balance is insufficient (record a correcting inflow first). Reversing a withdrawal (inflow) always allowed. D9: reversing a contribution must not push the member's savings below zero (reject with clear error) — reversing a withdrawal restores savings.
-- [ ] `public.adjust_contribution(p_contribution_id uuid, p_new_amount_centavos bigint, p_new_account_id uuid, p_new_txn_date date, p_reason text)` — admin-only: in one transaction reverse the original (as above) then record the replacement via the shared posting path with remarks referencing the original; returns the new contribution id. Active-member rule per D13 for the replacement kind.
-- [ ] `member_contribution_totals` and `contribution_details` (replace views in this migration, same columns plus `is_reversal`/`reversed_by_contribution_id` if needed) count a reversed original and its reversal as net zero; totals never double-count. Monthly summaries in TS (S17 `summaries.ts`) must also net reversals — update and test.
-- [ ] pgTAP: reverse → original untouched (byte-identical), reversing contribution + reversing ledger row exist and are linked, account balance and member totals return to pre-original values; reverse twice fails; reverse a reversal fails; reverse pending/rejected fails; reason required; D12 insufficient-fund case fails then succeeds after a correcting inflow; D9 savings-below-zero case fails; withdrawal reversal restores savings; adjust = reverse + new record with correct net effect; direct `reverse_transaction` on a contribution ledger row still rejected; member/anon cannot call; audit rows written; S14 and S16 tests still pass unchanged.
-- [ ] Admin UI: on `/admin/contributions` rows, "Reverse" (ConfirmDialog with required reason) and "Adjust" (FormModal: new amount pesos → fromPesos, account, date, reason). Reversed rows show a "Reversed" badge and link to the reversal. Component tests with mocked client.
+- [ ] `src/lib/loans/` (pure TS, no I/O, BigInt rational arithmetic only — no `number` math on money or rates): types `Rate` (exact decimal string → {num, den}), `DayCountConvention = 'actual_days_in_month' | 'actual_365' | 'thirty_day'`, `LoanState {principal, unpaidInterest, carry (rational), accruedFrom (ISO date)}`.
+- [ ] `accrueExact(principal, monthlyRate, from, to, convention)` → exact rational interest for days in [from, to): `actual_days_in_month` = monthlyRate ÷ daysInMonth(day) per day (default, D14); `actual_365` = monthlyRate × 12 ÷ 365 per day; `thirty_day` = monthlyRate ÷ 30 per day. Each convention documented in a module header comment with a worked example. from > to throws; from == to → 0.
+- [ ] `postPayment(state, date, amount, rate, convention)` → `{interestPosted, interestPaid, principalPaid, newState}`: interestPosted = roundHalfUp(accrueExact(...) + carry); carry := exact − posted; owed interest = unpaidInterest + interestPosted; interestPaid = min(amount, owed); principalPaid = amount − interestPaid; reject amount ≤ 0 and amount > owed interest + principal (D3 overpayment). Supports multiple payments on the same date (second posting accrues 0 days). Payment date before `accruedFrom` throws.
+- [ ] `quote(state, date, rate, convention)` → `{interestDue, principal, payoff}` without mutating; `replay(release, principal, events[])` → final state + per-event rows (used for audit/recalculation); invariants: Σ interestPaid + Σ principalPaid = Σ payments; principal never negative; Fully Paid exactly when principal = 0 and unpaid interest = 0.
+- [ ] `reminderDueDates(releaseDate, termMonths)` → monthly due dates starting one month after release (clamped to month end) — documented as reminders/monitoring only, not used for interest.
+- [ ] **Golden fixtures**: `docs/fixtures/loan-golden.json` (computed by the independent exact-fraction reference `docs/fixtures/loan-golden-reference.py`, default convention) — a Vitest test replays F1, F2, F3 and asserts every field of every event exactly (interest_posted, interest_paid, principal_paid, unpaid_interest, principal_after, carry, payoff_quote). Do not edit the fixture files.
+- [ ] fast-check properties: allocation identity (paid parts sum to payment); principal monotonic non-increasing; splitting one period into two postings with zero payments in between changes total posted interest by at most… (assert exact equality of total exact accrual, and posted totals equal round of total exact ± carry semantics — define and test the exact invariant: Σ posted + final carry = Σ exact accrual); conventions agree on a full calendar month for `actual_days_in_month` (= monthly rate exactly); no float use (source-scan test like S03).
+- [ ] New migration `<ts>_loan_settings.sql` (do not edit S08's): add `member_interest_rate_monthly numeric(7,4) not null default 5`, `nonmember_interest_rate_monthly numeric(7,4) not null default 10`, `day_count_convention text not null default 'actual_days_in_month'` (check in the three values), `interest_compounding boolean not null default false check (not interest_compounding)` (D17); replace the S08 `default_interest_method` check to allow only `'daily_outstanding'` and set it; keep `default_interest_rate_monthly` in sync or deprecate it with a comment. Audited (existing trigger). pgTAP for new columns/checks; settings UI (S08 page) updated to edit the new fields (rates as decimal strings) with tests.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Reversal of general (non-contribution) ledger transactions via UI (S27).
+- Loan tables, applications, release, repayment posting in DB (S20–S24). Non-member borrowers (D16). Penalties (D4: none).
 
 ## Allowed Paths
-- `supabase/migrations/*_contribution_reversal.sql`, `supabase/tests/**` (new file; earlier test files only if a view column addition requires it — report), `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/contributions/**`, `src/features/portal/**` (if totals display needs reversal awareness), `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `src/lib/loans/**`, `docs/fixtures/**` (read-only — do not modify), `supabase/migrations/*_loan_settings.sql`, `supabase/tests/**`, `src/lib/database.types.ts`, `src/features/settings/**`
 
 ## Tags
 money, migration
 
 ## Context
-- Spec: docs/SPEC.md §6 (corrections via reversal/adjustment)
-- Decisions: D1, D9, D12, D13
-- Prior: pr/S13.md (reversal semantics), pr/S14.md (contribution_reversal_guard to replace), pr/S16.md (shared posting fn)
+- Spec: docs/SPEC.md §4 M4/M5, §11
+- Decisions: D1, D2 (revised), D3, D4, D7, D14, D15, D16, D17 in STATE.md
+- Money primitives: `src/lib/money.ts` (`roundHalfUp`, `parseRate`), `src/lib/dates.ts`
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

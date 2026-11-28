@@ -1,0 +1,118 @@
+[
+ {
+  "name": "F1 member 5%: regular, early, partial-principal, payoff",
+  "principal": 1000000,
+  "monthly_rate_percent": "5",
+  "release": "2026-01-15",
+  "events": [
+   {
+    "date": "2026-02-15",
+    "payment": 200000,
+    "interest_posted": 52419,
+    "interest_paid": 52419,
+    "principal_paid": 147581,
+    "unpaid_interest": 0,
+    "principal_after": 852419,
+    "carry": "11/31"
+   },
+   {
+    "date": "2026-03-15",
+    "payment": 300000,
+    "interest_posted": 40559,
+    "interest_paid": 40559,
+    "principal_paid": 259441,
+    "unpaid_interest": 0,
+    "principal_after": 592978,
+    "carry": "1/1240"
+   },
+   {
+    "date": "2026-04-10",
+    "payment": 30000,
+    "interest_posted": 25154,
+    "interest_paid": 25154,
+    "principal_paid": 4846,
+    "unpaid_interest": 0,
+    "principal_after": 588132,
+    "carry": "-51/200"
+   },
+   {
+    "date": "2026-05-20",
+    "payment": 626740,
+    "interest_posted": 38608,
+    "interest_paid": 38608,
+    "principal_paid": 588132,
+    "unpaid_interest": 0,
+    "principal_after": 0,
+    "carry": "-47/200"
+   }
+  ]
+ },
+ {
+  "name": "F2 member 5%: payment below interest, late, two payments same day, leap Feb",
+  "principal": 500000,
+  "monthly_rate_percent": "5",
+  "release": "2028-01-31",
+  "events": [
+   {
+    "date": "2028-02-29",
+    "payment": 10000,
+    "interest_posted": 24944,
+    "interest_paid": 10000,
+    "principal_paid": 0,
+    "unpaid_interest": 14944,
+    "principal_after": 500000,
+    "carry": "344/899"
+   },
+   {
+    "date": "2028-04-15",
+    "payment": 50000,
+    "interest_posted": 37529,
+    "interest_paid": 50000,
+    "principal_paid": 0,
+    "unpaid_interest": 2473,
+    "principal_after": 500000,
+    "carry": "11/93"
+   },
+   {
+    "date": "2028-04-15",
+    "payment": 100000,
+    "interest_posted": 0,
+    "interest_paid": 2473,
+    "principal_paid": 97527,
+    "unpaid_interest": 0,
+    "principal_after": 402473,
+    "carry": "11/93"
+   },
+   {
+    "date": "2028-06-01",
+    "payment": 0,
+    "interest_posted": 30856,
+    "interest_paid": 0,
+    "principal_paid": 0,
+    "unpaid_interest": 30856,
+    "principal_after": 402473,
+    "carry": "1183/3100",
+    "payoff_quote": 433329
+   }
+  ]
+ },
+ {
+  "name": "F3 rate 10% (non-member rate, engine only): single payoff after 45 days",
+  "principal": 300000,
+  "monthly_rate_percent": "10",
+  "release": "2026-11-20",
+  "events": [
+   {
+    "date": "2027-01-04",
+    "payment": 0,
+    "interest_posted": 43903,
+    "interest_paid": 0,
+    "principal_paid": 0,
+    "unpaid_interest": 43903,
+    "principal_after": 300000,
+    "carry": "7/31",
+    "payoff_quote": 343903
+   }
+  ]
+ }
+]

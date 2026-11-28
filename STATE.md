@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T03:33:59Z (build-loop: S17 done)
+Last run: 2026-11-28T04:11:49Z (build-loop: S18 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -9,17 +9,18 @@ loop-pause-all: false
 
 ## High Priority (loop is acting or waiting on human)
 
+- **D2 revised (daily accrual, interest-first):** BACKLOG S19/S21/S22/S24/S25 acceptance criteria that mention flat/diminishing schedules or "schedule rows sum to total interest" are superseded by D2/D3/D14–D17; goals are scoped from the decisions. Golden fixtures: `docs/fixtures/loan-golden.json` (reference: `docs/fixtures/loan-golden-reference.py`) — **owner to confirm the numbers**.
+
 - **Merge-gate adaptation (owner decision 2026-11-27):** slices are stacked as one commit each on branch `claude/savings-lending-loop-n7kuj1`, with `pr/<slice-id>.md` as the PR description. A slice that passes all checkers (loop-verifier, finance-auditor for money/security, goal-verifier) counts as *Done* for dependency purposes. The human reviews and merges the branch. No auto-merge.
 - **Gate tool:** `@cobusgreyling/loop` CLI is not available in this environment; `node scripts/loop-gate.mjs` implements the same denylist + maxFiles check from `gate.yaml`.
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S18 · attempt 1/3 · checkers: pending
+- S19 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S18 · Contribution reversal / adjustment
-- S19 · Interest & schedule engine
+- S19 · Interest engine (daily accrual, per revised D2)
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -51,6 +52,7 @@ _none_
 - S15 · Member payment confirmation submission · `206e8a6` · verified 2026-11-28 · pr/S15.md
 - S16 · Verification queue · `c7efff5` · verified 2026-11-28 · pr/S16.md
 - S17 · Contribution history & summaries · `c7eb4ea` · verified 2026-11-28 · pr/S17.md
+- S18 · Contribution reversal / adjustment · `7d0df73` · verified 2026-11-28 · pr/S18.md
 
 
 ## Escalated (human required)
@@ -62,8 +64,8 @@ _none_
 | ID | Question (see BACKLOG.md) | Answer | Decided by / date |
 |----|---------------------------|--------|-------------------|
 | D1 | Currency, locale, money storage | PHP, locale en-PH. Money = integer centavos in TS (`bigint` centavos in SQL). | owner (session Q&A) / 2026-11-27 |
-| D2 | Interest methods & rate basis | Flat/add-on and diminishing-balance (amortized). Rate is % per month. | owner (session Q&A) / 2026-11-27 |
-| D3 | Repayment allocation order, overpayments | Allocation order penalty → interest → principal. Overpayment rejected (payment may not exceed total outstanding). | owner (session Q&A) / 2026-11-27 |
+| D2 | Interest methods & rate basis | **Revised 2026-11-28 by owner:** DAILY INTEREST ON OUTSTANDING PRINCIPAL only (no flat/add-on, no fixed-installment amortization as default). Rates configurable: members 5% monthly, non-members 10% monthly. Daily rate convention configurable; default = monthly rate ÷ number of days in that calendar month (D14). Installments/scheduled dates are for reminders/monitoring only. | owner (session Q&A) / 2026-11-28 |
+| D3 | Repayment allocation order, overpayments | Interest first (accrued unpaid interest, then principal; penalty first if ever enabled — D4 says none). Overpayment beyond total owed rejected. Interest recalculated on new principal after every posted payment. | owner (session Q&A) / 2026-11-27, refined 2026-11-28 |
 | D4 | Grace period & penalties | Grace period 5 days, then installment/loan Overdue. No penalty. | owner (session Q&A) / 2026-11-27 |
 | D5 | Loan eligibility rules | No loan limits (no max amount vs savings, no max active loans, no co-makers). Admin decides on review. | owner (session Q&A) / 2026-11-27 |
 | D6 | Profit definition & income/expense categories | Profit = interest + penalty + fee + other income − expenses for the period; transfers excluded; admin override with reason. Income cats: loan_interest, penalty, fee, other_income. Expense cats: operating, bank_charge, other_expense. | owner (session Q&A) / 2026-11-27 |
@@ -73,6 +75,10 @@ _none_
 | D11 | Are `members.notes` visible to the member? | Admin-only (internal treasurer notes); enforced in DB from S12 | owner (session Q&A) / 2026-11-27 |
 | D12 | Can an outgoing transaction overdraw a fund location? | No — reject any approved outflow larger than the account's current approved balance | owner (session Q&A) / 2026-11-27 |
 | D13 | Can inactive/suspended members withdraw savings? | Yes — withdrawals allowed for inactive/suspended members; new contributions only for active members | owner (session Q&A) / 2026-11-27 |
+| D14 | Day-count convention default | Monthly rate ÷ days in that calendar month (28/29/30/31), applied per actual day; days counted [from, to) — release day accrues, payment day accrues from then on. Alternatives `actual_365` (monthly×12÷365) and `thirty_day` (monthly÷30) available as settings. | owner (session Q&A) / 2026-11-28 |
+| D15 | Interest rounding | Accrue exactly (rational, no daily rounding); round half-up to the centavo only when posting (payment or statement); carry the sub-centavo residual forward so totals reconcile exactly. | owner / 2026-11-28 |
+| D16 | Non-member borrowers | Members only for now; non-member 10% rate stored in settings for later. | owner / 2026-11-28 |
+| D17 | Compounding | None — simple interest; unpaid accrued interest is carried as owed but never earns interest. | owner / 2026-11-28 |
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List

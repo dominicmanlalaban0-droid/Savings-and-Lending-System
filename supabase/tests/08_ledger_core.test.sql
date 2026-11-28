@@ -138,13 +138,13 @@ insert into public.financial_accounts (id, name, type) values
 insert into public.financial_transactions (id, txn_code, txn_date, txn_type, direction,
   amount_centavos, account_id, description, recorded_by, approval_status, approved_by, approved_at)
 values
-  ('fb000000-0000-4000-8000-000000000001', 'TX-900001', '2026-03-01', 'receipt', 'in', 10000,
+  ('fb000000-0000-4000-8000-000000000001', 'TX-900001', '2026-03-01', 'deposit', 'in', 10000,
    'fa000000-0000-4000-8000-000000000001', 'fixture approved', 'f1111111-1111-4111-8111-111111111111',
    'approved', 'f1111111-1111-4111-8111-111111111111', now());
 insert into public.financial_transactions (id, txn_code, txn_date, txn_type, direction,
   amount_centavos, account_id, description, recorded_by)
 values
-  ('fb000000-0000-4000-8000-000000000002', 'TX-900002', '2026-03-02', 'receipt', 'in', 20000,
+  ('fb000000-0000-4000-8000-000000000002', 'TX-900002', '2026-03-02', 'deposit', 'in', 20000,
    'fa000000-0000-4000-8000-000000000001', 'fixture pending', 'f1111111-1111-4111-8111-111111111111');
 
 -- ===========================================================================
@@ -153,26 +153,26 @@ values
 select throws_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by)
-    values ('TX-900010', '2026-03-01', 'receipt', 'in', 0, 'fa000000-0000-4000-8000-000000000001',
+    values ('TX-900010', '2026-03-01', 'deposit', 'in', 0, 'fa000000-0000-4000-8000-000000000001',
       'zero', 'f1111111-1111-4111-8111-111111111111')$$,
   '23514', null, 'amount 0 is rejected');
 select throws_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by)
-    values ('TX-900011', '2026-03-01', 'receipt', 'in', -500, 'fa000000-0000-4000-8000-000000000001',
+    values ('TX-900011', '2026-03-01', 'deposit', 'in', -500, 'fa000000-0000-4000-8000-000000000001',
       'negative', 'f1111111-1111-4111-8111-111111111111')$$,
   '23514', null, 'negative amount is rejected');
 select throws_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by, approval_status)
-    values ('TX-900012', '2026-03-01', 'receipt', 'in', 100, 'fa000000-0000-4000-8000-000000000001',
+    values ('TX-900012', '2026-03-01', 'deposit', 'in', 100, 'fa000000-0000-4000-8000-000000000001',
       'approved without approver', 'f1111111-1111-4111-8111-111111111111', 'approved')$$,
   '23514', null, 'approved requires approved_by/approved_at');
 select throws_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by, approval_status, rejected_by,
       rejected_at, rejection_reason)
-    values ('TX-900013', '2026-03-01', 'receipt', 'in', 100, 'fa000000-0000-4000-8000-000000000001',
+    values ('TX-900013', '2026-03-01', 'deposit', 'in', 100, 'fa000000-0000-4000-8000-000000000001',
       'born rejected', 'f1111111-1111-4111-8111-111111111111', 'rejected',
       'f1111111-1111-4111-8111-111111111111', now(), 'x')$$,
   '23514', null, 'a row cannot be inserted as rejected');
@@ -193,7 +193,7 @@ select throws_ok(
 select throws_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by)
-    values ('TX-900016', '2026-03-01', 'receipt', 'in', 100, 'fa000000-0000-4000-8000-000000000001',
+    values ('TX-900016', '2026-03-01', 'deposit', 'in', 100, 'fa000000-0000-4000-8000-000000000001',
       '   ', 'f1111111-1111-4111-8111-111111111111')$$,
   '23514', null, 'description must not be blank');
 select throws_ok(
@@ -208,21 +208,21 @@ select lives_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by, approval_status, approved_by,
       approved_at)
-    values ('TX-800000', '2026-03-01', 'receipt', 'in', 100000000000000,
+    values ('TX-800000', '2026-03-01', 'deposit', 'in', 100000000000000,
       'fa000000-0000-4000-8000-000000000002', 'at cap', 'f1111111-1111-4111-8111-111111111111',
       'approved', 'f1111111-1111-4111-8111-111111111111', now())$$,
   'owner insert at the cap (1e14) succeeds');
 select throws_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by)
-    values ('TX-800001', '2026-03-01', 'receipt', 'in', 100000000000001,
+    values ('TX-800001', '2026-03-01', 'deposit', 'in', 100000000000001,
       'fa000000-0000-4000-8000-000000000002', 'over cap', 'f1111111-1111-4111-8111-111111111111')$$,
   '23514', null, 'owner insert at cap + 1 is rejected');
 select lives_ok(
   $$insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
       amount_centavos, account_id, description, recorded_by, approval_status, approved_by,
       approved_at)
-    select 'TX-8' || lpad(g::text, 5, '0'), '2026-03-01', 'receipt', 'in', 100000000000000,
+    select 'TX-8' || lpad(g::text, 5, '0'), '2026-03-01', 'deposit', 'in', 100000000000000,
       'fa000000-0000-4000-8000-000000000002', 'bulk at cap ' || g,
       'f1111111-1111-4111-8111-111111111111', 'approved',
       'f1111111-1111-4111-8111-111111111111', now()
@@ -324,7 +324,7 @@ select throws_ok(
   $$delete from public.financial_transactions where id = 'fb000000-0000-4000-8000-000000000001'$$,
   '42501', null, 'service_role cannot DELETE an approved row');
 select throws_ok(
-  $$select public.record_transaction('2026-03-01', 'receipt', 'in', 100,
+  $$select public.record_transaction('2026-03-01', 'deposit', 'in', 100,
       'fa000000-0000-4000-8000-000000000001', 'svc')$$,
   '42501', null, 'service_role cannot execute record_transaction');
 reset role;
@@ -359,21 +359,21 @@ select throws_ok(
 select throws_ok(
   $$insert into public.financial_transactions (txn_date, txn_type, direction, amount_centavos,
       account_id, description, recorded_by)
-    values ('2026-03-01', 'receipt', 'in', 100, 'fa000000-0000-4000-8000-000000000001', 'direct',
+    values ('2026-03-01', 'deposit', 'in', 100, 'fa000000-0000-4000-8000-000000000001', 'direct',
       'f1111111-1111-4111-8111-111111111111')$$,
   '42501', null, 'admin cannot INSERT into the ledger directly');
 
 -- record_transaction validation
 select throws_ok(
-  $$select public.record_transaction('2026-03-01', 'receipt', 'in', 0,
+  $$select public.record_transaction('2026-03-01', 'deposit', 'in', 0,
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'), 'zero')$$,
   '22023', 'amount must be greater than zero', 'record_transaction rejects 0');
 select throws_ok(
-  $$select public.record_transaction('2026-03-01', 'receipt', 'in', -1,
+  $$select public.record_transaction('2026-03-01', 'deposit', 'in', -1,
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'), 'neg')$$,
   '22023', 'amount must be greater than zero', 'record_transaction rejects negatives');
 select throws_ok(
-  $$select public.record_transaction('2026-03-01', 'receipt', 'in', 100,
+  $$select public.record_transaction('2026-03-01', 'deposit', 'in', 100,
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'), '  ')$$,
   '22023', 'description is required', 'record_transaction requires a description');
 select throws_ok(
@@ -388,10 +388,10 @@ select throws_ok(
 --   L-D  in     10.00 pending → rejected   0
 --   L-E  in     50.00 approved → reversed  +5000 - 5000
 select lives_ok(
-  $$select public.record_transaction('2026-03-05', 'receipt', 'in', 100000,
+  $$select public.record_transaction('2026-03-05', 'deposit', 'in', 100000,
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'),
       'L-A', 'OR-1', 'none', 'f3333333-3333-4333-8333-333333333333', true)$$,
-  'admin records an approved receipt');
+  'admin records an approved deposit');
 select lives_ok(
   $$select public.record_transaction('2026-03-06', 'disbursement', 'out', 25050,
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'),
@@ -402,9 +402,9 @@ select lives_ok(
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'), 'L-C')$$,
   'admin records a pending deposit');
 select lives_ok(
-  $$select public.record_transaction('2026-03-08', 'receipt', 'in', 1000,
+  $$select public.record_transaction('2026-03-08', 'deposit', 'in', 1000,
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'), 'L-D')$$,
-  'admin records another pending receipt');
+  'admin records another pending deposit');
 select lives_ok(
   $$select public.record_transaction('2026-03-09', 'receipt', 'in', 5000,
       (select id from public.financial_accounts where name = 'Ledger Test Bank (fake)'),
@@ -539,12 +539,12 @@ select is(
 
 -- Amount cap via the function
 select throws_ok(
-  $$select public.record_transaction('2026-03-10', 'receipt', 'in', 100000000000001,
+  $$select public.record_transaction('2026-03-10', 'deposit', 'in', 100000000000001,
       'fa000000-0000-4000-8000-000000000002', 'over cap', null, 'none', null, true)$$,
   '22023', 'amount exceeds the maximum of 100000000000000 centavos (PHP 1,000,000,000,000.00)',
   'record_transaction rejects cap + 1');
 select lives_ok(
-  $$select public.record_transaction('2026-03-10', 'receipt', 'in', 100000000000000,
+  $$select public.record_transaction('2026-03-10', 'deposit', 'in', 100000000000000,
       'fa000000-0000-4000-8000-000000000002', 'fn at cap', null, 'none', null, true)$$,
   'record_transaction accepts an amount at the cap');
 -- 101 approved rows at the cap = 1.01e16 centavos > 2^53: the view stays exact and readable.
@@ -564,7 +564,7 @@ select lives_ok(
      where name = 'Ledger Empty Wallet (fake)'$$,
   'admin can deactivate an account');
 select throws_ok(
-  $$select public.record_transaction('2026-03-10', 'receipt', 'in', 100,
+  $$select public.record_transaction('2026-03-10', 'deposit', 'in', 100,
       (select id from public.financial_accounts where name = 'Ledger Empty Wallet (fake)'), 'x')$$,
   '22023', 'financial account not found or inactive', 'cannot record into an inactive account');
 
@@ -577,7 +577,7 @@ reset role;
 -- pre-empt the unique-key check this assertion is about.)
 insert into public.financial_transactions (txn_code, txn_date, txn_type, direction,
   amount_centavos, account_id, description, recorded_by, approval_status, approved_by, approved_at)
-values ('TX-900029', '2026-03-03', 'receipt', 'in', 10000, 'fa000000-0000-4000-8000-000000000001',
+values ('TX-900029', '2026-03-03', 'deposit', 'in', 10000, 'fa000000-0000-4000-8000-000000000001',
   'S14 fixture: funds for the D12 guard', 'f1111111-1111-4111-8111-111111111111', 'approved',
   'f1111111-1111-4111-8111-111111111111', now());
 select throws_ok(
@@ -632,7 +632,7 @@ select is_empty(
   'member cannot read even rows tagged with their own member id');
 select is_empty($$select 1 from public.account_balances$$, 'member reads no balances');
 select throws_ok(
-  $$select public.record_transaction('2026-03-01', 'receipt', 'in', 100,
+  $$select public.record_transaction('2026-03-01', 'deposit', 'in', 100,
       'fa000000-0000-4000-8000-000000000001', 'member')$$,
   '42501', null, 'member cannot record');
 select throws_ok(
@@ -668,7 +668,7 @@ select throws_ok($$select 1 from public.financial_transactions$$, '42501', null,
 select throws_ok($$select 1 from public.account_balances$$, '42501', null,
   'anon cannot read balances');
 select throws_ok(
-  $$select public.record_transaction('2026-03-01', 'receipt', 'in', 100,
+  $$select public.record_transaction('2026-03-01', 'deposit', 'in', 100,
       'fa000000-0000-4000-8000-000000000001', 'anon')$$,
   '42501', null, 'anon cannot record');
 select throws_ok(

@@ -143,7 +143,7 @@ insert into public.financial_accounts (id, name, type) values
 insert into public.financial_transactions (
   txn_date, txn_type, direction, amount_centavos, account_id, description, recorded_by,
   approval_status, approved_by, approved_at
-) values (date '2020-01-01', 'receipt', 'in', 100000000, 'ef000000-0000-4000-8000-000000000001',
+) values (date '2020-01-01', 'deposit', 'in', 100000000, 'ef000000-0000-4000-8000-000000000001',
   'Fake opening balance', 'e1111111-1111-4111-8111-111111111111', 'approved',
   'e1111111-1111-4111-8111-111111111111', now());
 

@@ -130,6 +130,18 @@ isOneToOne: true
       referencedRelation: "financial_transactions"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "contributions_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    },{
       foreignKeyName: "contributions_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: false
@@ -241,6 +253,18 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "financial_transactions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_reverses_transaction_id_fkey"
+      columns: ["reverses_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_reverses_transaction_id_fkey"
+      columns: ["reverses_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
     }
                   ]
                 },"loan_applications": {
@@ -467,6 +491,18 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "financial_transactions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "loan_repayments_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
     },{
       foreignKeyName: "loan_repayments_loan_id_fkey"
       columns: ["loan_id"]
@@ -791,6 +827,18 @@ isOneToOne: true
       referencedRelation: "financial_transactions"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "contributions_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_ledger_transaction_id_fkey"
+      columns: ["ledger_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    },{
       foreignKeyName: "contributions_member_id_fkey"
       columns: ["member_id"]
 isOneToOne: false
@@ -826,6 +874,62 @@ isOneToOne: true
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"general_transactions": {
+                  Row: {
+                    "account_id": string,"account_name": string,"amount_centavos": number,"approval_status": Database["public"]['Enums']["approval_status"],"approved_at": string | null,"approved_by": string | null,"approved_by_name": string | null,"base_type": Database["public"]['Enums']["txn_type"] | null,"category": Database["public"]['Enums']["txn_category"],"description": string,"direction": Database["public"]['Enums']["txn_direction"],"id": string,"recorded_at": string,"recorded_by": string,"recorded_by_name": string | null,"reference_no": string | null,"rejected_at": string | null,"rejected_by": string | null,"rejection_reason": string | null,"reversed_by_transaction_id": string | null,"reversed_by_txn_code": string | null,"reverses_transaction_id": string | null,"reverses_txn_code": string | null,"txn_code": string,"txn_date": string,"txn_type": Database["public"]['Enums']["txn_type"]
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "financial_transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "account_balances"
+      referencedColumns: ["account_id"]
+    },{
+      foreignKeyName: "financial_transactions_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "financial_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_rejected_by_fkey"
+      columns: ["rejected_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_reverses_transaction_id_fkey"
+      columns: ["reverses_transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_reverses_transaction_id_fkey"
+      columns: ["reverses_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "financial_transactions_reverses_transaction_id_fkey"
+      columns: ["reverses_transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
     }
                   ]
                 },"loan_balances": {
@@ -965,6 +1069,11 @@ isOneToOne: false
 "finalize_application_approval":
 { Args: { "p_admin_id": string,"p_application_id": string,"p_remarks": string,"p_user_id": string }; Returns: Json
                            },
+"income_expense_summary":
+{ Args: { "p_from": string,"p_to": string }; Returns: {
+              "approved_centavos": number,"approved_count": number,"category": Database["public"]['Enums']["txn_category"],"kind": string,"net_centavos": number,"reversed_centavos": number,"reversed_count": number
+            }[]
+                           },
 "is_active_member":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1034,6 +1143,9 @@ isOneToOne: false
                            },
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
+                           },
+"record_general_transaction":
+{ Args: { "p_account_id": string,"p_amount_centavos": number,"p_approve"?: boolean,"p_category": Database["public"]['Enums']["txn_category"],"p_description": string,"p_reference_no"?: string,"p_txn_date": string,"p_txn_type": Database["public"]['Enums']["txn_type"] }; Returns: string
                            },
 "record_loan_repayment":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_loan_id": string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string }; Returns: string

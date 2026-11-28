@@ -20,6 +20,8 @@
 // admin-only; evaluate_loan_overdue is not callable through the API.
 // S24: loan_balances / loan_statement are own-rows-only and not writable; loan_quote() quotes the
 // caller's own loan and refuses another member's (42501); anon can neither read nor quote.
+// S27: general_transactions is admin-only (members 0 rows, anon refused); record_general_
+// transaction / approve_ / reject_ / reverse_transaction / income_expense_summary are admin-only.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -413,7 +415,10 @@ async function main() {
       details.error?.message ?? JSON.stringify(details.data),
     )
     // S22 · reminder schedule / loan state: own rows only (never another member's).
-    const otherLoans = await me.client.from('loan_details').select('id').eq('member_id', other.memberId)
+    const otherLoans = await me.client
+      .from('loan_details')
+      .select('id')
+      .eq('member_id', other.memberId)
     for (const table of ['loan_reminder_schedule', 'loan_state']) {
       const own = await me.client.from(table).select('loan_id')
       check(
@@ -427,7 +432,10 @@ async function main() {
       const write = await me.client.from(table).insert({ loan_id: loans.data?.[0]?.id })
       check(`${who}: ${table} insert refused`, Boolean(write.error), 'inserted')
     }
-    check(`${who}: other member's loan ids hidden`, !otherLoans.error && otherLoans.data.length === 0)
+    check(
+      `${who}: other member's loan ids hidden`,
+      !otherLoans.error && otherLoans.data.length === 0,
+    )
     const adminCreate = await me.client.rpc('admin_create_loan_application', {
       p_member_id: other.memberId,
       p_amount_centavos: 100,
@@ -462,10 +470,33 @@ async function main() {
       ['reject_loan_repayment_submission', { p_submission_id: ownLoanId, p_remarks: 'probe' }],
       // S25 · the overdue check is admin-only.
       ['run_overdue_evaluation', {}],
+      // S27 · general transactions and the income/expense summary are admin-only.
+      [
+        'record_general_transaction',
+        {
+          p_txn_type: 'receipt',
+          p_category: 'fee',
+          p_amount_centavos: 1,
+          p_account_id: ownLoanId,
+          p_txn_date: '2026-01-01',
+          p_description: 'isolation probe',
+        },
+      ],
+      ['approve_transaction', { p_transaction_id: ownLoanId }],
+      ['reject_transaction', { p_transaction_id: ownLoanId, p_reason: 'probe' }],
+      ['reverse_transaction', { p_transaction_id: ownLoanId, p_reason: 'probe' }],
+      ['income_expense_summary', { p_from: '2026-01-01', p_to: '2026-12-31' }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
     }
+    // S27 · general transactions are admin-only: a member sees none.
+    const general = await me.client.from('general_transactions').select('id')
+    check(
+      `${who}: general_transactions → 0 rows`,
+      !general.error && general.data.length === 0,
+      general.error?.message ?? `${general.data?.length} rows`,
+    )
     // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
     for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
       const own = await me.client.from(table).select('id, member_id, loan_id')
@@ -706,6 +737,26 @@ async function main() {
       adminRepayments.data.every((r) => r.allocation),
     adminRepayments.error?.message ?? JSON.stringify(adminRepayments.data?.[0]),
   )
+  // S27 · the admin reads the seeded general transactions and the income/expense summary.
+  const adminGeneral = await admin.client
+    .from('general_transactions')
+    .select('id, txn_type, amount_centavos::text, account_name')
+  check(
+    'admin: reads the seeded general transactions with fund-location names',
+    !adminGeneral.error &&
+      adminGeneral.data.length > 0 &&
+      adminGeneral.data.every((r) => r.account_name),
+    adminGeneral.error?.message ?? `${adminGeneral.data?.length} rows`,
+  )
+  const adminSummary = await admin.client.rpc('income_expense_summary', {
+    p_from: '2026-01-01',
+    p_to: '2026-12-31',
+  })
+  check(
+    'admin: income_expense_summary returns one row per category',
+    !adminSummary.error && adminSummary.data.length === 6,
+    adminSummary.error?.message ?? JSON.stringify(adminSummary.data),
+  )
   await admin.client.auth.signOut()
 
   console.log('# anon')
@@ -731,6 +782,7 @@ async function main() {
     'loan_balances',
     'loan_statement',
     'loan_overdue_evaluations',
+    'general_transactions',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -744,6 +796,15 @@ async function main() {
   check('anon: cannot call loan_quote', Boolean(anonQuote.error), JSON.stringify(anonQuote.data))
   const anonRun = await anon.rpc('run_overdue_evaluation')
   check('anon: cannot run the overdue check', Boolean(anonRun.error), JSON.stringify(anonRun.data))
+  const anonSummary = await anon.rpc('income_expense_summary', {
+    p_from: '2026-01-01',
+    p_to: '2026-12-31',
+  })
+  check(
+    'anon: cannot call income_expense_summary',
+    Boolean(anonSummary.error),
+    JSON.stringify(anonSummary.data),
+  )
 
   const anonList = await anon.storage.from('payment-receipts').list(sessions[0].userId)
   check(

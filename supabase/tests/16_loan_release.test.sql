@@ -118,13 +118,13 @@ insert into public.financial_transactions (
   txn_date, txn_type, direction, amount_centavos, account_id, description, recorded_by,
   approval_status, approved_by, approved_at
 ) values
-  (date '2020-01-01', 'receipt', 'in', 10000000, 'cf000000-0000-4000-8000-000000000001',
+  (date '2020-01-01', 'deposit', 'in', 10000000, 'cf000000-0000-4000-8000-000000000001',
    'Fake opening balance', 'c2222222-2222-4222-8222-222222222222', 'approved',
    'c2222222-2222-4222-8222-222222222222', now()),
-  (date '2020-01-01', 'receipt', 'in', 50000, 'cf000000-0000-4000-8000-000000000002',
+  (date '2020-01-01', 'deposit', 'in', 50000, 'cf000000-0000-4000-8000-000000000002',
    'Fake opening balance', 'c2222222-2222-4222-8222-222222222222', 'approved',
    'c2222222-2222-4222-8222-222222222222', now()),
-  (date '2020-01-01', 'receipt', 'in', 10000000, 'cf000000-0000-4000-8000-000000000003',
+  (date '2020-01-01', 'deposit', 'in', 10000000, 'cf000000-0000-4000-8000-000000000003',
    'Fake opening balance', 'c2222222-2222-4222-8222-222222222222', 'approved',
    'c2222222-2222-4222-8222-222222222222', now());
 update public.financial_accounts set is_active = false

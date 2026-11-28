@@ -517,7 +517,7 @@ select is((select total_savings_centavos from public.member_contribution_totals
 -- D12 via record_transaction / approve_transaction on the (now empty) overdraft vault
 select throws_ok(
   $$select public.record_transaction('2026-05-04', 'disbursement', 'out', 1,
-      'ef000000-0000-4000-8000-000000000003', 'overdraw by 1', p_approve => true)$$,
+      'ef000000-0000-4000-8000-000000000003', 'overdraw by 1', p_category => 'operating', p_approve => true)$$,
   '23514', null, 'D12: record_transaction cannot overdraw an empty fund location');
 select lives_ok(
   $$select public.record_transaction('2026-05-04', 'deposit', 'in', 500,
@@ -525,15 +525,15 @@ select lives_ok(
   'D12: deposit 500');
 select throws_ok(
   $$select public.record_transaction('2026-05-04', 'disbursement', 'out', 501,
-      'ef000000-0000-4000-8000-000000000003', 'balance + 1', p_approve => true)$$,
+      'ef000000-0000-4000-8000-000000000003', 'balance + 1', p_category => 'operating', p_approve => true)$$,
   '23514', null, 'D12: record_transaction of balance + 1 centavo is rejected');
 select lives_ok(
   $$insert into _ids select 'p1', public.record_transaction('2026-05-04', 'disbursement', 'out',
-      300, 'ef000000-0000-4000-8000-000000000003', 'pending payout')$$,
+      300, 'ef000000-0000-4000-8000-000000000003', 'pending payout', p_category => 'operating')$$,
   'D12: a pending outflow can be recorded (it does not move the balance)');
 select lives_ok(
   $$select public.record_transaction('2026-05-04', 'disbursement', 'out', 500,
-      'ef000000-0000-4000-8000-000000000003', 'exactly the balance', p_approve => true)$$,
+      'ef000000-0000-4000-8000-000000000003', 'exactly the balance', p_category => 'operating', p_approve => true)$$,
   'D12: record_transaction of exactly the balance succeeds');
 select throws_ok(
   $$select public.approve_transaction((select id from _ids where k = 'p1'))$$,
@@ -549,7 +549,7 @@ select is((select balance_centavos from public.account_balances
 -- an inflow. (The vault is at 0 here.)
 select lives_ok(
   $$insert into _ids select 'r1', public.record_transaction('2026-05-05', 'receipt', 'in', 400,
-      'ef000000-0000-4000-8000-000000000003', 'receipt to reverse', p_approve => true)$$,
+      'ef000000-0000-4000-8000-000000000003', 'receipt to reverse', p_category => 'other_income', p_approve => true)$$,
   'D12 reversal: receipt of 400');
 select lives_ok(
   $$select public.reverse_transaction((select id from _ids where k = 'r1'), 'entered in error')$$,
@@ -559,11 +559,11 @@ select is((select balance_centavos from public.account_balances
   'D12: balance back to 0 after the reversal');
 select lives_ok(
   $$insert into _ids select 'r2', public.record_transaction('2026-05-05', 'receipt', 'in', 1000,
-      'ef000000-0000-4000-8000-000000000003', 'receipt later spent', p_approve => true)$$,
+      'ef000000-0000-4000-8000-000000000003', 'receipt later spent', p_category => 'other_income', p_approve => true)$$,
   'D12 reversal: receipt of 1000');
 select lives_ok(
   $$insert into _ids select 'd1', public.record_transaction('2026-05-05', 'disbursement', 'out',
-      600, 'ef000000-0000-4000-8000-000000000003', 'spend 600', p_approve => true)$$,
+      600, 'ef000000-0000-4000-8000-000000000003', 'spend 600', p_category => 'operating', p_approve => true)$$,
   'D12 reversal: spend 600 (balance 400)');
 select throws_ok(
   $$select public.reverse_transaction((select id from _ids where k = 'r2'), 'entered in error')$$,

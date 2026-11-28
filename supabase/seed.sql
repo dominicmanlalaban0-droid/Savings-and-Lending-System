@@ -62,7 +62,8 @@ where id = '00000000-0000-4000-8000-00000000b002';
 -- ---------------------------------------------------------------------------
 -- S13 · fund locations and a few FAKE ledger rows (amounts in centavos).
 -- (S14: txn_type 'contribution' is reserved for record_contribution(), so the opening rows
--- are plain receipts; real contributions are seeded further below.)
+-- are plain deposits/receipts; real contributions are seeded further below.
+-- S27: categories follow the D6 type rules — receipt = income category, deposit = none.)
 -- Only the last 4 digits of the (fake) bank account number are stored.
 -- ---------------------------------------------------------------------------
 insert into public.financial_accounts (id, name, type, institution, account_number_last4)
@@ -77,8 +78,8 @@ insert into public.financial_transactions (
   category, recorded_by, member_id, approval_status, approved_by, approved_at
 )
 values
-  ('00000000-0000-4000-8000-0000000fb001', '2026-01-05', 'receipt', 'in', 150000,
-   '00000000-0000-4000-8000-0000000fa001', 'OR-0001', 'Seed: fake opening cash receipt',
+  ('00000000-0000-4000-8000-0000000fb001', '2026-01-05', 'deposit', 'in', 150000,
+   '00000000-0000-4000-8000-0000000fa001', 'OR-0001', 'Seed: fake opening cash deposit',
    'none', '00000000-0000-4000-8000-00000000a001', null,
    'approved', '00000000-0000-4000-8000-00000000a001', now()),
   ('00000000-0000-4000-8000-0000000fb002', '2026-01-10', 'deposit', 'in', 100000,
@@ -91,7 +92,7 @@ values
    'approved', '00000000-0000-4000-8000-00000000a001', now()),
   ('00000000-0000-4000-8000-0000000fb004', '2026-02-10', 'receipt', 'in', 50050,
    '00000000-0000-4000-8000-0000000fa003', 'GC-REF-0001', 'Seed: fake pending e-wallet receipt',
-   'none', '00000000-0000-4000-8000-00000000a001', null,
+   'other_income', '00000000-0000-4000-8000-00000000a001', null,
    'pending', null, null);
 
 -- ---------------------------------------------------------------------------

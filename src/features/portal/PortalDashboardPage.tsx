@@ -2,13 +2,15 @@ import { Receipt } from 'lucide-react'
 import { PageHeader } from '@/app/pages'
 import { Card, StatCard } from '@/components/ui/cards'
 import { formatDateJoined, loadClient, type GetClient } from '@/features/members/members'
+import { formatExactPHP, ZERO_TOTALS, type TotalsFigures } from '@/features/contributions/summaries'
 import { formatPHP } from '@/lib/money'
-import { useMyMember } from './hooks'
+import { useMyContributionTotals, useMyMember } from './hooks'
 import {
   CONTRIBUTIONS_NOTE,
   LOANS_NOTE,
   MY_MEMBER_LOAD_FAILED,
   MY_MEMBER_NOT_LINKED,
+  MY_TOTALS_LOAD_FAILED,
   PLACEHOLDER_PORTAL_SUMMARY,
   TRANSACTIONS_NOTE,
   type PortalSummary,
@@ -52,11 +54,15 @@ export function PortalDashboardPage({
   summary = PLACEHOLDER_PORTAL_SUMMARY,
 }: {
   getClient?: GetClient
-  /** Figures are placeholders until S17 / S26 / S33 provide verified-only totals. */
+  /** Loan/transaction figures are placeholders until S26 / S33 provide verified-only totals. */
   summary?: PortalSummary
 }) {
   const s = summary
   const next = s.nextPaymentDue
+  // Real verified-only figures (S17); pending submissions never reach this view.
+  const totals = useMyContributionTotals(getClient)
+  const money = (pick: (t: TotalsFigures) => bigint) =>
+    totals.isError ? '—' : formatExactPHP(pick(totals.data ?? ZERO_TOTALS))
   return (
     <>
       <PageHeader
@@ -72,16 +78,23 @@ export function PortalDashboardPage({
         >
           My account
         </h2>
+        {totals.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            {MY_TOTALS_LOAD_FAILED}
+          </p>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard
             label="Total Contributions"
-            value={formatPHP(s.totalContributions)}
+            value={money((t) => t.totalContributions)}
             hint={CONTRIBUTIONS_NOTE}
+            loading={totals.isPending}
           />
           <StatCard
             label="Total Savings"
-            value={formatPHP(s.totalSavings)}
+            value={money((t) => t.totalSavings)}
             hint={CONTRIBUTIONS_NOTE}
+            loading={totals.isPending}
           />
           <StatCard
             label="Active Loans"

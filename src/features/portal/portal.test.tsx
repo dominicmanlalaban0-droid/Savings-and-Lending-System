@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import type { Session } from '@supabase/supabase-js'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,18 @@ import { AuthContext, type AuthContextValue } from '@/app/auth/auth-context'
 import { AppRoutes } from '@/app/router'
 import { centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
+import {
+  CONTRIBUTION_DETAIL_COLUMNS,
+  toContribution,
+  type ContributionDetailRow,
+} from '@/features/contributions/contributions'
+import {
+  MEMBER_TOTALS_COLUMNS,
+  totalsOf,
+  type MemberTotalsRow,
+} from '@/features/contributions/summaries'
+import { toSubmission, type SubmissionRow } from '@/features/payments/payments'
+import { MyContributionsPage, PENDING_LABEL } from './MyContributionsPage'
 import { MyProfilePage } from './MyProfilePage'
 import { PortalDashboardPage } from './PortalDashboardPage'
 import {
@@ -16,8 +28,10 @@ import {
   MY_MEMBER_COLUMNS,
   MY_MEMBER_LOAD_FAILED,
   MY_MEMBER_NOT_LINKED,
+  MY_TOTALS_LOAD_FAILED,
   myMemberQueryKey,
   PLACEHOLDER_PORTAL_SUMMARY,
+  splitOwnContributions,
   TRANSACTIONS_NOTE,
   type MyMember,
   type PortalSummary,
@@ -35,21 +49,155 @@ const ME: MyMember = {
 
 type ProfileRow = { member_id: string | null; member: MyMember | null }
 
-/** Mocked client for the single portal query; records every builder call. */
+const MY_TOTALS: MemberTotalsRow = {
+  member_id: ME.id,
+  member_code: ME.member_code,
+  member_name: ME.full_name,
+  total_contributions_centavos: '150000',
+  total_withdrawals_centavos: '25050',
+  total_savings_centavos: '124950',
+  verified_count: 3,
+  pending_count: 0,
+}
+
+const DETAIL: ContributionDetailRow = {
+  id: 'c-1',
+  contribution_code: 'CT-000011',
+  member_id: ME.id,
+  member_code: ME.member_code,
+  member_name: ME.full_name,
+  txn_date: '2026-02-01',
+  amount_centavos: '100000',
+  kind: 'contribution',
+  payment_method: 'cash',
+  account_id: 'a-1',
+  // RLS hides financial_accounts from members, so the joined name is null.
+  account_name: null,
+  reference_no: 'OR-1',
+  status: 'verified',
+  verified_by: 'u-admin',
+  verified_at: '2026-02-01T00:00:00Z',
+  remarks: null,
+  ledger_txn_code: null,
+}
+
+const MY_DETAILS: ContributionDetailRow[] = [
+  DETAIL,
+  {
+    ...DETAIL,
+    id: 'c-2',
+    contribution_code: 'CT-000012',
+    txn_date: '2026-03-05',
+    amount_centavos: '50000',
+  },
+  {
+    ...DETAIL,
+    id: 'c-3',
+    contribution_code: 'CT-000013',
+    txn_date: '2026-04-10',
+    amount_centavos: '25050',
+    kind: 'withdrawal',
+  },
+  {
+    ...DETAIL,
+    id: 'c-4',
+    contribution_code: 'CT-000014',
+    txn_date: '2026-04-11',
+    amount_centavos: '88800',
+    status: 'rejected',
+  },
+]
+
+const SUBMISSION: SubmissionRow = {
+  id: 's-1',
+  submission_code: 'PS-000021',
+  amount_centavos: '77700',
+  paid_on: '2026-05-02',
+  payment_method: 'e_wallet',
+  reference_no: 'GC-9',
+  member_note: null,
+  receipt_path: null,
+  status: 'pending',
+  review_remarks: null,
+  submitted_at: '2026-05-02T01:00:00Z',
+}
+
+const MY_SUBMISSIONS: SubmissionRow[] = [
+  SUBMISSION,
+  {
+    ...SUBMISSION,
+    id: 's-2',
+    submission_code: 'PS-000022',
+    amount_centavos: '33300',
+    status: 'verified',
+  },
+  {
+    ...SUBMISSION,
+    id: 's-3',
+    submission_code: 'PS-000023',
+    amount_centavos: '44400',
+    status: 'rejected',
+  },
+]
+
+/** Mocked client for the portal queries (table-aware); records every builder call. */
 function fakePortalClient(
-  opts: { row?: ProfileRow | null; error?: { message: string } | null } = {},
+  opts: {
+    row?: ProfileRow | null
+    error?: { message: string } | null
+    totals?: MemberTotalsRow | null
+    totalsError?: { message: string } | null
+    details?: ContributionDetailRow[]
+    submissions?: SubmissionRow[]
+  } = {},
 ) {
   const row = opts.row === undefined ? { member_id: ME.id, member: ME } : opts.row
+  const totals = opts.totals === undefined ? MY_TOTALS : opts.totals
   const eq = vi.fn()
   const filter = vi.fn()
   const match = vi.fn()
   const maybeSingle = vi.fn(async () => ({ data: row, error: opts.error ?? null }))
   const select = vi.fn(() => ({ maybeSingle, eq, filter, match }))
+  const totalsMaybeSingle = vi.fn(async () =>
+    opts.totalsError ? { data: null, error: opts.totalsError } : { data: totals, error: null },
+  )
+  const totalsSelect = vi.fn(() => ({ maybeSingle: totalsMaybeSingle, eq, filter, match }))
+  const detailsSelect = vi.fn(() => ({
+    order: async () => ({ data: opts.details ?? MY_DETAILS, error: null }),
+    eq,
+    filter,
+    match,
+  }))
+  const submissionsSelect = vi.fn(() => ({
+    order: async () => ({ data: opts.submissions ?? MY_SUBMISSIONS, error: null }),
+    eq,
+    filter,
+    match,
+  }))
   const update = vi.fn()
   const del = vi.fn()
-  const from = vi.fn(() => ({ select, update, delete: del }))
+  const from = vi.fn((table: string) => {
+    if (table === 'member_contribution_totals') return { select: totalsSelect }
+    if (table === 'contribution_details') return { select: detailsSelect }
+    if (table === 'contribution_payment_submissions') return { select: submissionsSelect }
+    return { select, update, delete: del }
+  })
   const client = { from } as unknown as TypedSupabaseClient
-  return { from, select, maybeSingle, eq, filter, match, update, del, client }
+  return {
+    from,
+    select,
+    maybeSingle,
+    eq,
+    filter,
+    match,
+    update,
+    del,
+    totalsSelect,
+    totalsMaybeSingle,
+    detailsSelect,
+    submissionsSelect,
+    client,
+  }
 }
 
 function authValue(userId = 'user-1'): AuthContextValue {
@@ -135,15 +283,18 @@ describe('fetchMyMember', () => {
 })
 
 describe('PortalDashboardPage', () => {
-  it('renders every spec §5 card with placeholder values and module notes', async () => {
+  it('renders every spec §5 card: real verified totals, loan placeholders and notes', async () => {
     const fake = fakePortalClient()
     renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
 
     for (const label of SECTION5_CARDS) expect(card(label)).toBeInTheDocument()
-    expect(within(card('Total Contributions')).getByText('₱0.00')).toBeInTheDocument()
+    expect(await within(card('Total Contributions')).findByText('₱1,500.00')).toBeInTheDocument()
     expect(within(card('Total Contributions')).getByText(CONTRIBUTIONS_NOTE)).toBeInTheDocument()
-    expect(within(card('Total Savings')).getByText('₱0.00')).toBeInTheDocument()
+    // D9: savings = contributions − withdrawals, straight from the view.
+    expect(within(card('Total Savings')).getByText('₱1,249.50')).toBeInTheDocument()
     expect(within(card('Total Savings')).getByText(CONTRIBUTIONS_NOTE)).toBeInTheDocument()
+    expect(fake.from).toHaveBeenCalledWith('member_contribution_totals')
+    expect(fake.totalsSelect).toHaveBeenCalledWith(MEMBER_TOTALS_COLUMNS)
     expect(within(card('Active Loans')).getByText('0')).toBeInTheDocument()
     for (const label of ['Active Loans', 'Outstanding Principal', 'Outstanding Interest']) {
       expect(within(card(label)).getByText(LOANS_NOTE)).toBeInTheDocument()
@@ -168,10 +319,31 @@ describe('PortalDashboardPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Member portal' })).toBeInTheDocument()
   })
 
-  it('placeholder summary is all zero / empty (no real figures before S17/S26/S33)', () => {
+  it('dashboard totals send no id filter (RLS isolates the row)', async () => {
+    const fake = fakePortalClient()
+    renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
+    await within(card('Total Contributions')).findByText('₱1,500.00')
+    expect(fake.totalsMaybeSingle).toHaveBeenCalledTimes(1)
+    expect(fake.eq).not.toHaveBeenCalled()
+    expect(fake.filter).not.toHaveBeenCalled()
+  })
+
+  it('dashboard totals: zero when there is no totals row, "—" with an alert on error', async () => {
+    const none = fakePortalClient({ totals: null })
+    const { unmount } = renderWith(<PortalDashboardPage getClient={async () => none.client} />)
+    await waitFor(() =>
+      expect(within(card('Total Contributions')).getByText('₱0.00')).toBeInTheDocument(),
+    )
+    unmount()
+    const failing = fakePortalClient({ totalsError: { message: 'boom' } })
+    renderWith(<PortalDashboardPage getClient={async () => failing.client} />)
+    expect(await screen.findByText(MY_TOTALS_LOAD_FAILED)).toBeInTheDocument()
+    expect(within(card('Total Contributions')).getByText('—')).toBeInTheDocument()
+    expect(within(card('Total Savings')).getByText('—')).toBeInTheDocument()
+  })
+
+  it('placeholder summary is all zero / empty (no loan figures before S26/S33)', () => {
     expect(PLACEHOLDER_PORTAL_SUMMARY).toEqual({
-      totalContributions: 0,
-      totalSavings: 0,
       activeLoans: 0,
       outstandingPrincipal: 0,
       outstandingInterest: 0,
@@ -182,8 +354,6 @@ describe('PortalDashboardPage', () => {
 
   it('formats typed Centavos / ISO date figures when a summary is supplied', async () => {
     const summary: PortalSummary = {
-      totalContributions: centavos(1_234_56),
-      totalSavings: centavos(1_000_00),
       activeLoans: 2,
       outstandingPrincipal: centavos(50_000_00),
       outstandingInterest: centavos(1_500_25),
@@ -194,7 +364,6 @@ describe('PortalDashboardPage', () => {
     }
     const fake = fakePortalClient()
     renderWith(<PortalDashboardPage getClient={async () => fake.client} summary={summary} />)
-    expect(within(card('Total Contributions')).getByText('₱1,234.56')).toBeInTheDocument()
     expect(within(card('Outstanding Interest')).getByText('₱1,500.25')).toBeInTheDocument()
     expect(within(card('Next Payment Due')).getByText('Dec 5, 2026')).toBeInTheDocument()
     expect(
@@ -217,6 +386,96 @@ describe('PortalDashboardPage', () => {
     const fake = fakePortalClient({ error: { message: 'boom' } })
     renderWith(<PortalDashboardPage getClient={async () => fake.client} />)
     expect(await screen.findByText(MY_MEMBER_LOAD_FAILED)).toBeInTheDocument()
+  })
+})
+
+describe('splitOwnContributions (S17)', () => {
+  it('verified rows form the history; pending rows are separate and never in totals', () => {
+    const contributions = [
+      ...MY_DETAILS,
+      {
+        ...DETAIL,
+        id: 'c-5',
+        contribution_code: 'CT-000015',
+        txn_date: '2026-06-01',
+        amount_centavos: '99900',
+        status: 'pending' as const,
+      },
+    ].map(toContribution)
+    const submissions = MY_SUBMISSIONS.map(toSubmission)
+    const { history, pending } = splitOwnContributions(contributions, submissions)
+
+    expect(history.map((c) => c.code)).toEqual(['CT-000011', 'CT-000012', 'CT-000013'])
+    expect(pending.map((p) => [p.code, p.amount, p.source])).toEqual([
+      ['CT-000015', 99900, 'contribution'],
+      ['PS-000021', 77700, 'submission'],
+    ])
+    // The official figure from the verified history excludes every pending/rejected amount.
+    expect(totalsOf(history)).toEqual({
+      totalContributions: 150000n,
+      totalWithdrawals: 25050n,
+      totalSavings: 124950n,
+    })
+    expect(totalsOf(contributions)).toEqual(totalsOf(history))
+  })
+})
+
+describe('MyContributionsPage', () => {
+  it('shows own verified history, view totals and pending confirmations separately', async () => {
+    const fake = fakePortalClient()
+    renderWith(<MyContributionsPage getClient={async () => fake.client} />)
+
+    expect(await screen.findByText('CT-000011')).toBeInTheDocument()
+    expect(fake.detailsSelect).toHaveBeenCalledWith(CONTRIBUTION_DETAIL_COLUMNS)
+    expect(fake.eq).not.toHaveBeenCalled()
+    expect(fake.filter).not.toHaveBeenCalled()
+
+    // Totals come from member_contribution_totals (verified only).
+    expect(await within(card('Total Contributions')).findByText('₱1,500.00')).toBeInTheDocument()
+    expect(within(card('Savings Withdrawals')).getByText('₱250.50')).toBeInTheDocument()
+    expect(within(card('Total Savings')).getByText('₱1,249.50')).toBeInTheDocument()
+
+    const history = screen.getByRole('table', { name: 'My verified contributions' })
+    for (const header of ['Date', 'Transaction ID', 'Amount', 'Method', 'Type']) {
+      expect(
+        within(history).getByRole('columnheader', { name: new RegExp(header) }),
+      ).toBeInTheDocument()
+    }
+    // Fund location names are hidden from members by RLS → the column is omitted.
+    expect(
+      within(history).queryByRole('columnheader', { name: /Fund location/ }),
+    ).not.toBeInTheDocument()
+    const withdrawal = within(history).getByText('CT-000013').closest('tr')!
+    expect(within(withdrawal).getByText('-₱250.50')).toBeInTheDocument()
+    expect(within(withdrawal).getByText('Savings withdrawal')).toBeInTheDocument()
+    expect(within(history).getByText('Feb 1, 2026')).toBeInTheDocument()
+    // Rejected contributions are not part of the history.
+    expect(screen.queryByText('CT-000014')).not.toBeInTheDocument()
+
+    const pendingList = await screen.findByRole('list', { name: 'Pending confirmations list' })
+    const items = within(pendingList).getAllByRole('listitem')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toHaveTextContent('PS-000021')
+    expect(items[0]).toHaveTextContent('₱777.00')
+    expect(items[0]).toHaveTextContent(PENDING_LABEL)
+    expect(within(history).queryByText('PS-000021')).not.toBeInTheDocument()
+    // Verified / rejected submissions are not listed as pending.
+    expect(screen.queryByText('PS-000022')).not.toBeInTheDocument()
+    expect(screen.queryByText('PS-000023')).not.toBeInTheDocument()
+    // Pending amounts never leak into the totals cards.
+    expect(card('Total Contributions')).not.toHaveTextContent('₱777.00')
+  })
+
+  it('shows the fund location column when names are visible', async () => {
+    const fake = fakePortalClient({
+      details: [{ ...DETAIL, account_name: 'Cash on Hand' }],
+      submissions: [],
+    })
+    renderWith(<MyContributionsPage getClient={async () => fake.client} />)
+    const history = await screen.findByRole('table', { name: 'My verified contributions' })
+    expect(await within(history).findByText('Cash on Hand')).toBeInTheDocument()
+    expect(within(history).getByRole('columnheader', { name: /Fund location/ })).toBeInTheDocument()
+    expect(await screen.findByText('No pending payment confirmations.')).toBeInTheDocument()
   })
 })
 
@@ -318,6 +577,21 @@ describe('portal routes', () => {
     expect(within(nav).getByRole('link', { name: 'Profile' })).toHaveAttribute(
       'href',
       '/portal/profile',
+    )
+  })
+
+  it('/portal/contributions renders My contributions (not "Coming soon")', async () => {
+    // Data rendering is covered by the MyContributionsPage tests above (explicit getClient).
+    renderRoute('/portal/contributions')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'My contributions' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pending confirmations' })).toBeInTheDocument()
+    expect(screen.queryByText('Coming soon')).not.toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(within(nav).getByRole('link', { name: 'Contributions' })).toHaveAttribute(
+      'href',
+      '/portal/contributions',
     )
   })
 })

@@ -21,9 +21,16 @@ vi.mock('@/lib/supabase', () => {
     status: 'active',
   }
   const maybeSingle = async () => ({ data: { member_id: member.id, member }, error: null })
+  // /portal (S17): the dashboard's own verified totals — no row yet means zero.
+  const noTotals = async () => ({ data: null, error: null })
   // /admin: the dashboard's pending payment confirmations count (S16).
   const rpc = async () => ({ data: 0, error: null })
-  return { supabase: { from: () => ({ select: () => ({ maybeSingle }) }), rpc } }
+  const from = (table: string) => ({
+    select: () => ({
+      maybeSingle: table === 'member_contribution_totals' ? noTotals : maybeSingle,
+    }),
+  })
+  return { supabase: { from, rpc } }
 })
 
 beforeAll(() => {

@@ -1,4 +1,6 @@
+import type { Contribution, PaymentMethod } from '@/features/contributions/contributions'
 import type { MemberStatus } from '@/features/members/members'
+import type { PaymentSubmission } from '@/features/payments/payments'
 import type { ISODate } from '@/lib/dates'
 import { centavos, type Centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
@@ -60,10 +62,11 @@ export type RecentTransaction = {
 
 export type NextPaymentDue = { date: ISODate; amount: Centavos }
 
-/** Spec §5 member dashboard figures. */
+/**
+ * Spec §5 member dashboard figures that are still placeholders. Total Contributions and Total
+ * Savings are real since S17: they come from `member_contribution_totals` (verified only).
+ */
 export type PortalSummary = {
-  totalContributions: Centavos
-  totalSavings: Centavos
   activeLoans: number
   outstandingPrincipal: Centavos
   outstandingInterest: Centavos
@@ -71,20 +74,79 @@ export type PortalSummary = {
   recentTransactions: readonly RecentTransaction[]
 }
 
-export const CONTRIBUTIONS_NOTE = 'Available after the contributions module'
+export const CONTRIBUTIONS_NOTE = 'Verified only — pending payments are not counted'
 export const LOANS_NOTE = 'Available after the loans module'
 export const TRANSACTIONS_NOTE = 'Available after the contributions and loans modules'
 
+export const MY_TOTALS_LOAD_FAILED = 'Your contribution totals could not be loaded.'
+
+/** Cache keys scoped to the signed-in user (never sent to the database as a filter). */
+export const myContributionTotalsQueryKey = (userId: string) =>
+  ['portal', 'my-contribution-totals', userId] as const
+export const myContributionsQueryKey = (userId: string) =>
+  ['portal', 'my-contributions', userId] as const
+
 /**
- * PLACEHOLDER: real verified-only figures arrive with S17 (contributions), S26 (loans) and
- * S33 (transactions). Nothing here is read from the database.
+ * PLACEHOLDER: real verified-only figures arrive with S26 (loans) and S33 (transactions).
+ * Nothing here is read from the database.
  */
 export const PLACEHOLDER_PORTAL_SUMMARY: PortalSummary = {
-  totalContributions: centavos(0),
-  totalSavings: centavos(0),
   activeLoans: 0,
   outstandingPrincipal: centavos(0),
   outstandingInterest: centavos(0),
   nextPaymentDue: null,
   recentTransactions: [],
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* My contributions (S17)                                                                          */
+/* ---------------------------------------------------------------------------------------------- */
+
+/** Something the member paid that the treasurer has not verified yet (zero balance effect). */
+export type PendingItem = {
+  id: string
+  code: string
+  date: ISODate
+  amount: Centavos
+  paymentMethod: PaymentMethod
+  referenceNo: string | null
+  source: 'submission' | 'contribution'
+}
+
+/**
+ * Splits the member's own rows: `history` = VERIFIED contributions/withdrawals only (the rows
+ * that count); `pending` = pending payment submissions plus any pending contribution rows.
+ * Rejected rows appear in neither. Pending amounts are never part of any total.
+ */
+export function splitOwnContributions(
+  contributions: readonly Contribution[],
+  submissions: readonly PaymentSubmission[],
+): { history: Contribution[]; pending: PendingItem[] } {
+  const history = contributions.filter((c) => c.status === 'verified')
+  const pending: PendingItem[] = [
+    ...submissions
+      .filter((s) => s.status === 'pending')
+      .map((s) => ({
+        id: `submission:${s.id}`,
+        code: s.code,
+        date: s.paidOn,
+        amount: s.amount,
+        paymentMethod: s.paymentMethod,
+        referenceNo: s.referenceNo,
+        source: 'submission' as const,
+      })),
+    ...contributions
+      .filter((c) => c.status === 'pending')
+      .map((c) => ({
+        id: `contribution:${c.id}`,
+        code: c.code,
+        date: c.txnDate,
+        amount: c.amount,
+        paymentMethod: c.paymentMethod,
+        referenceNo: c.referenceNo,
+        source: 'contribution' as const,
+      })),
+  ]
+  pending.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+  return { history, pending }
 }

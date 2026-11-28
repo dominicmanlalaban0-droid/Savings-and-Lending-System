@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 import { ContributionsPage } from './ContributionsPage'
 import { CONTRIBUTION_DETAIL_COLUMNS, type ContributionDetailRow } from './contributions'
+import { MEMBER_TOTALS_COLUMNS, type MemberTotalsRow } from './summaries'
 
 const base: ContributionDetailRow = {
   id: 'c-1',
@@ -54,6 +55,30 @@ const ROWS: ContributionDetailRow[] = [
   },
 ]
 
+const TOTALS: MemberTotalsRow[] = [
+  {
+    member_id: 'm-1',
+    member_code: 'M-000001',
+    member_name: 'Fake Ana Reyes',
+    total_contributions_centavos: '100000',
+    total_withdrawals_centavos: '25000',
+    total_savings_centavos: '75000',
+    verified_count: 2,
+    pending_count: 0,
+  },
+  {
+    member_id: 'm-2',
+    member_code: 'M-000002',
+    member_name: 'Fake Ben Cruz',
+    // Beyond 2^53: must render exactly.
+    total_contributions_centavos: '9007199254740993',
+    total_withdrawals_centavos: '0',
+    total_savings_centavos: '9007199254740993',
+    verified_count: 1,
+    pending_count: 1,
+  },
+]
+
 function fakeClient(opts: { rpcError?: { message: string } } = {}) {
   const detailsOrder = vi.fn(async () => ({ data: ROWS, error: null }))
   const detailsSelect = vi.fn(() => ({ order: detailsOrder }))
@@ -70,8 +95,12 @@ function fakeClient(opts: { rpcError?: { message: string } } = {}) {
   const accountsEq = vi.fn(() => ({
     order: async () => ({ data: [{ id: 'a-1', name: 'Cash on Hand' }], error: null }),
   }))
+  const totalsSelect = vi.fn(() => ({
+    order: async () => ({ data: TOTALS, error: null }),
+  }))
   const from = vi.fn((table: string) => {
     if (table === 'contribution_details') return { select: detailsSelect }
+    if (table === 'member_contribution_totals') return { select: totalsSelect }
     if (table === 'members') return { select: membersSelect }
     if (table === 'financial_accounts') return { select: () => ({ eq: accountsEq }) }
     throw new Error(`unexpected table ${table}`)
@@ -84,6 +113,7 @@ function fakeClient(opts: { rpcError?: { message: string } } = {}) {
     from,
     rpc,
     detailsSelect,
+    totalsSelect,
     membersSelect,
     accountsEq,
     getClient: async () => client,
@@ -97,7 +127,7 @@ function renderPage(fake = fakeClient()) {
   render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <ContributionsPage getClient={fake.getClient} />
+        <ContributionsPage getClient={fake.getClient} currentYear={2026} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -260,5 +290,107 @@ describe('ContributionsPage', () => {
     ).toBeInTheDocument()
     expect(fake.rpc).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('dialog', { name: 'Record contribution' })).toBeInTheDocument()
+  })
+})
+
+describe('ContributionsPage summaries (S17)', () => {
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+  })
+
+  it('does not query member totals until the per-member tab is opened', async () => {
+    const fake = renderPage()
+    await screen.findByText('CT-000001')
+    expect(fake.totalsSelect).not.toHaveBeenCalled()
+    expect(screen.getByRole('tab', { name: 'All contributions' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('per-member tab lists member_contribution_totals with exact PHP figures', async () => {
+    const fake = renderPage()
+    fireEvent.click(await screen.findByRole('tab', { name: 'Per-member summary' }))
+    const table = await screen.findByRole('table', { name: 'Per-member summary' })
+    expect(await within(table).findByText('Fake Ana Reyes')).toBeInTheDocument()
+    expect(fake.from).toHaveBeenCalledWith('member_contribution_totals')
+    expect(fake.totalsSelect).toHaveBeenCalledWith(MEMBER_TOTALS_COLUMNS)
+    for (const header of [
+      'Member ID',
+      'Member name',
+      'Total contributions',
+      'Withdrawals',
+      'Total savings',
+    ]) {
+      expect(
+        within(table).getByRole('columnheader', { name: new RegExp(header) }),
+      ).toBeInTheDocument()
+    }
+    const ana = within(table).getByText('M-000001').closest('tr')!
+    expect(within(ana).getByText('₱1,000.00')).toBeInTheDocument()
+    expect(within(ana).getByText('₱250.00')).toBeInTheDocument()
+    expect(within(ana).getByText('₱750.00')).toBeInTheDocument()
+    const ben = within(table).getByText('M-000002').closest('tr')!
+    expect(within(ben).getAllByText('₱90,071,992,547,409.93')).toHaveLength(2)
+    expect(within(ben).getByText('₱0.00')).toBeInTheDocument()
+  })
+
+  it('monthly tab: verified only, withdrawals subtract, empty months zero', async () => {
+    renderPage()
+    await screen.findByText('CT-000001')
+    fireEvent.click(screen.getByRole('tab', { name: 'Monthly summary' }))
+    const table = await screen.findByRole('table', { name: 'Monthly summary 2026' })
+    const cells = (label: string) =>
+      within(within(table).getByRole('rowheader', { name: label }).closest('tr')!)
+        .getAllByRole('cell')
+        .map((c) => c.textContent)
+    expect(cells('Jan')).toEqual(['₱0.00', '₱0.00', '₱0.00'])
+    expect(cells('Feb')).toEqual(['₱1,000.00', '₱0.00', '₱1,000.00'])
+    // March: the pending ₱750.50 is not counted; the verified withdrawal subtracts.
+    expect(cells('Mar')).toEqual(['₱0.00', '₱250.00', '-₱250.00'])
+    expect(cells('Dec')).toEqual(['₱0.00', '₱0.00', '₱0.00'])
+    expect(cells('Total')).toEqual(['₱1,000.00', '₱250.00', '₱750.00'])
+    expect(screen.getByRole('region', { name: 'Monthly contributions 2026' })).toBeInTheDocument()
+    expect(screen.getByTestId('chart-container')).toBeInTheDocument()
+    const panel = screen.getByRole('tabpanel', { name: 'Monthly summary' })
+    expect(panel.textContent).not.toContain('₱750.50')
+
+    const year = screen.getByRole('combobox', { name: 'Summary year' })
+    expect(
+      within(year)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['2026'])
+  })
+
+  it('monthly tab shows the empty state for a year with no verified rows', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const fake = fakeClient()
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ContributionsPage getClient={fake.getClient} currentYear={2027} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('CT-000001')
+    fireEvent.click(screen.getByRole('tab', { name: 'Monthly summary' }))
+    expect(await screen.findByText('No verified contributions this year.')).toBeInTheDocument()
+    const year = screen.getByRole('combobox', { name: 'Summary year' })
+    expect(
+      within(year)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['2027', '2026'])
+    fireEvent.change(year, { target: { value: '2026' } })
+    expect(await screen.findByRole('table', { name: 'Monthly summary 2026' })).toBeInTheDocument()
+    expect(screen.queryByText('No verified contributions this year.')).not.toBeInTheDocument()
   })
 })

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
 import { todayInManila } from '@/lib/dates'
 import { formatPHP, negate } from '@/lib/money'
+import { MemberTotalsTable, MonthlySummaryView } from './ContributionSummaries'
 import { useContributionFormOptions, useContributions, useRecordContribution } from './hooks'
 import {
   CONTRIBUTION_KINDS,
@@ -230,7 +231,24 @@ function RecordContributionModal({
   )
 }
 
-export function ContributionsPage({ getClient = loadClient }: { getClient?: GetClient }) {
+const TABS = [
+  { id: 'all', label: 'All contributions' },
+  { id: 'members', label: 'Per-member summary' },
+  { id: 'monthly', label: 'Monthly summary' },
+] as const
+type TabId = (typeof TABS)[number]['id']
+
+const currentManilaYear = () => Number(todayInManila().slice(0, 4))
+
+export function ContributionsPage({
+  getClient = loadClient,
+  currentYear = currentManilaYear(),
+}: {
+  getClient?: GetClient
+  /** Default year of the monthly summary (Asia/Manila). */
+  currentYear?: number
+}) {
+  const [tab, setTab] = useState<TabId>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [recording, setRecording] = useState(false)
   const contributions = useContributions(getClient)
@@ -299,7 +317,49 @@ export function ContributionsPage({ getClient = loadClient }: { getClient?: GetC
           </Button>
         }
       />
-      <Card className="p-4 sm:p-6">
+      <div role="tablist" aria-label="Contribution views" className="flex flex-wrap gap-2">
+        {TABS.map((t) => (
+          <Button
+            key={t.id}
+            id={`contrib-tab-${t.id}`}
+            role="tab"
+            type="button"
+            size="sm"
+            variant={tab === t.id ? 'default' : 'outline'}
+            aria-selected={tab === t.id}
+            aria-controls={`contrib-panel-${t.id}`}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </Button>
+        ))}
+      </div>
+      {tab === 'members' ? (
+        <div role="tabpanel" id="contrib-panel-members" aria-labelledby="contrib-tab-members">
+          <MemberTotalsTable getClient={getClient} />
+        </div>
+      ) : null}
+      {tab === 'monthly' ? (
+        <div role="tabpanel" id="contrib-panel-monthly" aria-labelledby="contrib-tab-monthly">
+          {contributions.isError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {CONTRIBUTIONS_LOAD_FAILED}
+            </p>
+          ) : null}
+          <MonthlySummaryView
+            contributions={contributions.data ?? []}
+            loading={contributions.isLoading}
+            currentYear={currentYear}
+          />
+        </div>
+      ) : null}
+      <Card
+        className="p-4 sm:p-6"
+        role="tabpanel"
+        id="contrib-panel-all"
+        aria-labelledby="contrib-tab-all"
+        hidden={tab !== 'all'}
+      >
         {contributions.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {CONTRIBUTIONS_LOAD_FAILED}

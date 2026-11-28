@@ -9,12 +9,13 @@ import { Card, StatCard } from '@/components/ui/cards'
 import { ConfirmDialog, FormModal } from '@/components/ui/dialogs'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/ui/status-badge'
+import { useMemberTotalsById } from '@/features/contributions/hooks'
+import { formatExactPHP, ZERO_TOTALS, type TotalsFigures } from '@/features/contributions/summaries'
 import { formatPHP } from '@/lib/money'
 import { useMember, useUpdateMember } from './hooks'
 import {
   editValuesFromMember,
   formatDateJoined,
-  FINANCIAL_SUMMARY_NOTE,
   loadClient,
   memberEditSchema,
   NOTES_MAX,
@@ -28,6 +29,11 @@ import {
 
 export const MEMBER_LOAD_FAILED = 'Could not load this member.'
 export const MEMBER_NOT_FOUND = 'Member not found.'
+export const FINANCIAL_SUMMARY_DESCRIPTION =
+  'Contribution figures count verified records only. Loan figures are available after the loans module.'
+export const CONTRIBUTIONS_SUMMARY_NOTE = 'Verified only'
+export const LOANS_SUMMARY_NOTE = 'Available after the loans module'
+export const TOTALS_LOAD_FAILED = 'Could not load contribution totals.'
 
 const TEXTAREA_CLASS =
   'flex min-h-24 w-full rounded-md border border-border bg-transparent px-3 py-2 text-base shadow-xs md:text-sm aria-invalid:border-destructive'
@@ -151,20 +157,39 @@ function EditMemberModal({
   )
 }
 
-function FinancialSummary() {
+function FinancialSummary({ memberId, getClient }: { memberId: string; getClient: GetClient }) {
+  // Loan figures stay placeholders until S26; contribution figures are real (S17).
   const s = PLACEHOLDER_FINANCIAL_SUMMARY
-  const hint = FINANCIAL_SUMMARY_NOTE
+  const hint = LOANS_SUMMARY_NOTE
+  const totals = useMemberTotalsById(memberId, getClient)
+  const money = (pick: (t: TotalsFigures) => bigint) =>
+    totals.isError ? '—' : formatExactPHP(pick(totals.data ?? ZERO_TOTALS))
   return (
     <section aria-labelledby="financial-summary" className="flex flex-col gap-3">
       <div>
         <h2 id="financial-summary" className="text-lg font-semibold">
           Financial summary
         </h2>
-        <p className="text-sm text-muted-foreground">{hint}</p>
+        <p className="text-sm text-muted-foreground">{FINANCIAL_SUMMARY_DESCRIPTION}</p>
+        {totals.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {TOTALS_LOAD_FAILED}
+          </p>
+        ) : null}
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard label="Total Contributions" value={formatPHP(s.totalContributions)} hint={hint} />
-        <StatCard label="Total Savings" value={formatPHP(s.totalSavings)} hint={hint} />
+        <StatCard
+          label="Total Contributions"
+          value={money((t) => t.totalContributions)}
+          hint={CONTRIBUTIONS_SUMMARY_NOTE}
+          loading={totals.isPending}
+        />
+        <StatCard
+          label="Total Savings"
+          value={money((t) => t.totalSavings)}
+          hint={CONTRIBUTIONS_SUMMARY_NOTE}
+          loading={totals.isPending}
+        />
         <StatCard label="Active Loans" value={String(s.activeLoans)} hint={hint} />
         <StatCard
           label="Outstanding Principal"
@@ -283,7 +308,7 @@ export function MemberProfilePage({ getClient = loadClient }: { getClient?: GetC
         </dl>
       </Card>
 
-      <FinancialSummary />
+      <FinancialSummary memberId={m.id} getClient={getClient} />
 
       <EditMemberModal
         key={`${m.id}:${editing ? 'open' : 'closed'}`}

@@ -10,6 +10,7 @@ import { NewPaymentPage } from '@/features/payments/NewPaymentPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { VerificationQueuePage } from '@/features/payments/VerificationQueuePage'
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
+import { MyContributionsPage } from '@/features/portal/MyContributionsPage'
 import { MyProfilePage } from '@/features/portal/MyProfilePage'
 import { PortalDashboardPage } from '@/features/portal/PortalDashboardPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -57,6 +58,7 @@ export function AppRoutes() {
           <Route path="/portal" element={<AppLayout area="member" />}>
             <Route index element={<PortalDashboardPage />} />
             <Route path="profile" element={<MyProfilePage />} />
+            <Route path="contributions" element={<MyContributionsPage />} />
             <Route path="payments" element={<PaymentsPage />} />
             <Route path="payments/new" element={<NewPaymentPage />} />
             {comingSoonRoutes(MEMBER_NAV)}

@@ -44,6 +44,9 @@ export function fakeMembersClient(
     rows?: Member[]
     updateError?: { message: string } | null
     notesError?: { message: string } | null
+    /** Exact-text totals per member id; members without an entry get '0'. */
+    totals?: Record<string, { contributions: string; withdrawals: string; savings: string }>
+    totalsError?: { message: string } | null
   } = {},
 ) {
   let rows = [...(opts.rows ?? [ANA, BEN, CARLO])]
@@ -79,7 +82,47 @@ export function fakeMembersClient(
     return { data: notes, error: null }
   })
 
-  const from = vi.fn(() => ({ select, update, delete: del }))
+  /** S17: `member_contribution_totals` by member id (verified-only totals, exact text). */
+  const totalsEq = vi.fn((_col: string, id: string) => ({
+    maybeSingle: async () => {
+      if (opts.totalsError) return { data: null, error: opts.totalsError }
+      const member = rows.find((r) => r.id === id)
+      const t = opts.totals?.[id]
+      if (!member) return { data: null, error: null }
+      return {
+        data: {
+          member_id: member.id,
+          member_code: member.member_code,
+          member_name: member.full_name,
+          total_contributions_centavos: t?.contributions ?? '0',
+          total_withdrawals_centavos: t?.withdrawals ?? '0',
+          total_savings_centavos: t?.savings ?? '0',
+          verified_count: 0,
+          pending_count: 0,
+        },
+        error: null,
+      }
+    },
+  }))
+  const totalsSelect = vi.fn(() => ({ eq: totalsEq }))
+
+  const from = vi.fn((table: string) =>
+    table === 'member_contribution_totals'
+      ? { select: totalsSelect }
+      : { select, update, delete: del },
+  )
   const client = { from, rpc } as unknown as TypedSupabaseClient
-  return { from, select, order, selectEq, update, del, rpc, client, getClient: async () => client }
+  return {
+    from,
+    select,
+    order,
+    selectEq,
+    update,
+    del,
+    rpc,
+    totalsSelect,
+    totalsEq,
+    client,
+    getClient: async () => client,
+  }
 }

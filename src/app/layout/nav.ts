@@ -43,7 +43,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
 
 export const MEMBER_NAV: readonly NavItem[] = [
   { label: 'Dashboard', to: '/portal', icon: LayoutDashboard, implemented: true },
-  { label: 'Contributions', to: '/portal/contributions', icon: PiggyBank },
+  { label: 'Contributions', to: '/portal/contributions', icon: PiggyBank, implemented: true },
   { label: 'Payments', to: '/portal/payments', icon: Receipt, implemented: true },
   { label: 'Loans', to: '/portal/loans', icon: HandCoins },
   { label: 'Profit Share', to: '/portal/profit-share', icon: Wallet },

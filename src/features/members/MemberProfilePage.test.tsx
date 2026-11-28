@@ -2,8 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { MemberProfilePage } from './MemberProfilePage'
-import { FINANCIAL_SUMMARY_NOTE } from './members'
+import { MEMBER_TOTALS_COLUMNS } from '@/features/contributions/summaries'
+import {
+  CONTRIBUTIONS_SUMMARY_NOTE,
+  FINANCIAL_SUMMARY_DESCRIPTION,
+  LOANS_SUMMARY_NOTE,
+  MemberProfilePage,
+  TOTALS_LOAD_FAILED,
+} from './MemberProfilePage'
 import { ANA, BEN, fakeMembersClient } from './test-utils'
 
 function renderProfile(id = ANA.id, fake = fakeMembersClient()) {
@@ -66,19 +72,45 @@ describe('MemberProfilePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Member not found.')
   })
 
-  it('shows the placeholder financial summary formatted as PHP', async () => {
-    renderProfile()
+  it('financial summary: real verified totals; loan figures stay placeholders', async () => {
+    const fake = renderProfile(
+      ANA.id,
+      fakeMembersClient({
+        totals: {
+          [ANA.id]: { contributions: '150000', withdrawals: '25050', savings: '124950' },
+        },
+      }),
+    )
     const summary = await screen.findByRole('region', { name: 'Financial summary' })
-    expect(within(summary).getAllByText(FINANCIAL_SUMMARY_NOTE).length).toBeGreaterThan(0)
-    for (const label of [
-      'Total Contributions',
-      'Total Savings',
-      'Outstanding Principal',
-      'Outstanding Interest',
-    ]) {
+    expect(within(summary).getByText(FINANCIAL_SUMMARY_DESCRIPTION)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(statCard(summary, 'Total Contributions')).toHaveTextContent('₱1,500.00'),
+    )
+    expect(statCard(summary, 'Total Savings')).toHaveTextContent('₱1,249.50')
+    expect(statCard(summary, 'Total Contributions')).toHaveTextContent(CONTRIBUTIONS_SUMMARY_NOTE)
+    expect(fake.from).toHaveBeenCalledWith('member_contribution_totals')
+    expect(fake.totalsSelect).toHaveBeenCalledWith(MEMBER_TOTALS_COLUMNS)
+    expect(fake.totalsEq).toHaveBeenCalledWith('member_id', ANA.id)
+    for (const label of ['Outstanding Principal', 'Outstanding Interest']) {
       expect(statCard(summary, label)).toHaveTextContent('₱0.00')
+      expect(statCard(summary, label)).toHaveTextContent(LOANS_SUMMARY_NOTE)
     }
     expect(statCard(summary, 'Active Loans')).toHaveTextContent(/^Active Loans0/)
+  })
+
+  it('financial summary: zero totals for a member with no verified rows', async () => {
+    renderProfile(BEN.id)
+    const summary = await screen.findByRole('region', { name: 'Financial summary' })
+    await waitFor(() => expect(statCard(summary, 'Total Contributions')).toHaveTextContent('₱0.00'))
+    expect(statCard(summary, 'Total Savings')).toHaveTextContent('₱0.00')
+  })
+
+  it('financial summary: shows an error instead of a fake zero when totals fail', async () => {
+    renderProfile(ANA.id, fakeMembersClient({ totalsError: { message: 'boom' } }))
+    expect(await screen.findByText(TOTALS_LOAD_FAILED)).toBeInTheDocument()
+    const summary = screen.getByRole('region', { name: 'Financial summary' })
+    expect(statCard(summary, 'Total Contributions')).toHaveTextContent('—')
+    expect(statCard(summary, 'Total Contributions')).not.toHaveTextContent('₱0.00')
   })
 
   it('edit form: Member ID / date joined are not editable and there is no address field', async () => {

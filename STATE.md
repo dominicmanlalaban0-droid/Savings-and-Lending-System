@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T03:18:46Z (build-loop: S16 done)
+Last run: 2026-11-28T03:33:59Z (build-loop: S17 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,12 +14,12 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S17 · attempt 1/3 · checkers: pending
+- S18 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S17 · Contribution history & summaries
 - S18 · Contribution reversal / adjustment
+- S19 · Interest & schedule engine
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -50,6 +50,7 @@ _none_
 - S14 · Admin records a contribution · `229346b` · verified 2026-11-28 · pr/S14.md
 - S15 · Member payment confirmation submission · `206e8a6` · verified 2026-11-28 · pr/S15.md
 - S16 · Verification queue · `c7efff5` · verified 2026-11-28 · pr/S16.md
+- S17 · Contribution history & summaries · `c7eb4ea` · verified 2026-11-28 · pr/S17.md
 
 
 ## Escalated (human required)

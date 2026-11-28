@@ -1,39 +1,39 @@
-# Goal: S14 · Admin records a contribution
+# Goal: S15 · Member payment confirmation submission
 
 **Status:** IN_PROGRESS
-**Slice:** S14
+**Slice:** S15
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
-**Target Date:** 2026-11-27
+**Target Date:** 2026-11-28
 
 ## Objective
-Let the treasurer record a member's contribution. An admin-recorded contribution is created `Verified` and, in the same DB transaction, posts exactly one approved ledger receipt into the chosen fund location. Official contribution totals (and D9 savings totals) count verified rows only.
+Let a member tell the treasurer "I paid my contribution" by submitting a payment confirmation (amount, date, method, reference number, optional receipt image per D8). Submissions are `Pending` and have zero effect on any balance or official total until an admin verifies them (S16).
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_contributions.sql`: enums `contribution_status ('pending','verified','rejected')`, `contribution_kind ('contribution','withdrawal')` (D9 savings withdrawals), `payment_method ('cash','bank_transfer','e_wallet','other')`; table `contributions(id uuid pk, contribution_code text unique not null generated 'CT-000001', member_id uuid not null references members, txn_date date not null, amount_centavos bigint not null check (> 0 and <= 1e14), kind contribution_kind not null default 'contribution', payment_method not null, account_id uuid not null references financial_accounts (Fund Location), reference_no text, status contribution_status not null, verified_by uuid, verified_at timestamptz, remarks text, ledger_transaction_id uuid unique references financial_transactions, reverses_contribution_id uuid null unique references contributions, recorded_by uuid not null, created_at)`. Member name is derived via join (not duplicated). All M3 fields covered: Transaction ID, Member ID, Member Name (view), Transaction Date, Amount, Payment Method, Fund Location, Reference Number, Status, Verified By, Verification Date, Remarks.
-- [ ] `public.record_contribution(p_member_id, p_txn_date, p_amount_centavos, p_payment_method, p_account_id, p_reference_no, p_remarks, p_kind default 'contribution')` — admin-only SECURITY DEFINER (`search_path=''`): in one transaction inserts the contribution as `verified` (verified_by/at = caller/now) and posts one approved ledger row via the S13 ledger (txn_type `contribution`, direction `in` for contribution / `out` for withdrawal, category `none`, member_id, source_table='contributions', source_id) and links `ledger_transaction_id`. Member must exist and be active. A withdrawal cannot exceed the member's current verified savings balance (D9).
-- [ ] Verified contributions are immutable (trigger, every role incl. owner): no UPDATE of amount/member/account/date/kind/status once verified; no DELETE/TRUNCATE ever. `revoke all` direct writes from authenticated/service_role (writes only via functions). RLS: admin reads all; a member reads only own contributions; anon none. `audit.attach`.
-- [ ] Views (security_invoker): `contribution_details` (adds member_code, member full_name, account name); `member_contribution_totals` per member: `total_contributions_centavos` = Σ verified contributions, `total_withdrawals_centavos` = Σ verified withdrawals, `total_savings_centavos` = contributions − withdrawals (D9) — sums as exact `numeric`; pending/rejected rows contribute zero. Members see only their own totals row.
-- [ ] pgTAP: record posts exactly one approved ledger row with matching amount/account/direction and the account balance moves by that amount; contribution + ledger row are atomic (forced failure in ledger posting rolls back the contribution); totals count verified only (insert a pending/rejected row as owner to prove zero effect); withdrawal over balance rejected; inactive member rejected; verified row immutable for admin/service_role/owner; member A cannot see member B's contributions or totals; member/anon cannot call record_contribution; audit rows written.
-- [ ] Admin UI `/admin/contributions`: DataTable of `contribution_details` (search, status filter, date sort) and "Record contribution" FormModal (member picker, date, amount entered as pesos string → `fromPesos`, method, fund location, reference no., remarks, kind). Money via `formatPHP`; no float math. Component tests with mocked client (payload uses centavos string/integer, validation).
-- [ ] Seed: a few fake verified contributions for the 2 seed members.
+- [ ] New migration `<ts>_payment_submissions.sql`: table `contribution_payment_submissions(id uuid pk, submission_code text unique 'PS-000001', member_id uuid not null references members, amount_centavos bigint not null check (> 0 and <= 1e14), paid_on date not null check (paid_on <= current_date + 1), payment_method payment_method not null, reference_no text, account_hint uuid null references financial_accounts (where the member says they paid), member_note text ≤ 500, receipt_path text null, status contribution_status not null default 'pending', reviewed_by uuid, reviewed_at timestamptz, review_remarks text, contribution_id uuid null unique references contributions, submitted_by uuid not null default auth.uid(), submitted_at timestamptz default now())`.
+- [ ] Member submits via `public.submit_contribution_payment(...)` (SECURITY DEFINER, `search_path=''`, EXECUTE to authenticated only): member_id is derived from the caller's profile (never from input); caller must be an active member (D13: contributions need active); status forced `pending`. Direct INSERT/UPDATE/DELETE revoked from authenticated/service_role. RLS: member SELECTs only own submissions; admin SELECTs all; anon none. `audit.attach`. Submissions are never deleted; members cannot edit after submit.
+- [ ] Zero balance effect: no ledger row and no contributions row is created on submit. pgTAP proves `account_balances`, `member_contribution_totals` and ledger row counts are byte-identical before and after several submissions.
+- [ ] D8 optional receipt image: private Storage bucket `payment-receipts` (migration creates bucket with `public=false`, size limit ≤ 5 MB, mime jpeg/png/webp/pdf). Storage RLS on `storage.objects`: a member may INSERT/SELECT only objects under `<auth.uid()>/...`; admins may SELECT all; no one may UPDATE/DELETE via API. `receipt_path` must start with the caller's uid prefix (checked in the function).
+- [ ] pgTAP: member A submits → pending row with A's member_id even if another id is attempted; inactive/suspended member cannot submit; anon cannot submit; member B cannot read A's submission; admin reads all; member cannot update/delete; amount bounds; receipt_path with another user's prefix rejected; storage policies exist and restrict by prefix; audit row written; zero-effect proof above.
+- [ ] Member UI `/portal/payments/new` + list `/portal/payments` (`src/features/payments/`): RHF + Zod form (amount pesos string → `fromPesos`, paid on, method, reference no., optional fund location, note, optional file ≤ 5 MB of allowed types uploaded to `payment-receipts/<uid>/<uuid>.<ext>` before calling the RPC), shows own submissions with StatusBadge (Pending/Verified/Rejected) and a clear "Pending — not yet counted in your totals" label. Component tests with mocked client (payload, file validation, pending label).
+- [ ] Isolation script extended: member cannot read the other member's submissions or receipt objects.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20; earlier migrations unedited.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Member payment submissions (S15), verification queue (S16), member-facing history UI (S17), reversal/adjustment of contributions (S18) — but the `reverses_contribution_id` column is created now.
+- Admin verification queue (S16). Loan repayment submissions (S23).
 
 ## Allowed Paths
-- `supabase/migrations/*_contributions.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/contributions/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_payment_submissions.sql`, `supabase/tests/**`, `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/payments/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
-money, migration
+money, security, migration
 
 ## Context
-- Spec: docs/SPEC.md §4 M3 (IMPORTANT rules), §6
-- Decisions: D1 (bigint centavos), D9 (savings = contributions − withdrawals)
-- Ledger API from S13 (`record_transaction` etc.) and pr/S13.md notes: select money columns as `::text`, parse with `parseExactCentavos`.
+- Spec: docs/SPEC.md §4 M3 (IMPORTANT), §5
+- Decisions: D1, D8 (optional receipt image, private bucket), D9, D13
+- Prior notes: pr/S13.md, pr/S14.md
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

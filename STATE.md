@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-27T23:45:09Z (build-loop: S13 done)
+Last run: 2026-11-28T00:15:42Z (build-loop: S14 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -14,11 +14,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S14 · attempt 3/3 · attempt 2: verifier APPROVE, auditor ESCALATE (reversal exemption breaks D12 → apply D12 literally) · attempt 1: loop-verifier APPROVE, finance-auditor REJECT (orphan `contribution` ledger rows); + D12/D13 applied
+- S15 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S14 · Admin records a contribution
+- S15 · Member payment confirmation submission
 - S27 · Receipts, disbursements, deposits, withdrawals
 
 ## Blocked
@@ -46,6 +46,7 @@ _none_
 - S11 · Member management · `b9d9a59` · verified 2026-11-27 · pr/S11.md
 - S12 · Member portal shell · `4b48da3` · verified 2026-11-27 · pr/S12.md
 - S13 · Financial accounts & transaction ledger core · `1f35a4a` · verified 2026-11-27 · pr/S13.md
+- S14 · Admin records a contribution · `229346b` · verified 2026-11-28 · pr/S14.md
 
 
 ## Escalated (human required)

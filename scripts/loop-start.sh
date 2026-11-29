@@ -13,5 +13,5 @@ npx prettier --write loop-ledger.json >/dev/null
 git add -A && git commit -qm "loop: scope $sid
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01BitpGFg6W8N7h2cx7oXxHA" && git push -q 2>&1 | tail -1
+Claude-Session: https://claude.ai/code/session_01BitpGHF4RA2hxQwnkq1pbD" && git push -q 2>&1 | tail -1
 git rev-parse --short HEAD

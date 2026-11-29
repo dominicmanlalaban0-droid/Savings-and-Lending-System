@@ -168,7 +168,8 @@ export const cashPositionReport: ReportDefinition<CashPositionRow> = {
   title: 'Cash Position',
   description:
     'Balance of every fund location as of a date (approved ledger rows only, via ' +
-    'account_balance_as_of), by type, and the total available funds.',
+    'account_balance_as_of), by type, the total of all accounts and the available funds ' +
+    '(active accounts, as on the dashboard).',
   columns: [
     { id: 'name', header: 'Fund location', type: 'text', value: (r) => r.account.name },
     {
@@ -192,13 +193,21 @@ export const cashPositionReport: ReportDefinition<CashPositionRow> = {
       total: true,
     })),
     { id: 'balance', header: 'Balance', type: 'money', value: (r) => r.balance, total: true },
+    {
+      // Same definition as the dashboard's Available Funds: active fund locations only.
+      id: 'available',
+      header: 'Available funds (active accounts)',
+      type: 'money',
+      value: (r) => (r.account.isActive ? r.balance : null),
+      total: true,
+    },
   ],
   filters: { asOf: { label: 'As of' } },
   notice:
     'Approved transactions only; pending and rejected entries have no effect. Inactive fund ' +
     'locations are listed only while they still hold a balance.',
   getRowId: (r) => r.account.id,
-  totals: { label: 'Total available funds' },
+  totals: { label: 'Total (all accounts)' },
   fetch: async (filters, getClient) => {
     const client = await getClient()
     const asOf = filters.asOf ?? todayInManila()
@@ -766,7 +775,7 @@ export const incomeExpensesReport: ReportDefinition<IncomeExpenseRow> = {
     { id: 'count', header: 'Entries', type: 'count', value: (r) => r.count },
     { id: 'reversed_count', header: 'Reversals', type: 'count', value: (r) => r.reversedCount },
   ],
-  filters: { dateRange: { label: 'Booking date' } },
+  filters: { dateRange: { label: 'Transaction date' } },
   notice:
     'By booking (transaction) date. Transfers, deposits, withdrawals, contributions and loan ' +
     'principal are not income or expense. Profit-period net profit (with D22 late-posted ' +

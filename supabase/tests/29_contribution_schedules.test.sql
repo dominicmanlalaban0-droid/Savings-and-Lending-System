@@ -148,7 +148,7 @@ create function pg_temp.snapshot() returns jsonb language sql stable as $$
                                  order by m.id) from public.members m),
     'ledger', (select count(*) from public.financial_transactions),
     'contributions', (select count(*) from public.contributions),
-    'dashboard', (select jsonb_agg(to_jsonb(d)) from public.admin_dashboard_metrics(date '2026-11-29') d)
+    'dashboard', (select jsonb_agg(to_jsonb(d)) from public.admin_dashboard_metrics((now() at time zone 'Asia/Manila')::date) d)
   );
 $$;
 
@@ -406,8 +406,11 @@ select is(pg_temp.st('5bb00000-0000-4000-8000-00000000000d', '2026-12-15'), 'pai
 -- ===========================================================================
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"5b111111-1111-4111-8111-111111111111","role":"authenticated"}';
+-- reverse_contribution dates the reversal by the real Manila clock: pin "today" to it for this call.
+select set_config('app.manila_today_override', ((now() at time zone 'Asia/Manila')::date)::text, true);
 insert into _ids values ('e_rev', public.reverse_contribution((select id from _ids where k = 'e_1700'),
   'Fake correction'));
+select set_config('app.manila_today_override', '2026-11-29', true);
 reset role;
 select is((select count(*)::int || ':' || sum(amount_centavos)
              from public.contribution_schedule_allocations
@@ -422,8 +425,10 @@ select is((select count(*)::int from public.contribution_schedule_allocations a
             where a.contribution_id = (select id from _ids where k = 'e_1700')), 4,
   'the original allocation rows are kept (append-only)');
 set local role authenticated;
+select set_config('app.manila_today_override', ((now() at time zone 'Asia/Manila')::date)::text, true);
 insert into _ids values ('c_rev', public.reverse_contribution((select id from _ids where k = 'c_nov19'),
   'Fake correction'));
+select set_config('app.manila_today_override', '2026-11-29', true);
 reset role;
 select is(pg_temp.st('5bb00000-0000-4000-8000-00000000000c', '2026-11-15'), 'overdue:0',
   'reversing the Nov 19 payment makes the Nov 15 item overdue again (grace has passed)');
@@ -547,8 +552,10 @@ select is(public.member_eligible_balance_centavos('5bb00000-0000-4000-8000-00000
 -- adjust_contribution = reversal + replacement through the shared posting path: both rules apply.
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"5b111111-1111-4111-8111-111111111111","role":"authenticated"}';
+select set_config('app.manila_today_override', ((now() at time zone 'Asia/Manila')::date)::text, true);
 insert into _ids values ('a_adj', public.adjust_contribution((select id from _ids where k = 'a_nov22'),
   60000, '5bf00000-0000-4000-8000-000000000001', date '2026-11-22', 'Fake amount correction'));
+select set_config('app.manila_today_override', '2026-11-29', true);
 reset role;
 select is((select string_agg(to_char(i.due_date, 'MM-DD') || '=' || a.amount_centavos, ','
                              order by i.due_date)

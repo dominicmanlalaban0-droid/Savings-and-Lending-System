@@ -103,7 +103,7 @@ describe('Cash Position', () => {
     expect(foot(pdf, 'Bank (PHP)')).toBe('3,250.00')
     expect(foot(pdf, 'E-wallet (PHP)')).toBe('0.00')
     expect(foot(pdf, 'Balance (PHP)')).toBe('12,050.00')
-    expect(pdf.foot?.[0]).toBe('Total available funds')
+    expect(pdf.foot?.[0]).toBe('Total (all accounts)')
   })
 
   it('calls account_balance_as_of with the chosen as-of date', async () => {

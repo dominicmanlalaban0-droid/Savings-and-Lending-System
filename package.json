@@ -21,7 +21,8 @@
     "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{ts,js,json,html}\" \".github/**/*.yml\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{ts,js,json,html}\" \".github/**/*.yml\"",
-    "test:isolation": "node scripts/check-member-isolation.mjs"
+    "test:isolation": "node scripts/check-member-isolation.mjs",
+    "test:api-flows": "node scripts/check-admin-flows.mjs"
   },
   "prettier": {
     "semi": false,

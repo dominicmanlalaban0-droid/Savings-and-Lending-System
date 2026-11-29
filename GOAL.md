@@ -1,34 +1,37 @@
-# Goal: S36 · Loan reports
+# Goal: S37 · Financial & profit-sharing reports (incl. annual financial report)
 
 **Status:** IN_PROGRESS
-**Slice:** S36
+**Slice:** S37
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor cross-check)
 **Target Date:** 2026-11-29
 
 ## Objective
-Deliver every spec M8 Loan report through the S34 framework with exact figures that match the database's loan views/RPCs, including D18 Self-Approved identification and D19 overdue reasons.
+Deliver the spec M8 Financial and Profit-Sharing reports and the Annual Financial Report through the S34 framework, with figures that exactly match the official SQL functions (ledger, income/expense, profit periods, profit-share runs/credits), including late-posted items (D22) and reserve allocation.
 
 ## Acceptance Criteria
-- [ ] Reports: **Loan Applications** (status/date/member filters; requested amount, term, purpose, submitted by admin flag, review status/remarks); **Loans Released** (release date range; principal, rate, convention, fund location, released by, Self-Approved/Self-Released flags); **Active Loans** (active/partially_paid/overdue as of today: principal, principal paid, interest paid, outstanding principal, unpaid interest incl. accrued-to-date via `loan_quote`, total outstanding, next reminder); **Fully Paid Loans** (date range of payoff; totals of principal and interest paid); **Overdue Loans** (D19: reason — missed reminder #k / maturity — obligation, interest paid by grace, shortfall, days overdue); **Outstanding Principal** (per loan + total, as-of today); **Outstanding Interest** (posted unpaid + accrued to as-of date per loan, consistent with `loan_quote`/dashboard; never includes paid interest); **Repayment History** (date range/member/loan filters; each repayment with interest/principal split from allocations, unpaid interest after, principal after); **Self-Approved Loans** (D18: all loans with self_approved / self_released, status-aware label "Self-reviewed" for rejected, approver/releaser, dates) — easily identifiable for review.
-- [ ] Figures from existing views/RPCs (`loan_details`, `loan_balances`, `loan_statement`, `loan_quote`, `loan_overdue_evaluations`, etc.); if a new read-only view/RPC is needed, ONE migration `<ts>_loan_report_views.sql` (admin-only, no writes, pgTAP) — otherwise no DB changes. Bigint/exact only.
-- [ ] Unit tests with hand-computed fixtures (incl. a partial interest payment, a payoff, an overdue loan with shortfall, a self-approved and a self-reviewed loan); component + export-model tests per report; registered in `/admin/reports`.
-- [ ] `npm run lint && npm run typecheck && npm test && npm run build` pass (+ db tasks if a migration is added). Changed files ≤ 20.
+- [ ] Financial reports: **Cash Position** (as-of date: balance per account and type — cash/bank/e-wallet/other — and total available funds, via `account_balance_as_of`); **Fund Location Summary** (date range: opening balance, inflows, outflows by txn_type, closing balance per account; opening + in − out = closing exactly); **Financial Transactions** (date range/type/status/account/category filters; all M6 fields; reversal links; late-posted flag); **Income and Expenses** (date range: by category via `income_expense_summary` + loan interest from allocations, transfers excluded, reversals by booking date; net); **Collection Summary** (date range: verified contributions, verified loan repayments split interest/principal, profit-share credits excluded, total collections consistent with dashboard definition).
+- [ ] Profit-sharing reports: **Annual Profit Summary** (per period: computed vs approved net profit, override + reason, reserve mode/value/amount, distributable, status, late-posted adjustments, approvals with D18 self flags); **Member Profit Distribution** (per approved/posted run: all D20 columns — Member ID, name, eligible amount, total eligible, weight %, net profit, reserve, distributable, calculated share, rounding adjustment, final share, eligibility status/reason; posted credit codes); **Reserve Allocation** (per period: mode, value, amount, cumulative reserve).
+- [ ] **Annual Financial Report** (financial year = a profit period): sections — fund position at period start/end, income & expenses statement with net profit, loan portfolio summary (released, repaid principal/interest, outstanding at period end), savings summary (contributions, withdrawals, credits, total savings at period end), profit-sharing summary; printable multi-section layout and PDF/Excel export (Excel: one sheet per section).
+- [ ] Fix carried from S36: Self-Approved Loans report total must not mix approved principal with requested amounts (separate columns/totals).
+- [ ] Figures from existing SQL functions/views; if needed, ONE read-only migration `<ts>_financial_report_views.sql` (admin-only, no writes, pgTAP for its numbers) — otherwise no DB changes. Bigint/exact; reconciliation identities asserted in tests (opening + in − out = closing; Σ shares = distributable; net = income − expenses).
+- [ ] Component + export-model tests per report with hand-computed fixtures; registered in `/admin/reports` (Financial, Profit Sharing groups).
+- [ ] `npm run lint && npm run typecheck && npm test && npm run build` pass (+ db tasks if a migration is added). Changed files ≤ 20 — if impossible, split S37a financial / S37b profit-sharing + annual and report.
 - [ ] Verified by `loop-verifier` (+ finance-auditor numerical cross-check against live DB)
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Financial & profit-sharing reports (S37).
+- Notifications (S37a/S37b in BACKLOG — note: those backlog IDs are distinct from any S37 split; if splitting, name them S37-1/S37-2).
 
 ## Allowed Paths
-- `src/features/reports/**`, `src/app/**/*.test.tsx`, `supabase/migrations/*_loan_report_views.sql`, `supabase/tests/**` (new file), `src/lib/database.types.ts`
+- `src/features/reports/**`, `src/app/**/*.test.tsx`, `supabase/migrations/*_financial_report_views.sql`, `supabase/tests/**` (new file), `src/lib/database.types.ts`
 
 ## Tags
-ui, money
+money
 
 ## Context
-- Spec: docs/SPEC.md §4 M8 (Loan Reports), M5 (paid interest never unpaid)
-- Decisions: D2 revised, D3, D14, D15, D18, D19
-- Prior: pr/S20–S26, S34, S35
+- Spec: docs/SPEC.md §4 M8 (Financial Reports, Profit-Sharing Reports), M7 (Annual Financial Report)
+- Decisions: D6, D12, D20–D25
+- Prior: pr/S13, S27–S33, S34–S36
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

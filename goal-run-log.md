@@ -43,3 +43,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-29: S33b Contribution schedules & advance payments — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`4913ec5`)
 - 2026-11-29: S34 Report framework — built, loop-verifier APPROVE, finance-auditor n/a, goal-verifier PASS → Done (`f3dcfcf`)
 - 2026-11-29: S35 Membership & savings reports — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`5bc4a75`)
+- 2026-11-29: S36 Loan reports — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`2f15d8d`)

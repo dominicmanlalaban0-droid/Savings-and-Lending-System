@@ -1,1 +1,6 @@
-{ "goal": "S36: Loan reports", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }
+{
+  "goal": "S37: Financial & profit-sharing reports",
+  "pattern": "pr-babysitter",
+  "level": "L2",
+  "attempts": []
+}

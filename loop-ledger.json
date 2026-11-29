@@ -1,6 +1,12 @@
 {
-  "goal": "S32-FIX: Profit-share RPCs via API + trigger privilege sweep",
+  "goal": "S32-FIX: Definer trigger fix + API flow checks",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "success"
+    }
+  ]
 }

@@ -237,6 +237,10 @@
 ### S36 · Loan reports · deps: S34, S26 · tags: ui, money
 ### S37 · Financial & profit-sharing reports (incl. annual financial report) · deps: S34, S30, S33 · tags: money
 
+### S32-FIX · Profit-share RPCs via API + deferred-trigger privilege sweep — added 2026-11-29 (S37 audit)
+- deps: S37 · tags: money, security, migration
+- AC: calculate/approve/supersede/post profit-share runs work through PostgREST as admin; all deferred/commit-time trigger functions that call revoked helpers run with correct rights (SECURITY DEFINER, search_path=''); REST end-to-end script covers profit flow and other commit-time-checked RPCs; S37 label fixes.
+
 ### S37a · In-app notifications & admin alerts (D28) — added by owner 2026-11-29
 - deps: S37 · tags: security, migration, ui
 - AC: notifications table (recipient, type, title, body, link, read_at, created_at; RLS own-only; immutable except read flag; audited); notification bell + inbox (unread count, mark read/all read) for admin and members; admin alerts raised by DB events (new membership application, payment confirmation submitted, loan application submitted, repayment confirmation submitted, late-posted transaction flagged, overdue loan/contribution); member notifications (payment verified/rejected, loan approved/rejected/released, repayment verified, profit share posted). Event list confirmed with owner at scoping.

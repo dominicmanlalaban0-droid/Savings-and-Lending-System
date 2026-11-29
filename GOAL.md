@@ -1,37 +1,33 @@
-# Goal: S37 · Financial & profit-sharing reports (incl. annual financial report)
+# Goal: S32-FIX · Profit-share RPCs via API + deferred-trigger privilege sweep
 
 **Status:** IN_PROGRESS
-**Slice:** S37
-**Owner:** build-loop (slice-builder → loop-verifier + finance-auditor cross-check)
+**Slice:** S32-FIX
+**Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-29
 
 ## Objective
-Deliver the spec M8 Financial and Profit-Sharing reports and the Annual Financial Report through the S34 framework, with figures that exactly match the official SQL functions (ledger, income/expense, profit periods, profit-share runs/credits), including late-posted items (D22) and reserve allocation.
+Fix the production-blocking bug found by the S37 audit: `calculate_profit_shares` called through the API (PostgREST, admin JWT) fails at commit with `42501 permission denied for function profit_ratio`, because the deferred constraint trigger `profit_share_runs_verify` executes as the calling role (`authenticated`) while EXECUTE on internal helpers is revoked. pgTAP did not catch it because tests run as the owner. Sweep every commit-time / deferred trigger and guard for the same class of bug, and add API-level end-to-end checks so it cannot regress. Also apply two S37 report label fixes.
 
 ## Acceptance Criteria
-- [ ] Financial reports: **Cash Position** (as-of date: balance per account and type — cash/bank/e-wallet/other — and total available funds, via `account_balance_as_of`); **Fund Location Summary** (date range: opening balance, inflows, outflows by txn_type, closing balance per account; opening + in − out = closing exactly); **Financial Transactions** (date range/type/status/account/category filters; all M6 fields; reversal links; late-posted flag); **Income and Expenses** (date range: by category via `income_expense_summary` + loan interest from allocations, transfers excluded, reversals by booking date; net); **Collection Summary** (date range: verified contributions, verified loan repayments split interest/principal, profit-share credits excluded, total collections consistent with dashboard definition).
-- [ ] Profit-sharing reports: **Annual Profit Summary** (per period: computed vs approved net profit, override + reason, reserve mode/value/amount, distributable, status, late-posted adjustments, approvals with D18 self flags); **Member Profit Distribution** (per approved/posted run: all D20 columns — Member ID, name, eligible amount, total eligible, weight %, net profit, reserve, distributable, calculated share, rounding adjustment, final share, eligibility status/reason; posted credit codes); **Reserve Allocation** (per period: mode, value, amount, cumulative reserve).
-- [ ] **Annual Financial Report** (financial year = a profit period): sections — fund position at period start/end, income & expenses statement with net profit, loan portfolio summary (released, repaid principal/interest, outstanding at period end), savings summary (contributions, withdrawals, credits, total savings at period end), profit-sharing summary; printable multi-section layout and PDF/Excel export (Excel: one sheet per section).
-- [ ] Fix carried from S36: Self-Approved Loans report total must not mix approved principal with requested amounts (separate columns/totals).
-- [ ] Figures from existing SQL functions/views; if needed, ONE read-only migration `<ts>_financial_report_views.sql` (admin-only, no writes, pgTAP for its numbers) — otherwise no DB changes. Bigint/exact; reconciliation identities asserted in tests (opening + in − out = closing; Σ shares = distributable; net = income − expenses).
-- [ ] Component + export-model tests per report with hand-computed fixtures; registered in `/admin/reports` (Financial, Profit Sharing groups).
-- [ ] `npm run lint && npm run typecheck && npm test && npm run build` pass (+ db tasks if a migration is added). Changed files ≤ 20 — if impossible, split S37a financial / S37b profit-sharing + annual and report.
-- [ ] Verified by `loop-verifier` (+ finance-auditor numerical cross-check against live DB)
+- [ ] New migration `<ts>_definer_trigger_fix.sql` (no edits to earlier migrations): `create or replace` the affected trigger functions as SECURITY DEFINER with `set search_path = ''` (fully-qualified names), keeping their logic byte-for-byte otherwise; EXECUTE on internal helpers stays revoked from API roles. Sweep: list every trigger function in `public`/`audit` that is DEFERRABLE/INITIALLY DEFERRED or calls a helper revoked from `authenticated`, and fix each that would fail under `authenticated` (document the list in the migration header with the decision per function).
+- [ ] pgTAP: for each fixed function, a test that performs the triggering operation **as `set local role authenticated` with admin JWT claims** (not as owner) and succeeds; and that a member JWT still fails with 42501 at the RPC level; helper EXECUTE still revoked.
+- [ ] REST end-to-end check (extend `scripts/check-member-isolation.mjs` or add `scripts/check-admin-flows.mjs` + npm script `test:api-flows`, wired into the same command chain): as admin via the real API — create profit period → approve net profit (override) → approve reserve → calculate → approve → post distribution (with confirm code) → verify credits; plus record contribution, withdrawal, reversal, loan apply→approve→release→repay, fund transfer, reconciliation — each must succeed through PostgREST; script exits non-zero on any failure. Clean-up not required (local data) but use unique codes/dates so re-runs work, or run after `db:reset`.
+- [ ] S37 label fixes: Cash Position — total labelled "Total (all accounts)" plus an "Available funds (active accounts)" subtotal matching the dashboard; Income & Expenses — date filter labelled "Transaction date". Tests updated (these are S37 tests; edits limited to these labels).
+- [ ] `npm run db:reset && npm run test:db && npm run test:isolation && npm run test:api-flows && npm run db:types && npm run lint && npm run typecheck && npm test && npm run build` pass. Changed files ≤ 20. Earlier tests unedited (except the S37 label assertions).
+- [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Notifications (S37a/S37b in BACKLOG — note: those backlog IDs are distinct from any S37 split; if splitting, name them S37-1/S37-2).
+- New features.
 
 ## Allowed Paths
-- `src/features/reports/**`, `src/app/**/*.test.tsx`, `supabase/migrations/*_financial_report_views.sql`, `supabase/tests/**` (new file), `src/lib/database.types.ts`
+- `supabase/migrations/*_definer_trigger_fix.sql`, `supabase/tests/**` (new file), `scripts/**`, `package.json`, `src/lib/database.types.ts`, `src/features/reports/**`
 
 ## Tags
-money
+money, security, migration
 
 ## Context
-- Spec: docs/SPEC.md §4 M8 (Financial Reports, Profit-Sharing Reports), M7 (Annual Financial Report)
-- Decisions: D6, D12, D20–D25
-- Prior: pr/S13, S27–S33, S34–S36
+- pr/S32.md, pr/S33.md, pr/S37.md; migrations S22, S23, S28, S31, S32, S33, S33b (deferred checks)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

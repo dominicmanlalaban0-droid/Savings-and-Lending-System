@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-29T16:03:42Z (build-loop: S36 done)
+Last run: 2026-11-29T16:24:35Z (build-loop: S37 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -8,6 +8,8 @@ loop-pause-all: false
 > Loop config: `LOOP.md`. Budget: `loop-budget.md`. Constraints: `loop-constraints.md`.
 
 ## High Priority (loop is acting or waiting on human)
+
+- **S32-FIX (found by S37 audit):** `calculate_profit_shares` (and likely approve/post) fail via the API as admin with `42501 permission denied for function profit_ratio` — deferred trigger `profit_share_runs_verify` runs as `authenticated` at commit. pgTAP missed it. Fixing before S37a.
 
 - **Profit-sharing split:** BACKLOG S32 = calculation + preliminary report + final approval; S33 = posting Profit-Sharing Credits (D23) (manual posting only, D24) + savings integration + optional payout + admin/member profit-share views (absorbs BACKLOG S33).
 
@@ -18,11 +20,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S37 · attempt 1/3 · checkers: pending
+- S32-FIX · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S37 · Financial & profit-sharing reports
+- S32-FIX · Profit-share RPCs fail via API (deferred trigger permission) — HIGH PRIORITY
 
 ## Blocked
 
@@ -74,6 +76,7 @@ _none_
 - S34 · Report framework · `f3dcfcf` · verified 2026-11-29 · pr/S34.md
 - S35 · Membership & savings reports · `5bc4a75` · verified 2026-11-29 · pr/S35.md
 - S36 · Loan reports · `2f15d8d` · verified 2026-11-29 · pr/S36.md
+- S37 · Financial & profit-sharing reports · `8ecfb4f` · verified 2026-11-29 · pr/S37.md
 
 
 ## Escalated (human required)

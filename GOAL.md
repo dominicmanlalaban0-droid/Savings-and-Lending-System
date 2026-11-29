@@ -1,33 +1,41 @@
-# Goal: S32-FIX · Profit-share RPCs via API + deferred-trigger privilege sweep
+# Goal: S37a · In-app notifications core & event alerts (D29)
 
 **Status:** IN_PROGRESS
-**Slice:** S32-FIX
+**Slice:** S37a
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-29
 
 ## Objective
-Fix the production-blocking bug found by the S37 audit: `calculate_profit_shares` called through the API (PostgREST, admin JWT) fails at commit with `42501 permission denied for function profit_ratio`, because the deferred constraint trigger `profit_share_runs_verify` executes as the calling role (`authenticated`) while EXECUTE on internal helpers is revoked. pgTAP did not catch it because tests run as the owner. Sweep every commit-time / deferred trigger and guard for the same class of bug, and add API-level end-to-end checks so it cannot regress. Also apply two S37 report label fixes.
+Build the single in-app notification system (D28/D29) — data model, delivery from database events, the bell with unread badge, inbox/history with category filters and severity ordering, mark read / mark all read, de-duplication — and wire every admin and member event for features that already exist. Notifications are informational only and never change financial data. (Reminders = S37b, withdrawal requests = S37c, financial/system alerts = S37d.)
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_definer_trigger_fix.sql` (no edits to earlier migrations): `create or replace` the affected trigger functions as SECURITY DEFINER with `set search_path = ''` (fully-qualified names), keeping their logic byte-for-byte otherwise; EXECUTE on internal helpers stays revoked from API roles. Sweep: list every trigger function in `public`/`audit` that is DEFERRABLE/INITIALLY DEFERRED or calls a helper revoked from `authenticated`, and fix each that would fail under `authenticated` (document the list in the migration header with the decision per function).
-- [ ] pgTAP: for each fixed function, a test that performs the triggering operation **as `set local role authenticated` with admin JWT claims** (not as owner) and succeeds; and that a member JWT still fails with 42501 at the RPC level; helper EXECUTE still revoked.
-- [ ] REST end-to-end check (extend `scripts/check-member-isolation.mjs` or add `scripts/check-admin-flows.mjs` + npm script `test:api-flows`, wired into the same command chain): as admin via the real API — create profit period → approve net profit (override) → approve reserve → calculate → approve → post distribution (with confirm code) → verify credits; plus record contribution, withdrawal, reversal, loan apply→approve→release→repay, fund transfer, reconciliation — each must succeed through PostgREST; script exits non-zero on any failure. Clean-up not required (local data) but use unique codes/dates so re-runs work, or run after `db:reset`.
-- [ ] S37 label fixes: Cash Position — total labelled "Total (all accounts)" plus an "Available funds (active accounts)" subtotal matching the dashboard; Income & Expenses — date filter labelled "Transaction date". Tests updated (these are S37 tests; edits limited to these labels).
-- [ ] `npm run db:reset && npm run test:db && npm run test:isolation && npm run test:api-flows && npm run db:types && npm run lint && npm run typecheck && npm test && npm run build` pass. Changed files ≤ 20. Earlier tests unedited (except the S37 label assertions).
+- [ ] New migration `<ts>_notifications.sql` (no edits to earlier migrations):
+  - `notifications(id, recipient_profile_id, audience ('admin','member'), category ('membership','contributions','loans','withdrawals','profit_sharing','schedules','financial','system','account'), severity ('critical','action','info'), event_key text not null, title, body, entity_type, entity_id, entity_ref text (human code), link_path text, status_label text, created_at, read_at null, unique (recipient_profile_id, event_key))` — `event_key` dedupes (e.g. `payment_submitted:<id>`). RLS: recipients read only their own; only `read_at` updatable by the recipient via `mark_notification_read(id)` / `mark_all_notifications_read(p_category default null)` RPCs; no other API writes; immutable otherwise; audited? (decide: audit read flags = noisy → document choice; inserts audited).
+  - Admin audience fan-out: every active admin profile receives admin notifications.
+  - Internal SECURITY DEFINER `notify(...)` helper (EXECUTE revoked from API roles) + AFTER triggers on existing tables to raise D29 events available today:
+    - Admin: membership application submitted; contribution payment submitted (awaiting verification); payment verified / rejected (+reason); loan application submitted; loan approved (awaiting disbursement); loan repayment submission awaiting verification; profit-share run calculated (awaiting review), approved (awaiting posting — "Approved – Ready to Post"), posted.
+    - Member: membership application approved/rejected (to the new member account when created; rejected applicants have no account — skip & document); payment submission received; payment verified & posted / rejected (+reason); D27 allocation outcome when a late payment went to the next eligible schedule and when an advance payment covered future items; loan application submitted; loan approved/rejected; loan released (disbursement confirmation); repayment submission received; repayment verified & posted with updated outstanding principal/interest; profit-share credit posted (amount, year, credit code); password changed; account status changed (active/inactive/suspended).
+  - Notification text never presents pending as completed; D27-consistent wording.
+  - Notification insert failures must never roll back the financial transaction? → **No**: notifications are written in the same transaction (atomic); document; triggers must be robust (no exceptions on missing optional data).
+- [ ] pgTAP: each wired event creates exactly one notification per intended recipient with correct category/severity/link/ref; re-running the same event does not duplicate (event_key); members see only their own; admins see admin ones; mark read / mark all (incl. by category); no API insert/update/delete except read RPCs; notifications cause zero financial effect (snapshot); existing tests unchanged.
+- [ ] UI: `NotificationBell` in the AppLayout header for both admin and member (unread badge, dropdown of latest 10, severity icons/colours, critical & action first), `/admin/notifications` and `/portal/notifications` inbox pages (category filter, read/unread filter, mark read, mark all read, pagination, click → link). Polling via TanStack Query (e.g. 30 s) — realtime optional. Component tests.
+- [ ] API flow check: extend `scripts/check-admin-flows.mjs` so the flows assert the expected notifications appear for admin and member.
+- [ ] `npm run db:reset && npm run test:db && npm run test:isolation && npm run test:api-flows && npm run db:types && npm run lint && npm run typecheck && npm test && npm run build` pass. Changed files ≤ 20 — if impossible, STOP and propose a split.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- New features.
+- Scheduled reminders + dashboard reminders (S37b), withdrawal requests (S37c), financial/system alerts (S37d), email/SMS.
 
 ## Allowed Paths
-- `supabase/migrations/*_definer_trigger_fix.sql`, `supabase/tests/**` (new file), `scripts/**`, `package.json`, `src/lib/database.types.ts`, `src/features/reports/**`
+- `supabase/migrations/*_notifications.sql`, `supabase/tests/**` (new file), `src/lib/database.types.ts`, `src/features/notifications/**`, `src/app/layout/**`, `src/app/router.tsx`, `src/app/**/*.test.tsx`, `scripts/**`
 
 ## Tags
-money, security, migration
+security, migration, ui
 
 ## Context
-- pr/S32.md, pr/S33.md, pr/S37.md; migrations S22, S23, S28, S31, S32, S33, S33b (deferred checks)
+- Decisions: **D28, D29** (full text in STATE.md), D18, D22, D24, D26, D27
+- Prior: pr/S32-FIX (definer pattern for triggers; API flow checks)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

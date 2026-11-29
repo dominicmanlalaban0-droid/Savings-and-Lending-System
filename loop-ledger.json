@@ -1,12 +1,6 @@
 {
-  "goal": "S32-FIX: Definer trigger fix + API flow checks",
+  "goal": "S37a: In-app notifications core & event alerts",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": [
-    {
-      "iteration": 1,
-      "action": "build+verify",
-      "outcome": "success"
-    }
-  ]
+  "attempts": []
 }

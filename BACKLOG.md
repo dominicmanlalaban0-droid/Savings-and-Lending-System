@@ -249,6 +249,14 @@
 - deps: S37a, S33b · tags: migration, ui
 - AC: daily pg_cron job (Manila) creates idempotent reminder notifications: upcoming contribution due dates and loan reminder dates (lead days configurable in settings), entering/leaving grace, overdue contributions and loans; admin digest of overdue items; settings to enable/disable each reminder type; no duplicates on re-run; pgTAP + component tests.
 
+### S37c · Member withdrawal requests (D26 §2, D29) — added 2026-11-29
+- deps: S37a · tags: money, migration, ui
+- AC: members submit withdrawal requests (pending, zero balance effect, optional requested release date); admin approves/rejects (reason); approved requests await actual release; release posts the real withdrawal (actual release date ≤ today, D12/D9/D25 rules) linked to the request; all D29 member/admin notifications for the workflow.
+
+### S37d · Financial & system alerts (D29 §6) — added 2026-11-29
+- deps: S37a · tags: money, security, migration
+- AC: configurable low-balance threshold per fund location → admin alert; possible-duplicate detection (same member/amount/date/reference within a window) → admin alert (never blocks); failed posting capture (client-reported RPC failures logged + alert); system-critical/backup alerts hook (backups configured in S41 — document integration point).
+
 ## Phase 7 — Hardening & release
 
 ### S38 · Security test sweep

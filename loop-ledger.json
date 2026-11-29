@@ -7,13 +7,18 @@
       "iteration": 1,
       "action": "build+verify",
       "outcome": "failure",
-      "error": "finance-auditor REJECT: advance-payment notice labels a partially-paid future item as Paid in Advance (D27/D29)"
+      "error": "finance-auditor REJECT: advance notice called partially-paid future item Paid in Advance"
     },
     {
       "iteration": 2,
       "action": "fix+verify",
       "outcome": "failure",
-      "error": "finance-auditor REJECT: advance/partial notice wording classifies items itself instead of official contribution_schedule_status (past-dated receipts: overdue shown as 'still due', paid shown as 'Paid in Advance'); loop-verifier APPROVE"
+      "error": "finance-auditor REJECT: notice wording not from official schedule status for past-dated receipts"
+    },
+    {
+      "iteration": 3,
+      "action": "fix+verify",
+      "outcome": "success"
     }
   ]
 }

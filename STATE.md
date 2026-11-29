@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-29T16:46:22Z (build-loop: S32-FIX done)
+Last run: 2026-11-29T23:54:16Z (build-loop: S37a done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -22,11 +22,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S37a · In-app notifications core & event alerts · GOAL.md committed (c6ad6f0) · builder worktree from previous session NOT committed — restart from GOAL.md in a new session
+_none_
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S37a (in flight) → then S37b, S37c, S37d, S38, S39, S40; S41 human-only
+S37b → S37c, S37d, S38, S39, S40; S41 human-only
 
 ## Blocked
 
@@ -80,6 +80,7 @@ _none_
 - S36 · Loan reports · `2f15d8d` · verified 2026-11-29 · pr/S36.md
 - S37 · Financial & profit-sharing reports · `8ecfb4f` · verified 2026-11-29 · pr/S37.md
 - S32-FIX · Definer trigger fix + API flow checks · `f0654dc` · verified 2026-11-29 · pr/S32-FIX.md
+- S37a · In-app notifications core & event alerts · `cc75832` · verified 2026-11-29 · pr/S37a.md
 
 
 ## Escalated (human required)

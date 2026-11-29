@@ -46,3 +46,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-29: S36 Loan reports — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`2f15d8d`)
 - 2026-11-29: S37 Financial & profit-sharing reports — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`8ecfb4f`)
 - 2026-11-29: S32-FIX Definer trigger fix + API flow checks — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`f0654dc`)
+- 2026-11-29: S37a In-app notifications core & event alerts — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`cc75832`)

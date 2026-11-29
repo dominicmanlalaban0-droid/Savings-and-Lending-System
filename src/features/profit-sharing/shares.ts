@@ -25,12 +25,13 @@ export function formatRawShare(text: string): string {
   return `${pesos}.${shown}${/[1-9]/.test(digits.slice(6)) ? '…' : ''}`
 }
 
-export type RunStatus = 'preliminary' | 'approved' | 'superseded'
+export type RunStatus = 'preliminary' | 'approved' | 'posted' | 'superseded'
 
 /** D24: approval and posting are separate — an approved run waits for "Post Distribution" (S33). */
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
   preliminary: 'Preliminary',
   approved: 'Approved – Ready to Post',
+  posted: 'Posted',
   superseded: 'Superseded',
 }
 

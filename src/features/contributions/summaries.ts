@@ -9,6 +9,7 @@
  * Pending rows (pending contributions or pending payment submissions) are never added to any
  * total here: they are listed separately and labelled "Pending — not yet counted".
  */
+import { useQuery } from '@tanstack/react-query'
 import { parseExactCentavos, toSafeCentavos, type BigintValue } from '@/features/finance/ledger'
 import { DEFAULT_CURRENCY, DEFAULT_LOCALE, formatPHP } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
@@ -55,7 +56,9 @@ export function formatExactPHP(value: bigint): string {
 /** Select list for `member_contribution_totals` with every money column cast to exact text. */
 export const MEMBER_TOTALS_COLUMNS =
   'member_id, member_code, member_name, total_contributions_centavos::text, ' +
-  'total_withdrawals_centavos::text, total_savings_centavos::text, verified_count, pending_count'
+  'total_withdrawals_centavos::text, total_savings_centavos::text, verified_count, pending_count, ' +
+  'total_profit_share_credits_centavos::text, total_adjustments_centavos::text, ' +
+  'eligible_balance_centavos::text, profit_share_credit_balance_centavos::text'
 
 export type MemberTotalsRow = {
   member_id: string | null
@@ -66,9 +69,18 @@ export type MemberTotalsRow = {
   total_savings_centavos: BigintValue | null
   verified_count: number | null
   pending_count: number | null
+  /** S33 (D23): Profit-Sharing Credits net of reversals. Optional for older fixtures. */
+  total_profit_share_credits_centavos?: BigintValue | null
+  /** D25: signed S18 corrections (already netted in the totals) and the component balances. */
+  total_adjustments_centavos?: BigintValue | null
+  eligible_balance_centavos?: BigintValue | null
+  profit_share_credit_balance_centavos?: BigintValue | null
 }
 
-/** Verified-only totals for one member (D9: savings = contributions − withdrawals). */
+/**
+ * Verified-only totals for one member. D9 + D23 (S33): savings = contributions − withdrawals +
+ * Profit-Sharing Credits (net of credit reversals); each part is shown as its own total.
+ */
 export type MemberContributionTotals = {
   memberId: string
   memberCode: string
@@ -76,6 +88,13 @@ export type MemberContributionTotals = {
   totalContributions: bigint
   totalWithdrawals: bigint
   totalSavings: bigint
+  totalProfitShareCredits: bigint
+  /** Signed corrections (reversals) — informational, already netted in the totals above. */
+  totalAdjustments: bigint
+  /** D25: eligible regular contribution balance (counts toward profit sharing). */
+  eligibleBalance: bigint
+  /** D25: profit-sharing credit balance (never eligible). eligible + credit = total savings. */
+  creditBalance: bigint
   verifiedCount: number
   pendingCount: number
 }
@@ -92,6 +111,10 @@ export function toMemberTotals(row: MemberTotalsRow): MemberContributionTotals {
     totalContributions: orZero(row.total_contributions_centavos),
     totalWithdrawals: orZero(row.total_withdrawals_centavos),
     totalSavings: orZero(row.total_savings_centavos),
+    totalProfitShareCredits: orZero(row.total_profit_share_credits_centavos ?? null),
+    totalAdjustments: orZero(row.total_adjustments_centavos ?? null),
+    eligibleBalance: orZero(row.eligible_balance_centavos ?? row.total_savings_centavos),
+    creditBalance: orZero(row.profit_share_credit_balance_centavos ?? null),
     verifiedCount: row.verified_count ?? 0,
     pendingCount: row.pending_count ?? 0,
   }
@@ -162,6 +185,92 @@ export async function fetchMyContributions(client: TypedSupabaseClient): Promise
     .order('txn_date', { ascending: false })
   if (error) throw new Error(error.message)
   return ((data ?? []) as unknown as ContributionDetailRow[]).map(toContribution)
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* D25 withdrawal allocations (savings components)                                                 */
+/* ---------------------------------------------------------------------------------------------- */
+
+export const ALLOCATION_COLUMNS =
+  'contribution_id, from_profit_credits_centavos::text, from_other_noneligible_centavos::text, ' +
+  'from_eligible_centavos::text, credits_balance_after::text, eligible_balance_after::text, ' +
+  'total_savings_after::text'
+
+export type AllocationRow = {
+  contribution_id: string
+  from_profit_credits_centavos: BigintValue
+  from_other_noneligible_centavos: BigintValue
+  from_eligible_centavos: BigintValue
+  credits_balance_after: BigintValue
+  eligible_balance_after: BigintValue
+  total_savings_after: BigintValue
+}
+
+/** How one withdrawal was taken from the savings components, and the balances after it. */
+export type WithdrawalAllocation = {
+  contributionId: string
+  fromCredits: bigint
+  fromOther: bigint
+  fromEligible: bigint
+  creditsAfter: bigint
+  eligibleAfter: bigint
+  totalAfter: bigint
+}
+
+export function toAllocation(r: AllocationRow): WithdrawalAllocation {
+  return {
+    contributionId: r.contribution_id,
+    fromCredits: parseExactCentavos(r.from_profit_credits_centavos),
+    fromOther: parseExactCentavos(r.from_other_noneligible_centavos),
+    fromEligible: parseExactCentavos(r.from_eligible_centavos),
+    creditsAfter: parseExactCentavos(r.credits_balance_after),
+    eligibleAfter: parseExactCentavos(r.eligible_balance_after),
+    totalAfter: parseExactCentavos(r.total_savings_after),
+  }
+}
+
+/** Allocations visible to the caller (RLS: admins all, members their own), keyed by withdrawal. */
+export async function fetchWithdrawalAllocations(
+  client: TypedSupabaseClient,
+): Promise<Map<string, WithdrawalAllocation>> {
+  const { data, error } = await client.from('withdrawal_allocations').select(ALLOCATION_COLUMNS)
+  if (error) throw new Error(error.message)
+  const rows = ((data ?? []) as unknown as AllocationRow[]).map(toAllocation)
+  return new Map(rows.map((a) => [a.contributionId, a] as const))
+}
+
+/** `scope` keeps the admin list and each signed-in member's own rows in separate caches. */
+export function useWithdrawalAllocations(
+  getClient: () => Promise<TypedSupabaseClient>,
+  scope: string,
+) {
+  return useQuery({
+    queryKey: ['contributions', 'withdrawal-allocations', scope],
+    queryFn: async () => fetchWithdrawalAllocations(await getClient()),
+    enabled: scope !== '',
+  })
+}
+
+/**
+ * D25 statement text for a withdrawal (or its reversal, which restores exactly the same parts):
+ * the amount from each component and the component balances right after the withdrawal.
+ */
+export function withdrawalSplitText(
+  c: Pick<Contribution, 'id' | 'kind' | 'reversesId'>,
+  allocations: ReadonlyMap<string, WithdrawalAllocation> | undefined,
+): string {
+  if (c.kind !== 'withdrawal' || !allocations) return ''
+  const a = allocations.get(c.reversesId ?? c.id)
+  if (!a) return ''
+  const parts =
+    `credits ${formatExactPHP(a.fromCredits)} · ` +
+    (a.fromOther !== 0n ? `other ${formatExactPHP(a.fromOther)} · ` : '') +
+    `eligible ${formatExactPHP(a.fromEligible)}`
+  if (c.reversesId) return `Restores ${parts}`
+  return (
+    `From ${parts} → left: credits ${formatExactPHP(a.creditsAfter)} · eligible ` +
+    `${formatExactPHP(a.eligibleAfter)} · total ${formatExactPHP(a.totalAfter)}`
+  )
 }
 
 /* ---------------------------------------------------------------------------------------------- */

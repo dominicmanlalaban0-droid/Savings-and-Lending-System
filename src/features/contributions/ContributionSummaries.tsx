@@ -16,10 +16,28 @@ import {
 export const MEMBER_TOTALS_LOAD_FAILED = 'Could not load member totals.'
 export const VERIFIED_ONLY_NOTE = 'Verified records only. Pending submissions are not counted.'
 
-/** Per-member summary from `member_contribution_totals` (verified only, D9). */
+/**
+ * Per-member summary from `member_contribution_totals` (verified only, D9). S33 (D23): total
+ * savings include the Profit-Sharing Credits, shown in their own column.
+ */
 export function MemberTotalsTable({ getClient }: { getClient: GetClient }) {
   const totals = useMemberTotals(getClient)
 
+  // S33: the credits column appears once any member has a Profit-Sharing Credit.
+  const hasCredits = (totals.data ?? []).some((t) => t.totalProfitShareCredits !== 0n)
+  const creditColumn: DataTableColumn<MemberContributionTotals>[] = hasCredits
+    ? [
+        {
+          id: 'credits',
+          header: 'Profit-sharing credits',
+          accessor: (t) => t.totalProfitShareCredits,
+          cell: (t) => formatExactPHP(t.totalProfitShareCredits),
+          sortable: true,
+          searchable: false,
+          align: 'right',
+        },
+      ]
+    : []
   const columns: DataTableColumn<MemberContributionTotals>[] = [
     { id: 'member_code', header: 'Member ID', accessor: (t) => t.memberCode, sortable: true },
     { id: 'member_name', header: 'Member name', accessor: (t) => t.memberName, sortable: true },
@@ -41,6 +59,7 @@ export function MemberTotalsTable({ getClient }: { getClient: GetClient }) {
       searchable: false,
       align: 'right',
     },
+    ...creditColumn,
     {
       id: 'savings',
       header: 'Total savings',

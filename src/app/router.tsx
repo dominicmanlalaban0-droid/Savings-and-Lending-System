@@ -20,10 +20,12 @@ import { VerificationQueuePage } from '@/features/payments/VerificationQueuePage
 import { AdminDashboardPage } from '@/features/dashboard/AdminDashboardPage'
 import { MyContributionsPage } from '@/features/portal/MyContributionsPage'
 import { MyProfilePage } from '@/features/portal/MyProfilePage'
+import { MyProfitSharePage } from '@/features/portal/MyProfitSharePage'
 import { PayLoanPage } from '@/features/portal/PayLoanPage'
 import { PortalDashboardPage } from '@/features/portal/PortalDashboardPage'
 import { ProfitPeriodPage } from '@/features/profit-sharing/ProfitPeriodPage'
 import { ProfitPeriodsPage } from '@/features/profit-sharing/ProfitPeriodsPage'
+import { ProfitShareSummaryPage } from '@/features/profit-sharing/PostingViews'
 import { LatePostingsPanel } from '@/features/profit-sharing/LatePostingsPanel'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
@@ -78,6 +80,7 @@ export function AppRoutes() {
             <Route path="finance/reconciliation" element={<ReconciliationPage />} />
             <Route path="profit-sharing" element={<ProfitPeriodsPage />} />
             <Route path="profit-sharing/:id" element={<ProfitPeriodPage />} />
+            <Route path="profit-sharing/:id/distribution" element={<ProfitShareSummaryPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />
@@ -94,6 +97,7 @@ export function AppRoutes() {
             <Route path="loans/apply" element={<ApplyLoanPage />} />
             <Route path="loans/:id" element={<MyLoanDetailPage />} />
             <Route path="loans/:id/pay" element={<PayLoanPage />} />
+            <Route path="profit-share" element={<MyProfitSharePage />} />
             {comingSoonRoutes(MEMBER_NAV)}
             <Route path="*" element={<AreaNotFound home="/portal" />} />
           </Route>

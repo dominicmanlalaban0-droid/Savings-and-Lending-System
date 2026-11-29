@@ -154,17 +154,19 @@ export function toProfitPeriod(row: ProfitPeriodRow): ProfitPeriod {
   }
 }
 
-export type Step = 1 | 2 | 3 | 4 | 5 | 6
+export type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7
 
 /**
  * Stepper position: 1 configure, 2 net profit, 3 reserve, 4 calculate (reserve approved),
- * 5 approve final (preliminary report), 6 done (approved – ready to post, or later).
+ * 5 approve final (preliminary report), 6 post distribution (approved – ready to post, S33),
+ * 7 done (posted or closed).
  */
 export function currentStep(status: PeriodStatus): Step {
   if (status === 'draft') return 1
   if (status === 'profit_approved') return 3
   if (status === 'reserve_approved') return 4
   if (status === 'calculated') return 5
+  if (status === 'posted' || status === 'closed') return 7
   return 6
 }
 

@@ -438,8 +438,11 @@ select is((select count(*) from public.financial_transactions),
   (select n from _counts where k = 'ledger'), 'D24: approval writes no ledger row');
 select is((select count(*) from public.contributions),
   (select n from _counts where k = 'contrib'), 'D24: approval writes no contribution row');
-select is(to_regclass('public.profit_share_credits'), null,
-  'D24: no credit table exists yet, so approval cannot have posted credits (S33)');
+select is((select count(*) from public.profit_share_credits k
+             where k.run_id = pg_temp.p('r25f')
+                or k.member_id in (select l.member_id from public.profit_share_lines l
+                                    where l.run_id = pg_temp.p('r25f'))),
+  0::bigint, 'D24: approval created no Profit-Sharing Credit for the run or its members (S33)');
 select throws_ok($$select public.approve_profit_share_run(pg_temp.p('r25f'))$$, '55000', null,
   'a run is approved once');
 select throws_ok($$select public.calculate_profit_shares(pg_temp.p('p25'))$$, '55000', null,

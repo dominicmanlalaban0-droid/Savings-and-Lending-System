@@ -1029,6 +1029,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"profit_share_credits": {
+                  Row: {
+                    "amount_centavos": number,"credit_code": string,"id": string,"member_id": string,"period_id": string,"posted_at": string,"posted_by": string,"posted_on": string,"reason": string | null,"reverses_credit_id": string | null,"run_id": string,"self_posted": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_centavos": number,"credit_code": string,"id"?: string,"member_id": string,"period_id": string,"posted_at"?: string,"posted_by": string,"posted_on": string,"reason"?: string | null,"reverses_credit_id"?: string | null,"run_id": string,"self_posted"?: boolean
+                  }
+                  Update: {
+                    "amount_centavos"?: number,"credit_code"?: string,"id"?: string,"member_id"?: string,"period_id"?: string,"posted_at"?: string,"posted_by"?: string,"posted_on"?: string,"reason"?: string | null,"reverses_credit_id"?: string | null,"run_id"?: string,"self_posted"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profit_share_credits_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "profit_share_credits_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_credits_period_id_fkey"
+      columns: ["period_id"]
+isOneToOne: false
+      referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_credits_posted_by_fkey"
+      columns: ["posted_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_credits_reverses_credit_id_fkey"
+      columns: ["reverses_credit_id"]
+isOneToOne: true
+      referencedRelation: "profit_share_credits"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_credits_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "profit_share_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profit_share_lines": {
                   Row: {
                     "admin_override": string | null,"date_joined": string,"eligibility_status": string,"eligible_amount": number,"eligible_units": number,"final_share_centavos": number,"floor_share_centavos": number,"ineligibility_reason": string | null,"member_code": string,"member_id": string,"member_name": string,"override_reason": string | null,"raw_share": number,"rounding_adjustment_centavos": number,"run_id": string,"share_remainder": number,"status_at_cutoff": Database["public"]['Enums']["member_status"],"weight": number
@@ -1063,14 +1113,14 @@ isOneToOne: false
                   ]
                 },"profit_share_runs": {
                   Row: {
-                    "approved_at": string | null,"approved_by": string | null,"basis": Database["public"]['Enums']["profit_basis"],"basis_days": number,"calculated_at": string,"calculated_by": string,"distributable_centavos": number,"eligible_count": number,"id": string,"member_count": number,"net_profit_centavos": number,"notes": string | null,"period_id": string,"reserve_centavos": number,"rules": NonNullable<Json>,"run_no": number,"self_approved": boolean,"status": string,"superseded_at": string | null,"total_eligible": number,"total_eligible_units": number
+                    "approved_at": string | null,"approved_by": string | null,"basis": Database["public"]['Enums']["profit_basis"],"basis_days": number,"calculated_at": string,"calculated_by": string,"distributable_centavos": number,"eligible_count": number,"id": string,"member_count": number,"net_profit_centavos": number,"notes": string | null,"period_id": string,"posted_at": string | null,"posted_by": string | null,"posting_self_approved": boolean,"reserve_centavos": number,"rules": NonNullable<Json>,"run_no": number,"self_approved": boolean,"status": string,"supersede_reason": string | null,"supersede_self_approved": boolean,"superseded_at": string | null,"superseded_by": string | null,"total_eligible": number,"total_eligible_units": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"basis": Database["public"]['Enums']["profit_basis"],"basis_days": number,"calculated_at"?: string,"calculated_by": string,"distributable_centavos": number,"eligible_count": number,"id"?: string,"member_count": number,"net_profit_centavos": number,"notes"?: string | null,"period_id": string,"reserve_centavos": number,"rules": NonNullable<Json>,"run_no": number,"self_approved"?: boolean,"status"?: string,"superseded_at"?: string | null,"total_eligible": number,"total_eligible_units": number
+                    "approved_at"?: string | null,"approved_by"?: string | null,"basis": Database["public"]['Enums']["profit_basis"],"basis_days": number,"calculated_at"?: string,"calculated_by": string,"distributable_centavos": number,"eligible_count": number,"id"?: string,"member_count": number,"net_profit_centavos": number,"notes"?: string | null,"period_id": string,"posted_at"?: string | null,"posted_by"?: string | null,"posting_self_approved"?: boolean,"reserve_centavos": number,"rules": NonNullable<Json>,"run_no": number,"self_approved"?: boolean,"status"?: string,"supersede_reason"?: string | null,"supersede_self_approved"?: boolean,"superseded_at"?: string | null,"superseded_by"?: string | null,"total_eligible": number,"total_eligible_units": number
                   }
                   Update: {
-                    "approved_at"?: string | null,"approved_by"?: string | null,"basis"?: Database["public"]['Enums']["profit_basis"],"basis_days"?: number,"calculated_at"?: string,"calculated_by"?: string,"distributable_centavos"?: number,"eligible_count"?: number,"id"?: string,"member_count"?: number,"net_profit_centavos"?: number,"notes"?: string | null,"period_id"?: string,"reserve_centavos"?: number,"rules"?: NonNullable<Json>,"run_no"?: number,"self_approved"?: boolean,"status"?: string,"superseded_at"?: string | null,"total_eligible"?: number,"total_eligible_units"?: number
+                    "approved_at"?: string | null,"approved_by"?: string | null,"basis"?: Database["public"]['Enums']["profit_basis"],"basis_days"?: number,"calculated_at"?: string,"calculated_by"?: string,"distributable_centavos"?: number,"eligible_count"?: number,"id"?: string,"member_count"?: number,"net_profit_centavos"?: number,"notes"?: string | null,"period_id"?: string,"posted_at"?: string | null,"posted_by"?: string | null,"posting_self_approved"?: boolean,"reserve_centavos"?: number,"rules"?: NonNullable<Json>,"run_no"?: number,"self_approved"?: boolean,"status"?: string,"supersede_reason"?: string | null,"supersede_self_approved"?: boolean,"superseded_at"?: string | null,"superseded_by"?: string | null,"total_eligible"?: number,"total_eligible_units"?: number
                   }
                   Relationships: [
                     {
@@ -1090,6 +1140,18 @@ isOneToOne: false
       columns: ["period_id"]
 isOneToOne: false
       referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_runs_posted_by_fkey"
+      columns: ["posted_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_runs_superseded_by_fkey"
+      columns: ["superseded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -1182,6 +1244,44 @@ isOneToOne: true
                   }
                   Relationships: [
                     
+                  ]
+                },"withdrawal_allocations": {
+                  Row: {
+                    "amount_centavos": number,"backfilled": boolean,"contribution_id": string,"created_at": string,"credits_balance_after": number,"eligible_balance_after": number,"from_eligible_centavos": number,"from_other_noneligible_centavos": number,"from_profit_credits_centavos": number,"member_id": string,"other_noneligible_balance_after": number,"total_savings_after": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_centavos": number,"backfilled"?: boolean,"contribution_id": string,"created_at"?: string,"credits_balance_after": number,"eligible_balance_after": number,"from_eligible_centavos": number,"from_other_noneligible_centavos"?: number,"from_profit_credits_centavos": number,"member_id": string,"other_noneligible_balance_after"?: number,"total_savings_after": number
+                  }
+                  Update: {
+                    "amount_centavos"?: number,"backfilled"?: boolean,"contribution_id"?: string,"created_at"?: string,"credits_balance_after"?: number,"eligible_balance_after"?: number,"from_eligible_centavos"?: number,"from_other_noneligible_centavos"?: number,"from_profit_credits_centavos"?: number,"member_id"?: string,"other_noneligible_balance_after"?: number,"total_savings_after"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "withdrawal_allocations_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_allocations_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: true
+      referencedRelation: "contributions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_allocations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "withdrawal_allocations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }
@@ -1614,7 +1714,7 @@ isOneToOne: false
                   ]
                 },"member_contribution_totals": {
                   Row: {
-                    "member_code": string,"member_id": string,"member_name": string,"pending_count": number | null,"total_contributions_centavos": number | null,"total_savings_centavos": number | null,"total_withdrawals_centavos": number | null,"verified_count": number | null
+                    "eligible_balance_centavos": number | null,"member_code": string,"member_id": string,"member_name": string,"pending_count": number | null,"profit_share_credit_balance_centavos": number | null,"total_adjustments_centavos": number | null,"total_contributions_centavos": number | null,"total_profit_share_credits_centavos": number | null,"total_savings_centavos": number | null,"total_withdrawals_centavos": number | null,"verified_count": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -1676,6 +1776,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "amount_centavos": number,"category": string,"kind": string
             }[]
+                           },
+"contribution_eligible_signed":
+{ Args: { "p_amount": number,"p_eligible_part": number,"p_kind": Database["public"]['Enums']["contribution_kind"],"p_reverses": string }; Returns: number
                            },
 "contributions_check_ledger_link":
 { Args: { "p_row": Omit<Database["public"]['Tables']["contributions"]['Row'], Database["public"]['Tables']["contributions"]['ComputedFields']> }; Returns: undefined
@@ -1762,11 +1865,34 @@ isOneToOne: false
 "manila_date":
 { Args: { "p_at": string }; Returns: string
                            },
+"member_component_floor":
+{ Args: { "p_date": string,"p_member_id": string }; Returns: Record<string, unknown>
+                           },
+"member_credit_balance_as_of":
+{ Args: { "p_date": string,"p_member_id": string }; Returns: number
+                           },
+"member_credit_balance_centavos":
+{ Args: { "p_member_id": string }; Returns: number
+                           },
+"member_eligible_balance_as_of":
+{ Args: { "p_date": string,"p_member_id": string }; Returns: number
+                           },
+"member_eligible_balance_centavos":
+{ Args: { "p_member_id": string }; Returns: number
+                           },
+"member_profit_share_credits_centavos":
+{ Args: { "p_member_id": string }; Returns: number
+                           },
 "member_savings_centavos":
 { Args: { "p_member_id": string }; Returns: number
                            },
 "member_status_at":
 { Args: { "p_date": string,"p_member": string }; Returns: Database["public"]['Enums']["member_status"]
+                           },
+"my_profit_share_credits":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "amount_centavos": string,"basis": Database["public"]['Enums']["profit_basis"],"credit_code": string,"credit_id": string,"cutoff_date": string,"distributable_centavos": string,"eligible_amount": string,"final_share_centavos": string,"net_profit_centavos": string,"period_code": string,"period_end": string,"period_name": string,"period_start": string,"posted_on": string,"raw_share": string,"reason": string,"reserve_centavos": string,"reverses_credit_id": string,"rounding_adjustment_centavos": string,"total_eligible": string,"weight": string
+            }[]
                            },
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1781,6 +1907,11 @@ isOneToOne: false
                            },
 "pending_payment_confirmations_count":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"post_profit_share_distribution":
+{ Args: { "p_confirm_code": string,"p_run_id": string }; Returns: {
+              "already_posted": boolean,"credit_count": number,"period_code": string,"period_id": string,"posted_at": string,"posted_by": string,"posting_self_approved": boolean,"run_id": string,"status": string,"total_credited_centavos": string
+            }[]
                            },
 "post_verified_contribution":
 { Args: { "p_account_id": string,"p_actor": string,"p_amount_centavos": number,"p_description_note"?: string,"p_kind": Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no": string,"p_remarks": string,"p_txn_date": string }; Returns: string
@@ -1823,6 +1954,9 @@ isOneToOne: false
 "profit_share_build":
 { Args: { "p_actor": string,"p_notes": string,"p_overrides": Json,"p_period_id": string }; Returns: string
                            },
+"profit_share_credit_signed":
+{ Args: { "p_amount": number,"p_reverses": string }; Returns: number
+                           },
 "profit_share_evaluate":
 { Args: { "p_overrides": Json,"p_period_id": string }; Returns: Json
                            },
@@ -1860,6 +1994,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"profit_share_posting_summary":
+{ Args: { "p_run_id": string }; Returns: {
+              "already_posted": boolean,"books_current": boolean,"credited_member_count": number,"distributable_centavos": string,"eligible_member_count": number,"net_profit_centavos": string,"own_credit_centavos": string,"period_code": string,"period_end": string,"period_id": string,"period_name": string,"period_start": string,"period_status": Database["public"]['Enums']["profit_period_status"],"posted_at": string,"posted_by": string,"posted_credit_count": number,"posted_credit_total_centavos": string,"posting_self_approved": boolean,"reserve_centavos": string,"run_id": string,"run_no": number,"run_status": string,"total_distribution_centavos": string,"total_to_credit_centavos": string
+            }[]
+                           },
 "profit_share_run_is_current":
 { Args: { "p_run": string }; Returns: boolean
                            },
@@ -1926,6 +2065,9 @@ isOneToOne: false
 "reverse_fund_transfer":
 { Args: { "p_reason": string,"p_transfer_id": string }; Returns: string
                            },
+"reverse_profit_share_credit":
+{ Args: { "p_credit_id": string,"p_reason": string }; Returns: string
+                           },
 "reverse_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: string
                            },
@@ -1954,6 +2096,9 @@ isOneToOne: false
                            },
 "submit_loan_repayment":
 { Args: { "p_account_hint"?: string,"p_amount_centavos": number,"p_loan_id": string,"p_member_note"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_path"?: string,"p_reference_no"?: string }; Returns: string
+                           },
+"supersede_approved_profit_share_run":
+{ Args: { "p_reason": string,"p_run_id": string }; Returns: boolean
                            },
 "update_profit_period_draft":
 { Args: { "p_basis"?: Database["public"]['Enums']["profit_basis"],"p_calculation_date"?: string,"p_cutoff_date"?: string,"p_eligibility_rules"?: Json,"p_name"?: string,"p_period_end"?: string,"p_period_id": string,"p_period_start"?: string }; Returns: undefined

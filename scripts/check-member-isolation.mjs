@@ -35,6 +35,10 @@
 // S32: profit_share_runs / profit_share_lines are admin-only (members 0 rows, anon refused, no API
 // writes); eligible_contribution / calculate / override / approve RPCs refuse members and anon;
 // the admin can read both tables.
+// S33: profit_share_credits are own-rows-only and not writable; my_profit_share_credits returns
+// only the caller's own credits; post / summary / reverse / supersede RPCs refuse members and
+// anon; anon reads no credits; the admin reads the credits table. D25: withdrawal_allocations are
+// own-rows-only and not writable; anon reads none.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -544,6 +548,11 @@ async function main() {
         { p_run: ownLoanId, p_member: me.memberId, p_action: 'include', p_reason: 'probe' },
       ],
       ['approve_profit_share_run', { p_run: ownLoanId }],
+      // S33 · posting, summary, reversal and withdrawn approvals are admin-only.
+      ['post_profit_share_distribution', { p_run_id: ownLoanId, p_confirm_code: 'PP-2026' }],
+      ['profit_share_posting_summary', { p_run_id: ownLoanId }],
+      ['reverse_profit_share_credit', { p_credit_id: ownLoanId, p_reason: 'probe' }],
+      ['supersede_approved_profit_share_run', { p_run_id: ownLoanId, p_reason: 'probe' }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -609,6 +618,34 @@ async function main() {
       const w = await me.client.from(table).insert({ notes: 'probe' })
       check(`${who}: ${table} insert refused`, Boolean(w.error), 'inserted')
     }
+    // S33 · Profit-Sharing Credits: own rows only (table and RPC), no API writes.
+    const ownCredits = await me.client.from('profit_share_credits').select('id, member_id')
+    check(
+      `${who}: profit_share_credits → only own rows`,
+      !ownCredits.error && ownCredits.data.every((r) => r.member_id === me.memberId),
+      ownCredits.error?.message ?? JSON.stringify(ownCredits.data),
+    )
+    const myCredits = await me.client.rpc('my_profit_share_credits')
+    check(
+      `${who}: my_profit_share_credits → only own credits`,
+      !myCredits.error &&
+        myCredits.data.every((r) => (ownCredits.data ?? []).some((o) => o.id === r.credit_id)),
+      myCredits.error?.message ?? JSON.stringify(myCredits.data),
+    )
+    const creditWrite = await me.client
+      .from('profit_share_credits')
+      .insert({ credit_code: 'PSC-999999', amount_centavos: 1 })
+    check(`${who}: profit_share_credits insert refused`, Boolean(creditWrite.error), 'inserted')
+    const ownAllocs = await me.client.from('withdrawal_allocations').select('member_id')
+    check(
+      `${who}: withdrawal_allocations → only own rows`,
+      !ownAllocs.error && ownAllocs.data.every((r) => r.member_id === me.memberId),
+      ownAllocs.error?.message ?? JSON.stringify(ownAllocs.data),
+    )
+    const allocWrite = await me.client
+      .from('withdrawal_allocations')
+      .insert({ contribution_id: me.memberId, amount_centavos: 1 })
+    check(`${who}: withdrawal_allocations insert refused`, Boolean(allocWrite.error), 'inserted')
     // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
     for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
       const own = await me.client.from(table).select('id, member_id, loan_id')
@@ -911,6 +948,13 @@ async function main() {
     const r = await admin.client.from(table).select(col)
     check(`admin: ${table} is readable`, !r.error, r.error?.message ?? '')
   }
+  // S33 · the admin can read the Profit-Sharing Credits.
+  const adminCredits = await admin.client.from('profit_share_credits').select('id')
+  check(
+    'admin: profit_share_credits is readable',
+    !adminCredits.error,
+    adminCredits.error?.message ?? '',
+  )
   // S28 · the admin reads the seeded fund transfers with both fund-location names.
   const adminTransfers = await admin.client
     .from('fund_transfer_details')
@@ -975,6 +1019,8 @@ async function main() {
     'late_posted_transaction_details',
     'profit_share_runs',
     'profit_share_lines',
+    'profit_share_credits',
+    'withdrawal_allocations',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -1007,6 +1053,11 @@ async function main() {
     ['eligible_contribution', { p_member: ownLoan, p_period: ownLoan }],
     ['calculate_profit_shares', { p_period: ownLoan }],
     ['approve_profit_share_run', { p_run: ownLoan }],
+    ['post_profit_share_distribution', { p_run_id: ownLoan, p_confirm_code: 'PP-2026' }],
+    ['profit_share_posting_summary', { p_run_id: ownLoan }],
+    ['reverse_profit_share_credit', { p_credit_id: ownLoan, p_reason: 'probe' }],
+    ['supersede_approved_profit_share_run', { p_run_id: ownLoan, p_reason: 'probe' }],
+    ['my_profit_share_credits', {}],
   ]) {
     const r = await anon.rpc(fn, args)
     check(`anon: cannot call ${fn}`, Boolean(r.error), JSON.stringify(r.data))

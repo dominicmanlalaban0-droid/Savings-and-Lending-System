@@ -12,6 +12,7 @@ import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
 import { todayInManila } from '@/lib/dates'
 import { formatPHP } from '@/lib/money'
 import { MemberTotalsTable, MonthlySummaryView } from './ContributionSummaries'
+import { useWithdrawalAllocations, withdrawalSplitText } from './summaries'
 import { AdjustContributionModal, ReverseContributionDialog } from './CorrectionDialogs'
 import {
   useAdjustContribution,
@@ -267,6 +268,8 @@ export function ContributionsPage({
   const [status, setStatus] = useState<StatusFilter>('all')
   const [recording, setRecording] = useState(false)
   const contributions = useContributions(getClient)
+  // D25: each withdrawal's split across the savings components (admin reads all).
+  const allocations = useWithdrawalAllocations(getClient, 'admin')
   const record = useRecordContribution(getClient)
   const reverse = useReverseContribution(getClient)
   const adjust = useAdjustContribution(getClient)
@@ -346,6 +349,12 @@ export function ContributionsPage({
       sortable: true,
       searchable: false,
       align: 'right',
+    },
+    {
+      id: 'split',
+      header: 'Withdrawal split',
+      accessor: (c) => withdrawalSplitText(c, allocations.data),
+      searchable: false,
     },
     {
       id: 'payment_method',

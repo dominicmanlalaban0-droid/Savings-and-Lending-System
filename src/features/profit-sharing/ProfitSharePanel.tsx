@@ -408,7 +408,9 @@ function Report({
         </div>
       ) : (
         <p role="note" className="text-sm text-muted-foreground">
-          {`Approved – Ready to Post${run.approvedAt ? ` (approved ${run.approvedAt})` : ''}. Nothing has been posted to members' savings; posting happens only through "Post Distribution".`}
+          {run.status === 'posted'
+            ? `Posted${run.approvedAt ? ` (approved ${run.approvedAt})` : ''}. The Profit-Sharing Credits are in the members' savings; see "Post Distribution" below.`
+            : `Approved – Ready to Post${run.approvedAt ? ` (approved ${run.approvedAt})` : ''}. Nothing has been posted to members' savings; posting happens only through "Post Distribution".`}
         </p>
       )}
       <ConfirmDialog

@@ -6,6 +6,7 @@
  *   (3) approve the reserve (fixed amount or percent, half-up per D7) → distributable profit.
  * Approved stages are read-only (the database refuses changes; corrections go through an
  * authorized adjustment, listed at the bottom). (4)–(5) S32: calculate member shares, review the preliminary report, approve final (ProfitSharePanel).
+ * (6) S33: Post Distribution — explicit, confirmed posting of the approved shares (PostingViews).
  */
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -47,13 +48,21 @@ import {
   type Step,
 } from './periods'
 import { LatePostingsPanel } from './LatePostingsPanel'
+import { PostDistributionPanel } from './PostingViews'
 import { ProfitSharePanel } from './ProfitSharePanel'
 import { Field, PeriodConfigFields, PeriodStatusBadge, SELECT_CLASS } from './ProfitPeriodsPage'
 
 export const PERIOD_LOAD_FAILED = 'Could not load this profit-sharing period.'
 export const BREAKDOWN_LOAD_FAILED = 'Could not compute the net profit.'
 
-const STEPS = ['Configure', 'Net profit', 'Reserve', 'Calculate', 'Approve final'] as const
+const STEPS = [
+  'Configure',
+  'Net profit',
+  'Reserve',
+  'Calculate',
+  'Approve final',
+  'Post distribution',
+] as const
 
 function Stepper({ step }: { step: Step }) {
   return (
@@ -498,6 +507,7 @@ export function ProfitPeriodPage({ getClient = loadClient }: { getClient?: GetCl
           <ReserveStep period={p} getClient={getClient} />
           <Adjustments periodId={p.id} getClient={getClient} />
           <ProfitSharePanel period={p} getClient={getClient} />
+          <PostDistributionPanel period={p} getClient={getClient} />
           <LatePostingsPanel periodId={p.id} getClient={getClient} />
         </>
       ) : null}

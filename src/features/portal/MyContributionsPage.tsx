@@ -10,17 +10,31 @@ import {
   signedAmount,
   type Contribution,
 } from '@/features/contributions/contributions'
-import { formatExactPHP, ZERO_TOTALS, type TotalsFigures } from '@/features/contributions/summaries'
+import { useAuth } from '@/app/auth/auth-context'
+import {
+  formatExactPHP,
+  useWithdrawalAllocations,
+  withdrawalSplitText,
+  ZERO_TOTALS,
+  type TotalsFigures,
+} from '@/features/contributions/summaries'
 import { loadClient, type GetClient } from '@/features/members/members'
 import { useMySubmissions } from '@/features/payments/hooks'
 import { PENDING_NOT_COUNTED } from '@/features/payments/payments'
 import { formatPHP } from '@/lib/money'
+import {
+  CREDIT_REVERSAL_LABEL,
+  CREDIT_TYPE_LABEL,
+  useMyProfitShareCredits,
+  type MyCredit,
+} from '@/features/profit-sharing/posting'
 import { useMyContributions, useMyContributionTotals } from './hooks'
 import { MY_TOTALS_LOAD_FAILED, splitOwnContributions, type PendingItem } from './portal'
 
 export const MY_CONTRIBUTIONS_LOAD_FAILED = 'Your contribution history could not be loaded.'
 export const MY_PENDING_LOAD_FAILED = 'Your pending payment confirmations could not be loaded.'
 export const PENDING_LABEL = 'Pending — not yet counted'
+export const MY_CREDITS_HISTORY_FAILED = 'Your profit-sharing credits could not be loaded.'
 
 /**
  * Signed display: withdrawals are money out of the member's savings; a correction reversal (S18)
@@ -33,6 +47,10 @@ export function MyContributionsPage({ getClient = loadClient }: { getClient?: Ge
   const totals = useMyContributionTotals(getClient)
   const contributions = useMyContributions(getClient)
   const submissions = useMySubmissions(getClient)
+  const credits = useMyProfitShareCredits(getClient)
+  const { session } = useAuth()
+  // D25: own withdrawal splits (RLS: own rows only; the user id is only a cache key).
+  const allocations = useWithdrawalAllocations(getClient, session?.user.id ?? '')
 
   const { history, pending } = useMemo(
     () => splitOwnContributions(contributions.data ?? [], submissions.data ?? []),
@@ -81,10 +99,48 @@ export function MyContributionsPage({ getClient = loadClient }: { getClient?: Ge
       accessor: (c) => KIND_LABELS[c.kind],
       searchable: false,
     },
+    {
+      id: 'split',
+      header: 'Withdrawal split',
+      accessor: (c) => withdrawalSplitText(c, allocations.data),
+      searchable: false,
+    },
   ]
 
   const money = (pick: (t: TotalsFigures) => bigint) =>
     totals.isError ? '—' : formatExactPHP(pick(totals.data ?? ZERO_TOTALS))
+  const extra = (pick: (t: NonNullable<typeof totals.data>) => bigint) =>
+    totals.isError ? '—' : formatExactPHP(totals.data ? pick(totals.data) : 0n)
+  const creditTotal = extra((t) => t.totalProfitShareCredits)
+
+  // S33 (D23): Profit-Sharing Credits are their own type in the savings history.
+  const creditColumns: DataTableColumn<MyCredit>[] = [
+    {
+      id: 'posted_on',
+      header: 'Date',
+      accessor: (c) => c.postedOn,
+      cell: (c) => formatTxnDate(c.postedOn),
+      sortable: true,
+      searchable: false,
+    },
+    { id: 'code', header: 'Transaction ID', accessor: (c) => c.code, sortable: true },
+    {
+      id: 'amount',
+      header: 'Amount',
+      accessor: (c) => (c.reversesId ? -c.amount : c.amount),
+      cell: (c) => formatExactPHP(c.reversesId ? -c.amount : c.amount),
+      sortable: true,
+      searchable: false,
+      align: 'right',
+    },
+    { id: 'period', header: 'Period', accessor: (c) => c.periodCode },
+    {
+      id: 'kind',
+      header: 'Type',
+      accessor: (c) => (c.reversesId ? CREDIT_REVERSAL_LABEL : CREDIT_TYPE_LABEL),
+      searchable: false,
+    },
+  ]
 
   return (
     <div className="flex flex-col gap-6">
@@ -105,7 +161,7 @@ export function MyContributionsPage({ getClient = loadClient }: { getClient?: Ge
             {MY_TOTALS_LOAD_FAILED}
           </p>
         ) : null}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Total Contributions"
             value={money((t) => t.totalContributions)}
@@ -119,9 +175,33 @@ export function MyContributionsPage({ getClient = loadClient }: { getClient?: Ge
             loading={totals.isPending}
           />
           <StatCard
+            label="Profit-Sharing Credits"
+            value={creditTotal}
+            hint="Posted profit shares, net of reversals"
+            loading={totals.isPending}
+          />
+          <StatCard
             label="Total Savings"
             value={money((t) => t.totalSavings)}
-            hint="Contributions − withdrawals"
+            hint="Contributions − withdrawals + profit-sharing credits"
+            loading={totals.isPending}
+          />
+          <StatCard
+            label="Adjustments"
+            value={extra((t) => t.totalAdjustments)}
+            hint="Corrections (reversals) — already included above"
+            loading={totals.isPending}
+          />
+          <StatCard
+            label="Eligible Contributions Balance"
+            value={extra((t) => t.eligibleBalance)}
+            hint="Counts toward profit sharing"
+            loading={totals.isPending}
+          />
+          <StatCard
+            label="Profit-Sharing Credit Balance"
+            value={extra((t) => t.creditBalance)}
+            hint="Savings only · withdrawn first · never eligible"
             loading={totals.isPending}
           />
         </div>
@@ -183,6 +263,25 @@ export function MyContributionsPage({ getClient = loadClient }: { getClient?: Ge
           loading={contributions.isLoading}
           initialSort={{ columnId: 'txn_date', direction: 'desc' }}
           emptyMessage="No verified contributions yet."
+        />
+      </Card>
+      <Card className="flex flex-col gap-3 p-4 sm:p-6" aria-labelledby="credit-history">
+        <h2 id="credit-history" className="text-sm font-semibold">
+          Profit-sharing credits
+        </h2>
+        {credits.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            {MY_CREDITS_HISTORY_FAILED}
+          </p>
+        ) : null}
+        <DataTable
+          caption="My profit-sharing credits"
+          data={credits.data ?? []}
+          columns={creditColumns}
+          getRowId={(c) => c.id}
+          loading={credits.isLoading}
+          initialSort={{ columnId: 'posted_on', direction: 'desc' }}
+          emptyMessage="No profit-sharing credits yet."
         />
       </Card>
     </div>

@@ -219,6 +219,14 @@
 - AC:
   - Admin summary; member sees own annual profit share.
 
+### S33a · Transaction date policy enforcement (D26)
+- deps: S33 · tags: money, migration
+- AC: backend + UI refuse future-dated actual withdrawals, contributions (receipt date), loan repayments, loan releases and all other actual ledger postings (Manila today); pending/scheduled items never affect balances; pgTAP + component tests; closes S33 audit escalation (future-dated withdrawal reversed today overstates eligible balance).
+
+### S33b · Contribution schedules & advance payments (D26 §1) — added by owner decision 2026-11-29
+- deps: S33a · tags: money, migration, ui
+- AC: per-member contribution schedule (due dates/amounts); a payment received today can be applied to future schedule dates (status "Paid in Advance"), actual payment date = receipt date; schedule dates unchanged; balances update only on verification/posting; member and admin views.
+
 ## Reports (spec §4 M8)
 
 ### S34 · Report framework

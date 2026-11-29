@@ -18,7 +18,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S33 · attempt 2/3 · attempt 1: verifier APPROVE, auditor ESCALATE (withdrawals vs credits) → owner D25 (credits withdrawn first)
+- S33 · attempt 3/3 · attempt 2: auditor REJECT (backdated withdrawal used future credits) · attempt 1: verifier APPROVE, auditor ESCALATE (withdrawals vs credits) → owner D25 (credits withdrawn first)
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

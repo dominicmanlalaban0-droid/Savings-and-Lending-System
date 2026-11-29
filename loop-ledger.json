@@ -8,6 +8,12 @@
       "action": "build+verify",
       "outcome": "failure",
       "error": "finance-auditor ESCALATE: withdrawals of credits reduced eligible base; resolved by owner D25 (credits-first allocation)"
+    },
+    {
+      "iteration": 2,
+      "action": "D25 allocation",
+      "outcome": "failure",
+      "error": "finance-auditor REJECT: backdated withdrawal drew on credits posted after its txn_date"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { PageHeader } from '@/app/pages'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,10 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ConfirmDialog, FormModal } from '@/components/ui/dialogs'
 import { Input } from '@/components/ui/input'
 import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
+import { AllocationPreview } from '@/features/contributions/SchedulePanels'
+import type { PreviewAllocation } from '@/features/contributions/schedules'
 import { todayInManila } from '@/lib/dates'
+import { toPesosString } from '@/lib/money'
 import { formatPHP } from '@/lib/money'
 import {
   useFundLocations,
@@ -158,17 +161,20 @@ function VerifyModal({
   accountsError,
   onClose,
   onVerify,
+  previewAllocation,
 }: {
   item: QueueItem
   accounts: readonly FundLocationOption[] | undefined
   accountsError: boolean
   onClose: () => void
   onVerify: (values: VerifyValues) => Promise<void>
+  previewAllocation?: PreviewAllocation | undefined
 }) {
   const [confirming, setConfirming] = useState<VerifyValues | null>(null)
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<VerifyValues>({
     resolver: zodResolver(verifySchema),
@@ -178,6 +184,7 @@ function VerifyModal({
     ),
     resetOptions: { keepDirtyValues: true },
   })
+  const watchedDate = useWatch({ control, name: 'txn_date' })
   const accountName = (id: string) => accounts?.find((a) => a.id === id)?.name ?? ''
 
   return (
@@ -238,6 +245,13 @@ function VerifyModal({
             {...register('remarks')}
           />
         </Field>
+        {/* S33b (D27): the amount and member come from the submission; the date is editable. */}
+        <AllocationPreview
+          preview={previewAllocation}
+          memberId={item.memberId}
+          amount={toPesosString(item.amount)}
+          receiptDate={watchedDate}
+        />
       </FormModal>
       <ConfirmDialog
         open={confirming !== null}
@@ -256,7 +270,16 @@ function VerifyModal({
           await onVerify(confirming)
           onClose()
         }}
-      />
+      >
+        {confirming ? (
+          <AllocationPreview
+            preview={previewAllocation}
+            memberId={item.memberId}
+            amount={toPesosString(item.amount)}
+            receiptDate={confirming.txn_date}
+          />
+        ) : null}
+      </ConfirmDialog>
     </>
   )
 }
@@ -307,7 +330,14 @@ function RejectModal({
 type Action = { kind: 'verify' | 'reject'; item: QueueItem } | null
 
 /** Admin queue of member payment confirmations (S16). */
-export function VerificationQueuePage({ getClient = loadClient }: { getClient?: GetClient }) {
+export function VerificationQueuePage({
+  getClient = loadClient,
+  previewAllocation,
+}: {
+  getClient?: GetClient
+  /** S33b (D27): schedule allocation preview in the verify dialogs (the router passes it). */
+  previewAllocation?: PreviewAllocation
+}) {
   const [filter, setFilter] = useState<QueueFilter>('pending')
   const [action, setAction] = useState<Action>(null)
   const queue = useVerificationQueue(getClient)
@@ -446,6 +476,7 @@ export function VerificationQueuePage({ getClient = loadClient }: { getClient?: 
           item={action.item}
           accounts={accounts.data}
           accountsError={accounts.isError}
+          previewAllocation={previewAllocation}
           onClose={() => setAction(null)}
           onVerify={async (values) => {
             await verify.mutateAsync(toVerifyArgs(action.item.id, values))

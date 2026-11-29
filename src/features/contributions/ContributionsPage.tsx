@@ -12,6 +12,8 @@ import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
 import { todayInManila } from '@/lib/dates'
 import { formatPHP } from '@/lib/money'
 import { MemberTotalsTable, MonthlySummaryView } from './ContributionSummaries'
+import { AllocationPreview } from './SchedulePanels'
+import type { PreviewAllocation } from './schedules'
 import { useWithdrawalAllocations, withdrawalSplitText } from './summaries'
 import { AdjustContributionModal, ReverseContributionDialog } from './CorrectionDialogs'
 import {
@@ -105,11 +107,13 @@ function RecordContributionModal({
   onOpenChange,
   onSave,
   getClient,
+  previewAllocation,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: (args: RecordContributionArgs) => Promise<void>
   getClient: GetClient
+  previewAllocation?: PreviewAllocation | undefined
 }) {
   const options = useContributionFormOptions(open, getClient)
   const {
@@ -125,6 +129,9 @@ function RecordContributionModal({
   })
 
   const kind = useWatch({ control, name: 'kind' })
+  const watchedMember = useWatch({ control, name: 'member_id' })
+  const watchedAmount = useWatch({ control, name: 'amount' })
+  const watchedDate = useWatch({ control, name: 'txn_date' })
 
   const change = (next: boolean) => {
     reset(emptyValues())
@@ -244,6 +251,14 @@ function RecordContributionModal({
         />
         <p className="text-xs text-muted-foreground">Up to {REMARKS_MAX} characters.</p>
       </Field>
+      {kind === 'contribution' ? (
+        <AllocationPreview
+          preview={previewAllocation}
+          memberId={watchedMember || undefined}
+          amount={watchedAmount}
+          receiptDate={watchedDate}
+        />
+      ) : null}
     </FormModal>
   )
 }
@@ -260,10 +275,13 @@ const currentManilaYear = () => Number(todayInManila().slice(0, 4))
 export function ContributionsPage({
   getClient = loadClient,
   currentYear = currentManilaYear(),
+  previewAllocation,
 }: {
   getClient?: GetClient
   /** Default year of the monthly summary (Asia/Manila). */
   currentYear?: number
+  /** S33b (D27): schedule allocation preview in the record dialog (the router passes it). */
+  previewAllocation?: PreviewAllocation
 }) {
   const [tab, setTab] = useState<TabId>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -515,6 +533,7 @@ export function ContributionsPage({
         open={recording}
         onOpenChange={setRecording}
         getClient={getClient}
+        previewAllocation={previewAllocation}
         onSave={async (args) => {
           await record.mutateAsync(args)
         }}

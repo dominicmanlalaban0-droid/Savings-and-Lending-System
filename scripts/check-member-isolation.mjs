@@ -41,6 +41,8 @@
 // own-rows-only and not writable; anon reads none.
 // S33a: set_config / manila_today_for are not callable over REST; manila_today() is the real
 // Manila date for API sessions (the test-only override needs session_user = postgres).
+// S33b: schedule items / allocations / plans are own-rows-only and not writable; the schedule
+// and preview RPCs refuse another member; overdue counts and plan approval are admin-only.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -648,6 +650,62 @@ async function main() {
       .from('withdrawal_allocations')
       .insert({ contribution_id: me.memberId, amount_centavos: 1 })
     check(`${who}: withdrawal_allocations insert refused`, Boolean(allocWrite.error), 'inserted')
+    // S33b · D27 schedules: own rows only (seeded members have allocated contributions), no API
+    // writes, read RPCs refuse another member, admin-only RPCs refused.
+    for (const table of [
+      'contribution_schedule_items',
+      'contribution_schedule_allocations',
+      'member_contribution_plans',
+      'contribution_schedule_item_details',
+      'contribution_allocation_summary',
+    ]) {
+      const own = await me.client.from(table).select('member_id')
+      check(
+        `${who}: ${table} → only own rows`,
+        !own.error &&
+          own.data.every((r) => r.member_id === me.memberId) &&
+          (table === 'member_contribution_plans' || own.data.length > 0),
+        own.error?.message ?? JSON.stringify(own.data?.map((r) => r.member_id)),
+      )
+    }
+    for (const table of [
+      'contribution_schedule_items',
+      'contribution_schedule_allocations',
+      'member_contribution_plans',
+    ]) {
+      const write = await me.client.from(table).insert({ member_id: me.memberId })
+      check(`${who}: ${table} insert refused`, Boolean(write.error), 'inserted')
+    }
+    const ownSchedule = await me.client.rpc('member_contribution_schedule', {})
+    check(
+      `${who}: member_contribution_schedule (self) → own items`,
+      !ownSchedule.error &&
+        ownSchedule.data.length > 0 &&
+        ownSchedule.data.every((r) => r.member_id === me.memberId),
+      ownSchedule.error?.message,
+    )
+    for (const [fn, args] of [
+      ['member_contribution_schedule', { p_member: other.memberId }],
+      [
+        'preview_contribution_allocation',
+        { p_member: other.memberId, p_amount_centavos: 50000, p_receipt_date: '2026-03-01' },
+      ],
+      ['contribution_overdue_counts', {}],
+      ['ensure_contribution_schedule', { p_member: me.memberId, p_through: '2027-12-31' }],
+      [
+        'create_member_contribution_plan',
+        {
+          p_member_id: me.memberId,
+          p_amount_centavos: 100,
+          p_due_days: [1],
+          p_effective_from: '2030-01-01',
+          p_reason: 'probe',
+        },
+      ],
+    ]) {
+      const r = await me.client.rpc(fn, args)
+      check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
+    }
     // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
     for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
       const own = await me.client.from(table).select('id, member_id, loan_id')
@@ -1046,6 +1104,9 @@ async function main() {
     'profit_share_lines',
     'profit_share_credits',
     'withdrawal_allocations',
+    'contribution_schedule_items',
+    'contribution_schedule_allocations',
+    'member_contribution_plans',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -1083,6 +1144,9 @@ async function main() {
     ['reverse_profit_share_credit', { p_credit_id: ownLoan, p_reason: 'probe' }],
     ['supersede_approved_profit_share_run', { p_run_id: ownLoan, p_reason: 'probe' }],
     ['my_profit_share_credits', {}],
+    ['member_contribution_schedule', {}],
+    ['preview_contribution_allocation', { p_amount_centavos: 100, p_receipt_date: '2026-01-01' }],
+    ['contribution_overdue_counts', {}],
   ]) {
     const r = await anon.rpc(fn, args)
     check(`anon: cannot call ${fn}`, Boolean(r.error), JSON.stringify(r.data))

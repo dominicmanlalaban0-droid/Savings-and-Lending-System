@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '@/app/pages'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/cards'
 import { Input } from '@/components/ui/input'
+import { AllocationPreview } from '@/features/contributions/SchedulePanels'
+import type { PreviewAllocation } from '@/features/contributions/schedules'
 import { todayInManila } from '@/lib/dates'
 import { useFundLocations, useSubmitPayment } from './hooks'
 import {
@@ -60,10 +62,13 @@ const invalidProps = (id: string, error: unknown) =>
 export function NewPaymentPage({
   getClient = loadClient,
   today = todayInManila(),
+  previewAllocation,
 }: {
   getClient?: GetClient
   /** The member's calendar date (Asia/Manila); injectable for deterministic tests. */
   today?: string
+  /** S33b (D27): live "This payment will be applied to: …" preview (the router passes it). */
+  previewAllocation?: PreviewAllocation
 }) {
   const navigate = useNavigate()
   const schema = useMemo(() => makeSubmitPaymentSchema(today), [today])
@@ -76,6 +81,7 @@ export function NewPaymentPage({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<SubmitPaymentValues>({
     resolver: zodResolver(schema),
@@ -88,6 +94,9 @@ export function NewPaymentPage({
       member_note: '',
     },
   })
+
+  const watchedAmount = useWatch({ control, name: 'amount' })
+  const watchedPaidOn = useWatch({ control, name: 'paid_on' })
 
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null
@@ -195,6 +204,12 @@ export function NewPaymentPage({
               JPEG, PNG, WebP or PDF, up to 5 MB. Only you and the treasurer can see it.
             </p>
           </Field>
+          <AllocationPreview
+            preview={previewAllocation}
+            memberId={null}
+            amount={watchedAmount}
+            receiptDate={watchedPaidOn && watchedPaidOn <= today ? watchedPaidOn : undefined}
+          />
           {submitError ? (
             <p role="alert" className="text-sm text-danger">
               {submitError}

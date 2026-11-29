@@ -4,6 +4,8 @@ import { PageHeader } from '@/app/pages'
 import { Card } from '@/components/ui/cards'
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
+import { OverdueCountCell } from '@/features/contributions/SchedulePanels'
+import { useOverdueCounts } from '@/features/contributions/schedules'
 import { useMembers } from './hooks'
 import {
   STATUS_FILTERS,
@@ -24,6 +26,12 @@ export function MembersPage({ getClient = loadClient }: { getClient?: GetClient 
   const navigate = useNavigate()
   const [status, setStatus] = useState<StatusFilter>('all')
   const members = useMembers(getClient)
+  // S33b (D27): overdue contribution schedule items per member (tracking only).
+  const overdue = useOverdueCounts(getClient)
+  const overdueByMember = useMemo(() => {
+    if (!overdue.data) return null
+    return new Map(overdue.data.map((o) => [o.memberId, o.count] as const))
+  }, [overdue.data])
 
   const rows = useMemo(() => {
     const all = members.data ?? []
@@ -67,6 +75,16 @@ export function MembersPage({ getClient = loadClient }: { getClient?: GetClient 
       header: 'Status',
       accessor: (m) => m.status,
       cell: (m) => <StatusBadge status={m.status} />,
+      sortable: true,
+      searchable: false,
+    },
+    {
+      id: 'overdue_items',
+      header: 'Overdue items',
+      accessor: (m) => overdueByMember?.get(m.id) ?? 0,
+      cell: (m) => (
+        <OverdueCountCell count={overdueByMember ? (overdueByMember.get(m.id) ?? 0) : undefined} />
+      ),
       sortable: true,
       searchable: false,
     },

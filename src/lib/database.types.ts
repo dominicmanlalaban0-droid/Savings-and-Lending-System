@@ -121,6 +121,12 @@ isOneToOne: false
       foreignKeyName: "contribution_payment_submissions_contribution_id_fkey"
       columns: ["contribution_id"]
 isOneToOne: true
+      referencedRelation: "contribution_allocation_summary"
+      referencedColumns: ["contribution_id"]
+    },{
+      foreignKeyName: "contribution_payment_submissions_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: true
       referencedRelation: "contribution_details"
       referencedColumns: ["id"]
     },{
@@ -152,6 +158,100 @@ isOneToOne: false
       columns: ["submitted_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contribution_schedule_allocations": {
+                  Row: {
+                    "allocated_at": string,"amount_centavos": number,"contribution_id": string,"id": string,"member_id": string,"receipt_date": string,"reverses_allocation_id": string | null,"schedule_item_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allocated_at"?: string,"amount_centavos": number,"contribution_id": string,"id"?: string,"member_id": string,"receipt_date": string,"reverses_allocation_id"?: string | null,"schedule_item_id": string
+                  }
+                  Update: {
+                    "allocated_at"?: string,"amount_centavos"?: number,"contribution_id"?: string,"id"?: string,"member_id"?: string,"receipt_date"?: string,"reverses_allocation_id"?: string | null,"schedule_item_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contribution_schedule_allocations_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: false
+      referencedRelation: "contribution_allocation_summary"
+      referencedColumns: ["contribution_id"]
+    },{
+      foreignKeyName: "contribution_schedule_allocations_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: false
+      referencedRelation: "contribution_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_schedule_allocations_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: false
+      referencedRelation: "contributions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_schedule_allocations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "contribution_schedule_allocations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_schedule_allocations_reverses_allocation_id_fkey"
+      columns: ["reverses_allocation_id"]
+isOneToOne: true
+      referencedRelation: "contribution_schedule_allocations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_schedule_allocations_schedule_item_id_fkey"
+      columns: ["schedule_item_id"]
+isOneToOne: false
+      referencedRelation: "contribution_schedule_item_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_schedule_allocations_schedule_item_id_fkey"
+      columns: ["schedule_item_id"]
+isOneToOne: false
+      referencedRelation: "contribution_schedule_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contribution_schedule_items": {
+                  Row: {
+                    "amount_due_centavos": number,"created_at": string,"due_date": string,"grace_until": string,"id": string,"member_id": string,"plan_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_due_centavos": number,"created_at"?: string,"due_date": string,"grace_until": string,"id"?: string,"member_id": string,"plan_id"?: string | null
+                  }
+                  Update: {
+                    "amount_due_centavos"?: number,"created_at"?: string,"due_date"?: string,"grace_until"?: string,"id"?: string,"member_id"?: string,"plan_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "contribution_schedule_items_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "contribution_schedule_items_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_schedule_items_plan_id_fkey"
+      columns: ["plan_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_plans"
       referencedColumns: ["id"]
     }
                   ]
@@ -221,6 +321,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contributions_reverses_contribution_id_fkey"
+      columns: ["reverses_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_allocation_summary"
+      referencedColumns: ["contribution_id"]
     },{
       foreignKeyName: "contributions_reverses_contribution_id_fkey"
       columns: ["reverses_contribution_id"]
@@ -887,6 +993,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"member_contribution_plans": {
+                  Row: {
+                    "amount_centavos": number,"approved_at": string,"approved_by": string,"due_days": (number)[],"effective_from": string,"effective_to": string | null,"end_reason": string | null,"ended_at": string | null,"ended_by": string | null,"id": string,"member_id": string,"reason": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_centavos": number,"approved_at"?: string,"approved_by": string,"due_days": (number)[],"effective_from": string,"effective_to"?: string | null,"end_reason"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"member_id": string,"reason": string
+                  }
+                  Update: {
+                    "amount_centavos"?: number,"approved_at"?: string,"approved_by"?: string,"due_days"?: (number)[],"effective_from"?: string,"effective_to"?: string | null,"end_reason"?: string | null,"ended_at"?: string | null,"ended_by"?: string | null,"id"?: string,"member_id"?: string,"reason"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_contribution_plans_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_contribution_plans_ended_by_fkey"
+      columns: ["ended_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_contribution_plans_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "member_contribution_plans_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"member_notes": {
                   Row: {
                     "created_at": string,"member_id": string,"notes": string | null,"updated_at": string
@@ -1233,14 +1377,14 @@ isOneToOne: true
                   ]
                 },"system_settings": {
                   Row: {
-                    "allocation_order": (string)[],"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"overdue_on_maturity_balance": boolean,"penalty_enabled": boolean,"penalty_rate_monthly": number,"require_second_admin_for_admin_loans": boolean,"reserve_percent": number,"updated_at": string,"updated_by": string | null
+                    "allocation_order": (string)[],"contribution_schedule_amount_centavos": number,"contribution_schedule_due_days": (number)[],"contribution_schedule_grace_days": number,"contribution_schedule_start": string | null,"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"overdue_on_maturity_balance": boolean,"penalty_enabled": boolean,"penalty_rate_monthly": number,"require_second_admin_for_admin_loans": boolean,"reserve_percent": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"contribution_schedule_amount_centavos"?: number,"contribution_schedule_due_days"?: (number)[],"contribution_schedule_grace_days"?: number,"contribution_schedule_start"?: string | null,"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allocation_order"?: (string)[],"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "allocation_order"?: (string)[],"contribution_schedule_amount_centavos"?: number,"contribution_schedule_due_days"?: (number)[],"contribution_schedule_grace_days"?: number,"contribution_schedule_start"?: string | null,"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -1258,6 +1402,12 @@ isOneToOne: true
                   }
                   Relationships: [
                     {
+      foreignKeyName: "withdrawal_allocations_contribution_id_fkey"
+      columns: ["contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_allocation_summary"
+      referencedColumns: ["contribution_id"]
+    },{
       foreignKeyName: "withdrawal_allocations_contribution_id_fkey"
       columns: ["contribution_id"]
 isOneToOne: true
@@ -1293,6 +1443,26 @@ isOneToOne: false
                   ComputedFields: never
                   Relationships: [
                     
+                  ]
+                },"contribution_allocation_summary": {
+                  Row: {
+                    "allocated_centavos": number | null,"amount_centavos": number,"contribution_id": string,"member_id": string,"receipt_date": string,"unallocated_centavos": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "contributions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "contributions_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"contribution_details": {
                   Row: {
@@ -1358,6 +1528,12 @@ isOneToOne: false
       foreignKeyName: "contributions_reverses_contribution_id_fkey"
       columns: ["reverses_contribution_id"]
 isOneToOne: true
+      referencedRelation: "contribution_allocation_summary"
+      referencedColumns: ["contribution_id"]
+    },{
+      foreignKeyName: "contributions_reverses_contribution_id_fkey"
+      columns: ["reverses_contribution_id"]
+isOneToOne: true
       referencedRelation: "contribution_details"
       referencedColumns: ["id"]
     },{
@@ -1371,6 +1547,32 @@ isOneToOne: true
       columns: ["verified_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"contribution_schedule_item_details": {
+                  Row: {
+                    "amount_allocated_centavos": number | null,"amount_due_centavos": number,"due_date": string,"grace_until": string,"id": string,"last_receipt_date": string | null,"member_id": string,"plan_id": string | null,"status": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "contribution_schedule_items_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "contribution_schedule_items_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contribution_schedule_items_plan_id_fkey"
+      columns: ["plan_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_plans"
       referencedColumns: ["id"]
     }
                   ]
@@ -1740,6 +1942,9 @@ isOneToOne: false
 "admin_dashboard_series":
 { Args: { "p_year": number }; Returns: Json
                            },
+"apply_contribution_remainders":
+{ Args: { "p_member": string }; Returns: undefined
+                           },
 "approve_fund_transfer":
 { Args: { "p_transfer_id": string }; Returns: undefined
                            },
@@ -1777,14 +1982,41 @@ isOneToOne: false
               "amount_centavos": number,"category": string,"kind": string
             }[]
                            },
+"contribution_allocation_plan":
+{ Args: { "p_amount_centavos": number,"p_member": string,"p_receipt_date": string }; Returns: {
+              "already_allocated_centavos": number,"amount_applied_centavos": number,"amount_due_centavos": number,"due_date": string,"grace_until": string,"schedule_item_id": string
+            }[]
+                           },
+"contribution_due_days_valid":
+{ Args: { "p_days": (number)[] }; Returns: boolean
+                           },
 "contribution_eligible_signed":
 { Args: { "p_amount": number,"p_eligible_part": number,"p_kind": Database["public"]['Enums']["contribution_kind"],"p_reverses": string }; Returns: number
+                           },
+"contribution_overdue_counts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "member_id": string,"overdue_amount_centavos": number,"overdue_count": number
+            }[]
+                           },
+"contribution_schedule_expected":
+{ Args: { "p_from": string,"p_member": string,"p_through": string }; Returns: {
+              "amount_due_centavos": number,"due_date": string,"grace_until": string,"plan_id": string
+            }[]
+                           },
+"contribution_schedule_member_for":
+{ Args: { "p_member": string }; Returns: string
+                           },
+"contribution_schedule_status":
+{ Args: { "p_allocated": number,"p_amount_due": number,"p_due_date": string,"p_grace_until": string,"p_last_receipt": string,"p_today": string }; Returns: string
                            },
 "contributions_check_ledger_link":
 { Args: { "p_row": Omit<Database["public"]['Tables']["contributions"]['Row'], Database["public"]['Tables']["contributions"]['ComputedFields']> }; Returns: undefined
                            },
 "create_loan_application_record":
 { Args: { "p_amount_centavos": number,"p_by_admin": boolean,"p_member_id": string,"p_purpose": string,"p_submitted_by": string,"p_term_months": number }; Returns: string
+                           },
+"create_member_contribution_plan":
+{ Args: { "p_amount_centavos": number,"p_due_days": (number)[],"p_effective_from": string,"p_effective_to"?: string,"p_member_id": string,"p_reason": string }; Returns: string
                            },
 "create_profit_period":
 { Args: { "p_basis"?: Database["public"]['Enums']["profit_basis"],"p_calculation_date"?: string,"p_cutoff_date"?: string,"p_eligibility_rules"?: Json,"p_name"?: string,"p_period_code"?: string,"p_period_end"?: string,"p_period_start"?: string,"p_year"?: number }; Returns: string
@@ -1794,6 +2026,18 @@ isOneToOne: false
                            },
 "eligible_contribution":
 { Args: { "p_member": string,"p_period": string }; Returns: number
+                           },
+"end_member_contribution_plan":
+{ Args: { "p_effective_to": string,"p_plan_id": string,"p_reason": string }; Returns: undefined
+                           },
+"ensure_contribution_capacity":
+{ Args: { "p_member": string,"p_need_centavos": number,"p_receipt": string }; Returns: undefined
+                           },
+"ensure_contribution_schedule":
+{ Args: { "p_member": string,"p_through": string }; Returns: undefined
+                           },
+"ensure_contribution_schedule_internal":
+{ Args: { "p_member": string,"p_through": string }; Returns: undefined
                            },
 "evaluate_loan_overdue":
 { Args: { "p_loan_id": string,"p_today"?: string }; Returns: Record<string, unknown>
@@ -1877,6 +2121,11 @@ isOneToOne: false
 "member_component_floor":
 { Args: { "p_date": string,"p_member_id": string }; Returns: Record<string, unknown>
                            },
+"member_contribution_schedule":
+{ Args: { "p_from"?: string,"p_member"?: string,"p_to"?: string }; Returns: {
+              "amount_allocated_centavos": number,"amount_due_centavos": number,"due_date": string,"grace_until": string,"id": string,"member_id": string,"plan_id": string,"status": string
+            }[]
+                           },
 "member_credit_balance_as_of":
 { Args: { "p_date": string,"p_member_id": string }; Returns: number
                            },
@@ -1924,6 +2173,11 @@ isOneToOne: false
                            },
 "post_verified_contribution":
 { Args: { "p_account_id": string,"p_actor": string,"p_amount_centavos": number,"p_description_note"?: string,"p_kind": Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no": string,"p_remarks": string,"p_txn_date": string }; Returns: string
+                           },
+"preview_contribution_allocation":
+{ Args: { "p_amount_centavos": number,"p_member": string,"p_receipt_date": string }; Returns: {
+              "already_allocated_centavos": number,"amount_applied_centavos": number,"amount_due_centavos": number,"due_date": string,"schedule_item_id": string,"status_after": string
+            }[]
                            },
 "profile_is_borrower":
 { Args: { "p_member_id": string,"p_profile_id": string }; Returns: boolean

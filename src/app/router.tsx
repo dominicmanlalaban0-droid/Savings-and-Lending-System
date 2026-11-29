@@ -2,6 +2,12 @@ import { Route, Routes } from 'react-router'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ContributionsPage } from '@/features/contributions/ContributionsPage'
+import {
+  MemberContributionPlanPanel,
+  MyContributionSchedulePanel,
+  OverdueContributionsPanel,
+} from '@/features/contributions/SchedulePanels'
+import { previewContributionAllocation } from '@/features/contributions/schedules'
 import { FinancePage } from '@/features/finance/FinancePage'
 import { ReconciliationPage } from '@/features/finance/ReconciliationPage'
 import { ApplyLoanPage } from '@/features/loans/ApplyLoanPage'
@@ -27,6 +33,7 @@ import { ProfitPeriodPage } from '@/features/profit-sharing/ProfitPeriodPage'
 import { ProfitPeriodsPage } from '@/features/profit-sharing/ProfitPeriodsPage'
 import { ProfitShareSummaryPage } from '@/features/profit-sharing/PostingViews'
 import { LatePostingsPanel } from '@/features/profit-sharing/LatePostingsPanel'
+import { ContributionScheduleSettings } from '@/features/settings/ContributionScheduleSettings'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
 import { AppLayout } from './layout/AppLayout'
@@ -57,12 +64,36 @@ export function AppRoutes() {
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route element={<RequireRole role="admin" />}>
           <Route path="/admin" element={<AppLayout area="admin" />}>
-            <Route index element={<AdminDashboardPage />} />
+            <Route
+              index
+              element={
+                <div className="flex flex-col gap-6">
+                  <AdminDashboardPage />
+                  {/* S33b · D27 overdue contribution schedule items. */}
+                  <OverdueContributionsPanel />
+                </div>
+              }
+            />
             <Route path="members" element={<MembersPage />} />
-            <Route path="members/:id" element={<MemberProfilePage />} />
+            <Route
+              path="members/:id"
+              element={
+                <div className="flex flex-col gap-6">
+                  <MemberProfilePage />
+                  {/* S33b · D27 approved per-member plan + schedule. */}
+                  <MemberContributionPlanPanel />
+                </div>
+              }
+            />
             <Route path="applications" element={<ApplicationsPage />} />
-            <Route path="contributions" element={<ContributionsPage />} />
-            <Route path="payments" element={<VerificationQueuePage />} />
+            <Route
+              path="contributions"
+              element={<ContributionsPage previewAllocation={previewContributionAllocation} />}
+            />
+            <Route
+              path="payments"
+              element={<VerificationQueuePage previewAllocation={previewContributionAllocation} />}
+            />
             <Route path="loans" element={<LoansPage />} />
             <Route path="loans/:id" element={<LoanDetailPage />} />
             <Route path="loans/:id/review" element={<LoanDetailPage />} />
@@ -81,7 +112,16 @@ export function AppRoutes() {
             <Route path="profit-sharing" element={<ProfitPeriodsPage />} />
             <Route path="profit-sharing/:id" element={<ProfitPeriodPage />} />
             <Route path="profit-sharing/:id/distribution" element={<ProfitShareSummaryPage />} />
-            <Route path="settings" element={<SettingsPage />} />
+            <Route
+              path="settings"
+              element={
+                <div className="flex flex-col gap-6">
+                  <SettingsPage />
+                  {/* S33b · D27 default contribution schedule. */}
+                  <ContributionScheduleSettings />
+                </div>
+              }
+            />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />
           </Route>
@@ -90,9 +130,21 @@ export function AppRoutes() {
           <Route path="/portal" element={<AppLayout area="member" />}>
             <Route index element={<PortalDashboardPage />} />
             <Route path="profile" element={<MyProfilePage />} />
-            <Route path="contributions" element={<MyContributionsPage />} />
+            <Route
+              path="contributions"
+              element={
+                <div className="flex flex-col gap-6">
+                  <MyContributionsPage />
+                  {/* S33b · D27 own schedule with status badges. */}
+                  <MyContributionSchedulePanel />
+                </div>
+              }
+            />
             <Route path="payments" element={<PaymentsPage />} />
-            <Route path="payments/new" element={<NewPaymentPage />} />
+            <Route
+              path="payments/new"
+              element={<NewPaymentPage previewAllocation={previewContributionAllocation} />}
+            />
             <Route path="loans" element={<MyLoansPage />} />
             <Route path="loans/apply" element={<ApplyLoanPage />} />
             <Route path="loans/:id" element={<MyLoanDetailPage />} />

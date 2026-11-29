@@ -2,5 +2,12 @@
   "goal": "S37a: In-app notifications core & event alerts",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "failure",
+      "error": "finance-auditor REJECT: advance-payment notice labels a partially-paid future item as Paid in Advance (D27/D29)"
+    }
+  ]
 }

@@ -2,7 +2,13 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_FILTERS,
+  MEMBER_REQUIRED,
+  REPORT_PAGE_SIZE,
   buildReportDocument,
+  fetchAllPages,
+  initialFilters,
+  manilaDateOf,
+  manilaTimestampBounds,
   centavosToDecimal,
   computeTotals,
   exportFileStem,
@@ -150,5 +156,84 @@ describe('filter summary and document', () => {
     expect(doc.groups[0]?.rows[1]?.[1]).toMatchObject({ exact: '1234567.89' })
     expect(doc.totals?.[1]?.exact).toBe('1234568.19')
     expect(exportFileStem(sampleReport, at)).toBe('fake-sample-2026-11-29')
+  })
+})
+
+describe('S35 filter extensions', () => {
+  const schema = {
+    asOf: { label: 'As of' },
+    yearRange: {},
+    member: { required: true as const },
+    toggle: { label: 'Per-member breakdown' },
+  }
+
+  it('initial filters default year filters to the current Manila year', () => {
+    // 31 Dec 2025 17:00 UTC is already 1 Jan 2026 in Manila.
+    const at = new Date('2025-12-31T17:00:00Z')
+    expect(initialFilters({ year: {} }, at)).toMatchObject({ year: 2026 })
+    expect(initialFilters(schema, at)).toMatchObject({
+      asOf: null,
+      yearFrom: 2026,
+      yearTo: 2026,
+      toggle: false,
+    })
+    expect(initialFilters({}, at)).toEqual(EMPTY_FILTERS)
+  })
+
+  it('validates required member, years and year order', () => {
+    const base = { ...initialFilters(schema), yearFrom: 2025, yearTo: 2026 }
+    expect(validateFilters(base, schema)).toBe(MEMBER_REQUIRED)
+    expect(validateFilters({ ...base, memberId: 'm1' }, schema)).toBeNull()
+    expect(validateFilters({ ...base, memberId: 'm1', yearFrom: 2027 }, schema)).toMatch(
+      /start year/,
+    )
+    expect(validateFilters({ ...base, memberId: 'm1', yearTo: null }, schema)).toMatch(/both years/)
+    expect(validateFilters({ ...EMPTY_FILTERS, year: 1999 }, { year: {} })).toMatch(/Enter a year/)
+  })
+
+  it('summarises as-of, years, toggle and the notice', () => {
+    const def = { ...sampleReport, filters: schema, notice: 'Not counted.' }
+    const filters = {
+      ...EMPTY_FILTERS,
+      asOf: '2026-03-31',
+      yearFrom: 2025,
+      yearTo: 2026,
+      toggle: true,
+      memberId: 'm1',
+      memberLabel: 'M-1 · Fake',
+    }
+    expect(filterSummary(def, filters)).toEqual([
+      'As of: Mar 31, 2026',
+      'Years: 2025 – 2026',
+      'Member: M-1 · Fake',
+      'Per-member breakdown: Yes',
+      'Note: Not counted.',
+    ])
+  })
+
+  it('fetchAllPages reads past the 1000-row cap until a short page', async () => {
+    const ranges: [number, number][] = []
+    const all = Array.from({ length: REPORT_PAGE_SIZE + 3 }, (_, i) => i)
+    const rows = await fetchAllPages<number>(async (from, to) => {
+      ranges.push([from, to])
+      return { data: all.slice(from, to + 1), error: null }
+    })
+    expect(rows).toHaveLength(1003)
+    expect(ranges).toEqual([
+      [0, 999],
+      [1000, 1999],
+    ])
+    await expect(
+      fetchAllPages(async () => ({ data: null, error: { message: 'denied' } })),
+    ).rejects.toThrow('denied')
+  })
+
+  it('Manila calendar days for timestamps and timestamp bounds', () => {
+    expect(manilaDateOf('2026-10-31T17:30:00Z')).toBe('2026-11-01')
+    expect(manilaTimestampBounds('2026-11-01', '2026-11-30')).toEqual({
+      gte: '2026-11-01T00:00:00+08:00',
+      lt: '2026-12-01T00:00:00+08:00',
+    })
+    expect(manilaTimestampBounds(null, null)).toEqual({ gte: null, lt: null })
   })
 })

@@ -13,12 +13,13 @@ import { loadClient } from '@/features/members/members'
 import { useSettings } from '@/features/settings/useSettings'
 import {
   DATE_PRESETS,
-  EMPTY_FILTERS,
   buildReportDocument,
   exportFileStem,
   filterSummary,
   formatGeneratedAt,
+  initialFilters,
   isNumericType,
+  memberRequired,
   toCentavosBig,
   toExportCell,
   totalsCells,
@@ -71,14 +72,47 @@ function sortValue(col: ReportColumn<unknown>, row: unknown): SortValue {
   return String(raw)
 }
 
+/** Year input value → integer year or null (no float parsing of money is involved). */
+function toYear(value: string): number | null {
+  return /^\d{4}$/.test(value.trim()) ? Number(value.trim()) : null
+}
+
+function YearInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: number | null | undefined
+  onChange: (year: number | null) => void
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-sm font-medium">
+      {label}
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={2000}
+        max={9999}
+        step={1}
+        className="w-28"
+        value={value ?? ''}
+        onChange={(e) => onChange(toYear(e.target.value))}
+      />
+    </label>
+  )
+}
+
 function MemberPicker({
   getClient,
   value,
   onChange,
+  required,
 }: {
   getClient: GetClient
   value: string | null
   onChange: (id: string | null, label: string | null) => void
+  required: boolean
 }) {
   const members = useMembers(getClient)
   return (
@@ -92,7 +126,7 @@ function MemberPicker({
           onChange(m ? m.id : null, m ? `${m.member_code} · ${m.full_name}` : null)
         }}
       >
-        <option value="">All members</option>
+        <option value="">{required ? 'Choose a member' : 'All members'}</option>
         {(members.data ?? []).map((m) => (
           <option key={m.id} value={m.id}>
             {m.member_code} · {m.full_name}
@@ -171,8 +205,40 @@ function FiltersBar({
               </label>
             </>
           ) : null}
+          {schema.asOf ? (
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              {schema.asOf.label}
+              <Input
+                type="date"
+                value={filters.asOf ?? ''}
+                onChange={(e) => onChange({ ...filters, asOf: e.target.value || null })}
+              />
+            </label>
+          ) : null}
+          {schema.year ? (
+            <YearInput
+              label={schema.year.label ?? 'Year'}
+              value={filters.year}
+              onChange={(year) => onChange({ ...filters, year })}
+            />
+          ) : null}
+          {schema.yearRange ? (
+            <>
+              <YearInput
+                label="From year"
+                value={filters.yearFrom}
+                onChange={(yearFrom) => onChange({ ...filters, yearFrom })}
+              />
+              <YearInput
+                label="To year"
+                value={filters.yearTo}
+                onChange={(yearTo) => onChange({ ...filters, yearTo })}
+              />
+            </>
+          ) : null}
           {schema.member ? (
             <MemberPicker
+              required={memberRequired(schema)}
               getClient={getClient}
               value={filters.memberId}
               onChange={(memberId, memberLabel) => onChange({ ...filters, memberId, memberLabel })}
@@ -203,6 +269,16 @@ function FiltersBar({
                 ))}
               </div>
             </fieldset>
+          ) : null}
+          {schema.toggle ? (
+            <label className="flex items-center gap-1.5 self-center text-sm">
+              <input
+                type="checkbox"
+                checked={filters.toggle ?? false}
+                onChange={(e) => onChange({ ...filters, toggle: e.target.checked })}
+              />
+              {schema.toggle.label}
+            </label>
           ) : null}
           <Button type="submit" disabled={running}>
             <Play aria-hidden="true" />
@@ -300,7 +376,9 @@ export function ReportPage({
   now?: () => Date
   orgName?: string
 }) {
-  const [filters, setFilters] = useState<ReportFilters>(EMPTY_FILTERS)
+  const [filters, setFilters] = useState<ReportFilters>(() =>
+    initialFilters(definition.filters, now()),
+  )
   const [submitted, setSubmitted] = useState<Submitted | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState<'pdf' | 'excel' | null>(null)
@@ -318,7 +396,7 @@ export function ReportPage({
   })
 
   const run = () => {
-    const invalid = validateFilters(filters)
+    const invalid = validateFilters(filters, definition.filters)
     setError(invalid)
     if (invalid) return
     setSubmitted((prev) => ({ filters, run: (prev?.run ?? 0) + 1 }))
@@ -376,6 +454,11 @@ export function ReportPage({
           ← All reports
         </Link>
         <PageHeader title={definition.title} description={definition.description} />
+        {definition.notice ? (
+          <p role="note" className="rounded-md border border-dashed px-3 py-2 text-sm font-medium">
+            {definition.notice}
+          </p>
+        ) : null}
       </div>
       <FiltersBar
         definition={definition}

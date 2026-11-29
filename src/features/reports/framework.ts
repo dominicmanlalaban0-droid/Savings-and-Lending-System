@@ -7,6 +7,7 @@
  * receive exact decimal strings ("1234.56") only.
  */
 import {
+  addDays,
   addMonths,
   daysInMonth,
   formatISODate,
@@ -47,11 +48,22 @@ export type StatusOption = { value: string; label: string }
 export type ReportFilterSchema = {
   /** Date range filter; `label` names the date being filtered (e.g. "Date joined"). */
   dateRange?: { label: string }
-  /** Member picker (single member or all). */
-  member?: boolean
+  /** Single "as of" date (inclusive); empty = everything posted to date. */
+  asOf?: { label: string }
+  /** Single calendar year (defaults to the current Manila year). */
+  year?: { label?: string }
+  /** Inclusive year range (defaults to the current Manila year for both ends). */
+  yearRange?: { label?: string }
+  /** Member picker (single member or all); `{ required: true }` demands one member. */
+  member?: boolean | { required: true }
   /** Status multi-select. No selection means "all". */
   status?: { label?: string; options: readonly StatusOption[] }
+  /** One boolean option (e.g. "Per-member breakdown"). */
+  toggle?: { label: string }
 }
+
+export const memberRequired = (schema: ReportFilterSchema) =>
+  typeof schema.member === 'object' && schema.member.required
 
 export type ReportTotals<Row> = {
   /** Shown in the first column of the totals row. */
@@ -69,6 +81,8 @@ export type ReportDefinition<Row> = {
   totals?: ReportTotals<Row>
   /** Optional grouping: each group starts on a new page in print and PDF. */
   groupBy?: (row: Row) => string
+  /** Prominent note shown in the header and every export (e.g. "not counted in totals"). */
+  notice?: string
 }
 
 /** Type-erased definition for registries / pages (rows are opaque `unknown`). */
@@ -116,6 +130,12 @@ export type ReportFilters = {
   /** Display label of the chosen member (for the filter summary). */
   memberLabel?: string | null
   statuses: readonly string[]
+  /** Inclusive as-of date; null = everything posted to date. */
+  asOf?: ISODate | null
+  year?: number | null
+  yearFrom?: number | null
+  yearTo?: number | null
+  toggle?: boolean
 }
 
 export const EMPTY_FILTERS: ReportFilters = {
@@ -126,6 +146,21 @@ export const EMPTY_FILTERS: ReportFilters = {
   memberLabel: null,
   statuses: [],
 }
+
+/** Starting filters for a report: year filters default to the current Manila year. */
+export function initialFilters(schema: ReportFilterSchema, now: Date = new Date()): ReportFilters {
+  const year = parseISODate(todayInManila(now)).year
+  return {
+    ...EMPTY_FILTERS,
+    ...(schema.asOf ? { asOf: null } : {}),
+    ...(schema.year ? { year } : {}),
+    ...(schema.yearRange ? { yearFrom: year, yearTo: year } : {}),
+    ...(schema.toggle ? { toggle: false } : {}),
+  }
+}
+
+const isYear = (y: number | null | undefined): y is number =>
+  typeof y === 'number' && Number.isInteger(y) && y >= 2000 && y <= 9999
 
 function lastDayOfMonth(year: number, month: number): ISODate {
   return formatISODate({ year, month, day: daysInMonth(year, month) })
@@ -174,10 +209,22 @@ export function withPreset(
   return { ...filters, preset, ...presetRange(preset, todayInManila(now)) }
 }
 
-export function validateFilters(filters: ReportFilters): string | null {
+export const MEMBER_REQUIRED = 'Choose a member for this report.'
+
+export function validateFilters(
+  filters: ReportFilters,
+  schema: ReportFilterSchema = {},
+): string | null {
   if (filters.from && filters.to && filters.from > filters.to) {
     return 'The start date must be on or before the end date.'
   }
+  if (schema.year && !isYear(filters.year)) return 'Enter a year (2000–9999).'
+  if (schema.yearRange) {
+    if (!isYear(filters.yearFrom) || !isYear(filters.yearTo)) return 'Enter both years (2000–9999).'
+    if (filters.yearFrom > filters.yearTo)
+      return 'The start year must be on or before the end year.'
+  }
+  if (memberRequired(schema) && !filters.memberId) return MEMBER_REQUIRED
   return null
 }
 
@@ -211,6 +258,17 @@ export function filterSummary<Row>(def: ReportDefinition<Row>, filters: ReportFi
     const suffix = filters.preset !== 'all' && filters.preset !== 'custom' ? ` (${preset})` : ''
     lines.push(`${schema.dateRange.label}: ${range}${suffix}`)
   }
+  if (schema.asOf) {
+    lines.push(
+      `${schema.asOf.label}: ${filters.asOf ? formatReportDate(filters.asOf) : 'Latest (everything posted to date)'}`,
+    )
+  }
+  if (schema.year) lines.push(`${schema.year.label ?? 'Year'}: ${filters.year ?? '—'}`)
+  if (schema.yearRange) {
+    lines.push(
+      `${schema.yearRange.label ?? 'Years'}: ${filters.yearFrom ?? '—'} – ${filters.yearTo ?? '—'}`,
+    )
+  }
   if (schema.member) {
     lines.push(
       `Member: ${filters.memberId ? (filters.memberLabel ?? filters.memberId) : 'All members'}`,
@@ -221,6 +279,8 @@ export function filterSummary<Row>(def: ReportDefinition<Row>, filters: ReportFi
     const chosen = schema.status.options.filter((o) => filters.statuses.includes(o.value))
     lines.push(`${label}: ${chosen.length === 0 ? 'All' : chosen.map((o) => o.label).join(', ')}`)
   }
+  if (schema.toggle) lines.push(`${schema.toggle.label}: ${filters.toggle ? 'Yes' : 'No'}`)
+  if (def.notice) lines.push(`Note: ${def.notice}`)
   return lines
 }
 
@@ -396,4 +456,41 @@ export const isNumericType = (t: ReportColumnType) =>
 /** File name stem, e.g. "member-directory-2026-11-29". */
 export function exportFileStem(def: { id: string }, generatedAt: Date): string {
   return `${def.id}-${todayInManila(generatedAt)}`
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Data helpers                                                                                */
+/* ------------------------------------------------------------------------------------------ */
+
+/** PostgREST caps a response (`max_rows` = 1000); reports read every row page by page. */
+export const REPORT_PAGE_SIZE = 1000
+
+type PageResult = { data: unknown[] | null; error: { message: string } | null }
+
+/**
+ * Reads all rows of an ordered query: `page(from, to)` must apply `.range(from, to)` to a query
+ * with a deterministic `.order(...)`. Stops at the first short page.
+ */
+export async function fetchAllPages<T>(
+  page: (from: number, to: number) => PromiseLike<PageResult>,
+): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; ; from += REPORT_PAGE_SIZE) {
+    const { data, error } = await page(from, from + REPORT_PAGE_SIZE - 1)
+    if (error) throw new Error(error.message)
+    const rows = (data ?? []) as T[]
+    out.push(...rows)
+    if (rows.length < REPORT_PAGE_SIZE) return out
+  }
+}
+
+/** Timestamp → its Asia/Manila calendar date ('YYYY-MM-DD'). */
+export const manilaDateOf = (timestamp: string): ISODate => todayInManila(new Date(timestamp))
+
+/** Inclusive Manila date range → timestamptz bounds (`gte` from, `lt` the day after `to`). */
+export function manilaTimestampBounds(from: ISODate | null, to: ISODate | null) {
+  return {
+    gte: from ? `${from}T00:00:00+08:00` : null,
+    lt: to ? `${addDays(to, 1)}T00:00:00+08:00` : null,
+  }
 }

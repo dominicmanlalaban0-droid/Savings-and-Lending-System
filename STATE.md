@@ -16,7 +16,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S31 · attempt 2/3 · attempt 1: auditor ESCALATE (back-dated entries into approved periods) → owner D22 (revised: flag late-posted, default current-period adjustment)
+- S31 · attempt 3/3 · attempt 2: auditor REJECT (pending rows flagged at insert date) · attempt 1: auditor ESCALATE (back-dated entries into approved periods) → owner D22 (revised: flag late-posted, default current-period adjustment)
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

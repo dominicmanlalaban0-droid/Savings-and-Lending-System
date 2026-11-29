@@ -8,6 +8,12 @@
       "action": "build+verify",
       "outcome": "failure",
       "error": "finance-auditor ESCALATE: back-dated postings change approved periods silently; resolved by D22 period lock"
+    },
+    {
+      "iteration": 2,
+      "action": "D22 late-posting flags",
+      "outcome": "failure",
+      "error": "finance-auditor REJECT: pending rows flagged at insert with insert date; approved later into an already-approved period \u2192 unallocated"
     }
   ]
 }

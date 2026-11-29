@@ -5,6 +5,7 @@ import { NavLink, Outlet } from 'react-router'
 
 import { useAuth, type AppRole } from '@/app/auth/auth-context'
 import { Button } from '@/components/ui/button'
+import { HeaderNotificationBell } from '@/features/notifications/NotificationBell'
 import { cn } from '@/lib/utils'
 import { ORG_NAME, navFor, type NavItem } from './nav'
 
@@ -121,6 +122,8 @@ export function AppLayout({ area }: { area: AppRole }) {
           </Button>
           <span className="truncate text-sm font-semibold md:hidden">{ORG_NAME}</span>
           <div className="ml-auto flex min-w-0 items-center gap-3">
+            {/* S37a · D29 notification bell (unread badge + latest 10). */}
+            <HeaderNotificationBell area={area} />
             <span
               className="hidden truncate text-sm text-muted-foreground sm:inline"
               data-testid="user-email"

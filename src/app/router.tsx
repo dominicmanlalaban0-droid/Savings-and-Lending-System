@@ -20,6 +20,7 @@ import { ApplicationsPage } from '@/features/membership/ApplicationsPage'
 import { ApplyPage } from '@/features/membership/ApplyPage'
 import { MemberProfilePage } from '@/features/members/MemberProfilePage'
 import { MembersPage } from '@/features/members/MembersPage'
+import { NotificationsPage } from '@/features/notifications/NotificationsPage'
 import { NewPaymentPage } from '@/features/payments/NewPaymentPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { VerificationQueuePage } from '@/features/payments/VerificationQueuePage'
@@ -126,6 +127,7 @@ export function AppRoutes() {
                 </div>
               }
             />
+            <Route path="notifications" element={<NotificationsPage area="admin" />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />
           </Route>
@@ -154,6 +156,7 @@ export function AppRoutes() {
             <Route path="loans/:id" element={<MyLoanDetailPage />} />
             <Route path="loans/:id/pay" element={<PayLoanPage />} />
             <Route path="profit-share" element={<MyProfitSharePage />} />
+            <Route path="notifications" element={<NotificationsPage area="member" />} />
             {comingSoonRoutes(MEMBER_NAV)}
             <Route path="*" element={<AreaNotFound home="/portal" />} />
           </Route>

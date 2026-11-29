@@ -9,7 +9,9 @@
 //   calculate → approve → post distribution (confirm code) → verify credits;
 //   contribution, withdrawal, contribution reversal, loan apply → approve → release → repay,
 //   fund transfer, reconciliation.
-// It also checks a member JWT is still refused (42501) by the admin-only RPCs.
+// It also checks a member JWT is still refused (42501) by the admin-only RPCs, and (S37a) that
+// the D29 notifications of these flows reach the right admin / member inboxes through RLS, that
+// only the read RPCs can write, and that a GoTrue password change raises an account notice.
 // Exits non-zero on any failure.
 //
 // Re-runnable: each run picks a fresh two-day profit period after every existing one and uses
@@ -216,6 +218,7 @@ async function profitSharing(admin) {
     p_confirm_code: confirmCode,
   })
   check('second post reports already_posted', again?.[0]?.already_posted === true)
+  return runId
 }
 
 async function contributions(admin, today, tag) {
@@ -254,7 +257,7 @@ async function contributions(admin, today, tag) {
       p_reason: 'API flow check reversal',
     })
   }
-  return contributionId
+  return { contributionId, reversedId: reversible }
 }
 
 async function loans(admin, member, today, tag) {
@@ -285,7 +288,7 @@ async function loans(admin, member, today, tag) {
     })) === undefined
   )
     return
-  await step(admin, 'record loan repayment', 'record_loan_repayment', {
+  const repaymentId = await step(admin, 'record loan repayment', 'record_loan_repayment', {
     p_loan_id: loanId,
     p_amount_centavos: 20000,
     p_paid_on: today,
@@ -295,6 +298,7 @@ async function loans(admin, member, today, tag) {
   })
   const loan = await selectOne(admin, 'repaid loan', 'loans', 'id, status', 'id', loanId)
   check('loan is partially paid', loan?.status === 'partially_paid', loan?.status)
+  return { loanId, repaymentId }
 }
 
 async function treasury(admin, today, tag) {
@@ -316,6 +320,211 @@ async function treasury(admin, today, tag) {
   })
 }
 
+// S37a · D29 notifications, read back through PostgREST with each user's own JWT (RLS).
+async function notificationRows(client, eventKey) {
+  const { data, error } = await client
+    .from('notifications')
+    .select(
+      'id, audience, category, severity, event_key, link_path, entity_ref, status_label, read_at',
+    )
+    .eq('event_key', eventKey)
+  if (error) return { rows: [], error }
+  return { rows: data ?? [], error: null }
+}
+
+async function expectNotification(client, who, eventKey, expected) {
+  const { rows, error } = await notificationRows(client, eventKey)
+  const row = rows[0]
+  const ok =
+    !error &&
+    rows.length === 1 &&
+    Object.entries(expected).every(([k, v]) =>
+      v instanceof RegExp ? v.test(row[k]) : row[k] === v,
+    )
+  check(
+    `${who} has exactly one "${eventKey.split(':')[0]}" notification`,
+    ok,
+    error ? errText(error) : JSON.stringify(rows),
+  )
+  return row
+}
+
+async function notifications(admin, member, ids, today, tag) {
+  console.log('# notifications')
+  const { runId, loanId, repaymentId, contributionId, reversedId } = ids
+  if (runId) {
+    await expectNotification(admin, 'admin', `profit_run_calculated:${runId}`, {
+      audience: 'admin',
+      category: 'profit_sharing',
+      severity: 'action',
+    })
+    await expectNotification(admin, 'admin', `profit_run_approved:${runId}`, {
+      severity: 'action',
+      link_path: /\/distribution$/,
+    })
+    await expectNotification(admin, 'admin', `profit_run_posted:${runId}`, { severity: 'info' })
+  }
+  if (loanId) {
+    await expectNotification(admin, 'admin', `loan_application_submitted:${loanId}`, {
+      category: 'loans',
+      severity: 'action',
+      link_path: `/admin/loans/${loanId}/review`,
+    })
+    await expectNotification(admin, 'admin', `loan_approved:${loanId}`, { severity: 'action' })
+    for (const key of ['loan_application_submitted', 'loan_approved', 'loan_released']) {
+      await expectNotification(member, 'member', `${key}:${loanId}`, {
+        audience: 'member',
+        link_path: `/portal/loans/${loanId}`,
+      })
+    }
+  }
+  if (repaymentId) {
+    await expectNotification(member, 'member', `repayment_posted:${repaymentId}`, {
+      category: 'loans',
+      entity_ref: /^RP-/,
+    })
+  }
+  if (contributionId) {
+    const memberOne = await signIn('member.one@example.test')
+    if (reversedId) {
+      // D33: the reversal in the contributions flow → "Contribution corrected / reversed".
+      await expectNotification(memberOne, 'member one', `contribution_corrected:${reversedId}`, {
+        category: 'contributions',
+        status_label: 'Reversed',
+        entity_ref: /^CT-/,
+      })
+    }
+    await expectNotification(memberOne, 'member one', `contribution_posted:${contributionId}`, {
+      category: 'contributions',
+      entity_ref: /^CT-/,
+    })
+    const other = await memberOne
+      .from('notifications')
+      .select('id')
+      .eq('event_key', `loan_released:${loanId}`)
+    check("member one cannot read member two's notifications", (other.data ?? []).length === 0)
+  }
+
+  // Payment confirmation: member submits → admin queue alert + member receipt → admin rejects.
+  const subId = await step(
+    member,
+    'member submits a payment confirmation',
+    'submit_contribution_payment',
+    {
+      p_amount_centavos: 12300,
+      p_paid_on: today,
+      p_payment_method: 'cash',
+      p_reference_no: `API-N-${tag}`,
+      p_account_hint: CASH,
+    },
+  )
+  if (subId) {
+    await expectNotification(admin, 'admin', `payment_submitted:${subId}`, {
+      category: 'contributions',
+      severity: 'action',
+      link_path: '/admin/payments',
+      entity_ref: /^PS-/,
+    })
+    await expectNotification(member, 'member', `payment_received:${subId}`, { severity: 'info' })
+    await step(admin, 'admin rejects the confirmation', 'reject_payment_submission', {
+      p_submission_id: subId,
+      p_remarks: 'API flow check: notification test',
+    })
+    await expectNotification(member, 'member', `payment_rejected:${subId}`, { severity: 'action' })
+    const dup = await notificationRows(admin, `payment_submitted:${subId}`)
+    check('no duplicate admin notification for one event', dup.rows.length === 1)
+  }
+
+  // RLS: the member sees only their own member notifications; the admin only admin ones.
+  const mine = await member.from('notifications').select('audience').eq('audience', 'admin')
+  check(
+    'member sees no admin notifications',
+    !mine.error && mine.data.length === 0,
+    errText(mine.error),
+  )
+  const adm = await admin.from('notifications').select('audience').eq('audience', 'member')
+  check(
+    'admin sees no member notifications',
+    !adm.error && adm.data.length === 0,
+    errText(adm.error),
+  )
+
+  // Writes: only the read RPCs.
+  const forged = await member.from('notifications').insert({
+    recipient_profile_id: (await member.auth.getUser()).data.user?.id,
+    audience: 'member',
+    category: 'account',
+    severity: 'info',
+    event_key: `forged:${tag}`,
+    title: 'Forged',
+  })
+  check('member cannot insert a notification', !!forged.error, 'insert succeeded')
+  const firstUnread = await member.from('notifications').select('id').is('read_at', null).limit(1)
+  const target = firstUnread.data?.[0]?.id
+  if (target) {
+    const direct = await member
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', target)
+      .select('id')
+    check(
+      'direct update is refused',
+      !!direct.error || (direct.data ?? []).length === 0,
+      'update succeeded',
+    )
+    const marked = await step(member, 'mark one notification read', 'mark_notification_read', {
+      p_notification_id: target,
+    })
+    check('mark_notification_read returns true', marked === true, String(marked))
+    const foreign = await admin.rpc('mark_notification_read', { p_notification_id: target })
+    check(
+      "admin cannot mark the member's notification (P0002)",
+      foreign.error?.code === 'P0002',
+      errText(foreign.error),
+    )
+  }
+  await step(member, 'mark all loan notifications read', 'mark_all_notifications_read', {
+    p_category: 'loans',
+  })
+  const unreadLoans = await member
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('category', 'loans')
+    .is('read_at', null)
+  check('no unread loan notifications remain', unreadLoans.count === 0, errText(unreadLoans.error))
+  const marked = await step(admin, 'admin marks all read', 'mark_all_notifications_read', {})
+  check('mark_all_notifications_read returns a count', typeof marked === 'number', String(marked))
+
+  // Password change through GoTrue (supabase_auth_admin) → account notification; restored after.
+  const memberOne = await signIn('member.one@example.test')
+  const userId = (await memberOne.auth.getUser()).data.user?.id
+  const before = await memberOne
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .like('event_key', `password_changed:${userId}:%`)
+  const temp = `tmp-${tag}-password`
+  const changed = await memberOne.auth.updateUser({ password: temp })
+  try {
+    check('member changes the password (GoTrue)', !changed.error, changed.error?.message)
+  } finally {
+    if (!changed.error) {
+      const restored = await memberOne.auth.updateUser({ password: PASSWORD })
+      check('password restored', !restored.error, restored.error?.message)
+    }
+  }
+  const after = await memberOne
+    .from('notifications')
+    .select('id, audience, category', { count: 'exact' })
+    .like('event_key', `password_changed:${userId}:%`)
+  check(
+    'each password change raised one account notification',
+    !changed.error &&
+      after.count === (before.count ?? 0) + 2 &&
+      after.data.every((r) => r.category === 'account'),
+    `${before.count} → ${after.count}`,
+  )
+}
+
 async function memberRefused(member) {
   console.log('# member JWT')
   const res = await member.rpc('calculate_profit_shares', { p_period: randomUUID() })
@@ -334,10 +543,11 @@ async function main() {
   const today = manilaToday()
   const tag = randomUUID().slice(0, 8).toUpperCase()
 
-  await profitSharing(admin)
-  await contributions(admin, today, tag)
-  await loans(admin, member, today, tag)
+  const runId = await profitSharing(admin)
+  const { contributionId, reversedId } = await contributions(admin, today, tag)
+  const loan = await loans(admin, member, today, tag)
   await treasury(admin, today, tag)
+  await notifications(admin, member, { runId, contributionId, reversedId, ...loan }, today, tag)
   await memberRefused(member)
 
   console.log(failures === 0 ? '\nAll admin API flows passed.' : `\n${failures} check(s) FAILED`)

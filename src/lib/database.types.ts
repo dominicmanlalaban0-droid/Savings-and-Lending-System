@@ -1097,6 +1097,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notifications": {
+                  Row: {
+                    "audience": Database["public"]['Enums']["app_role"],"body": string,"category": Database["public"]['Enums']["notification_category"],"created_at": string,"entity_id": string | null,"entity_ref": string | null,"entity_type": string | null,"event_key": string,"id": string,"is_unread": boolean | null,"link_path": string | null,"read_at": string | null,"recipient_profile_id": string,"severity": Database["public"]['Enums']["notification_severity"],"status_label": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audience": Database["public"]['Enums']["app_role"],"body"?: string,"category": Database["public"]['Enums']["notification_category"],"created_at"?: string,"entity_id"?: string | null,"entity_ref"?: string | null,"entity_type"?: string | null,"event_key": string,"id"?: string,"is_unread"?: never,"link_path"?: string | null,"read_at"?: string | null,"recipient_profile_id": string,"severity": Database["public"]['Enums']["notification_severity"],"status_label"?: string | null,"title": string
+                  }
+                  Update: {
+                    "audience"?: Database["public"]['Enums']["app_role"],"body"?: string,"category"?: Database["public"]['Enums']["notification_category"],"created_at"?: string,"entity_id"?: string | null,"entity_ref"?: string | null,"entity_type"?: string | null,"event_key"?: string,"id"?: string,"is_unread"?: never,"link_path"?: string | null,"read_at"?: string | null,"recipient_profile_id"?: string,"severity"?: Database["public"]['Enums']["notification_severity"],"status_label"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_recipient_profile_id_fkey"
+      columns: ["recipient_profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "created_at": string,"id": string,"linked_member_id": string | null,"member_id": string | null,"must_change_password": boolean,"role": Database["public"]['Enums']["app_role"],"updated_at": string
@@ -1987,6 +2007,9 @@ isOneToOne: false
               "already_allocated_centavos": number,"amount_applied_centavos": number,"amount_due_centavos": number,"due_date": string,"grace_until": string,"schedule_item_id": string
             }[]
                            },
+"contribution_correction_reason":
+{ Args: { "p_original_code": string,"p_remarks": string }; Returns: string
+                           },
 "contribution_due_days_valid":
 { Args: { "p_days": (number)[] }; Returns: boolean
                            },
@@ -2118,6 +2141,12 @@ isOneToOne: false
 "manila_today_for":
 { Args: { "p_session_user": unknown }; Returns: string
                            },
+"mark_all_notifications_read":
+{ Args: { "p_category"?: Database["public"]['Enums']["notification_category"] }; Returns: number
+                           },
+"mark_notification_read":
+{ Args: { "p_notification_id": string }; Returns: boolean
+                           },
 "member_component_floor":
 { Args: { "p_date": string,"p_member_id": string }; Returns: Record<string, unknown>
                            },
@@ -2154,6 +2183,30 @@ isOneToOne: false
                            },
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"notification_date":
+{ Args: { "p_date": string }; Returns: string
+                           },
+"notification_member_label":
+{ Args: { "p_member_id": string }; Returns: string
+                           },
+"notification_peso":
+{ Args: { "p_centavos": number }; Returns: string
+                           },
+"notification_schedule_run":
+{ Args: { "p_count": number,"p_first": string,"p_last": string,"p_status": string }; Returns: string
+                           },
+"notification_schedule_status_label":
+{ Args: { "p_status": string }; Returns: string
+                           },
+"notify":
+{ Args: { "p_audience": Database["public"]['Enums']["app_role"],"p_body": string,"p_category": Database["public"]['Enums']["notification_category"],"p_entity_id"?: string,"p_entity_ref"?: string,"p_entity_type"?: string,"p_event_key": string,"p_link_path"?: string,"p_recipient": string,"p_severity": Database["public"]['Enums']["notification_severity"],"p_status_label"?: string,"p_title": string }; Returns: number
+                           },
+"notify_admins":
+{ Args: { "p_body": string,"p_category": Database["public"]['Enums']["notification_category"],"p_entity_id"?: string,"p_entity_ref"?: string,"p_entity_type"?: string,"p_event_key": string,"p_link_path"?: string,"p_severity": Database["public"]['Enums']["notification_severity"],"p_status_label"?: string,"p_title": string }; Returns: number
+                           },
+"notify_member":
+{ Args: { "p_body": string,"p_category": Database["public"]['Enums']["notification_category"],"p_entity_id"?: string,"p_entity_ref"?: string,"p_entity_type"?: string,"p_event_key": string,"p_link_path"?: string,"p_member_id": string,"p_severity": Database["public"]['Enums']["notification_severity"],"p_status_label"?: string,"p_title": string }; Returns: number
                            },
 "payment_fund_locations":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2374,7 +2427,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","contribution_kind": "contribution"|"withdrawal","contribution_status": "pending"|"verified"|"rejected","loan_status": "pending"|"approved"|"released"|"active"|"partially_paid"|"fully_paid"|"overdue"|"rejected","member_status": "active"|"inactive"|"suspended","payment_method": "cash"|"bank_transfer"|"e_wallet"|"other","profit_basis": "savings_balance_at_cutoff"|"contributions_in_period"|"average_daily_balance","profit_period_status": "draft"|"profit_approved"|"reserve_approved"|"calculated"|"approved"|"posted"|"closed","profit_reserve_mode": "fixed"|"percent","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
+            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","contribution_kind": "contribution"|"withdrawal","contribution_status": "pending"|"verified"|"rejected","loan_status": "pending"|"approved"|"released"|"active"|"partially_paid"|"fully_paid"|"overdue"|"rejected","member_status": "active"|"inactive"|"suspended","notification_category": "membership"|"contributions"|"loans"|"withdrawals"|"profit_sharing"|"schedules"|"financial"|"system"|"account","notification_severity": "critical"|"action"|"info","payment_method": "cash"|"bank_transfer"|"e_wallet"|"other","profit_basis": "savings_balance_at_cutoff"|"contributions_in_period"|"average_daily_balance","profit_period_status": "draft"|"profit_approved"|"reserve_approved"|"calculated"|"approved"|"posted"|"closed","profit_reserve_mode": "fixed"|"percent","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2494,7 +2547,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"contribution_kind": ["contribution", "withdrawal"],"contribution_status": ["pending", "verified", "rejected"],"loan_status": ["pending", "approved", "released", "active", "partially_paid", "fully_paid", "overdue", "rejected"],"member_status": ["active", "inactive", "suspended"],"payment_method": ["cash", "bank_transfer", "e_wallet", "other"],"profit_basis": ["savings_balance_at_cutoff", "contributions_in_period", "average_daily_balance"],"profit_period_status": ["draft", "profit_approved", "reserve_approved", "calculated", "approved", "posted", "closed"],"profit_reserve_mode": ["fixed", "percent"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
+            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"contribution_kind": ["contribution", "withdrawal"],"contribution_status": ["pending", "verified", "rejected"],"loan_status": ["pending", "approved", "released", "active", "partially_paid", "fully_paid", "overdue", "rejected"],"member_status": ["active", "inactive", "suspended"],"notification_category": ["membership", "contributions", "loans", "withdrawals", "profit_sharing", "schedules", "financial", "system", "account"],"notification_severity": ["critical", "action", "info"],"payment_method": ["cash", "bank_transfer", "e_wallet", "other"],"profit_basis": ["savings_balance_at_cutoff", "contributions_in_period", "average_daily_balance"],"profit_period_status": ["draft", "profit_approved", "reserve_approved", "calculated", "approved", "posted", "closed"],"profit_reserve_mode": ["fixed", "percent"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
           }
         }
 } as const

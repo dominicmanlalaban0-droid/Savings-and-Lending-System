@@ -2,5 +2,12 @@
   "goal": "S33: Profit-share posting & views",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "failure",
+      "error": "finance-auditor ESCALATE: withdrawals of credits reduced eligible base; resolved by owner D25 (credits-first allocation)"
+    }
+  ]
 }

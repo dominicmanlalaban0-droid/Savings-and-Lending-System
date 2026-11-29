@@ -22,6 +22,9 @@ import { MyContributionsPage } from '@/features/portal/MyContributionsPage'
 import { MyProfilePage } from '@/features/portal/MyProfilePage'
 import { PayLoanPage } from '@/features/portal/PayLoanPage'
 import { PortalDashboardPage } from '@/features/portal/PortalDashboardPage'
+import { ProfitPeriodPage } from '@/features/profit-sharing/ProfitPeriodPage'
+import { ProfitPeriodsPage } from '@/features/profit-sharing/ProfitPeriodsPage'
+import { LatePostingsPanel } from '@/features/profit-sharing/LatePostingsPanel'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
 import { AppLayout } from './layout/AppLayout'
@@ -62,8 +65,19 @@ export function AppRoutes() {
             <Route path="loans/:id" element={<LoanDetailPage />} />
             <Route path="loans/:id/review" element={<LoanDetailPage />} />
             <Route path="loan-payments" element={<LoanPaymentsQueuePage />} />
-            <Route path="finance" element={<FinancePage />} />
+            <Route
+              path="finance"
+              element={
+                <div className="flex flex-col gap-6">
+                  <FinancePage />
+                  {/* S31 · D22 late postings into approved profit periods. */}
+                  <LatePostingsPanel />
+                </div>
+              }
+            />
             <Route path="finance/reconciliation" element={<ReconciliationPage />} />
+            <Route path="profit-sharing" element={<ProfitPeriodsPage />} />
+            <Route path="profit-sharing/:id" element={<ProfitPeriodPage />} />
             <Route path="settings" element={<SettingsPage />} />
             {comingSoonRoutes(ADMIN_NAV)}
             <Route path="*" element={<AreaNotFound home="/admin" />} />

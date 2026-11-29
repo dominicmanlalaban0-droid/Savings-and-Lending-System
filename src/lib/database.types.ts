@@ -457,6 +457,62 @@ isOneToOne: false
       referencedColumns: ["account_id"]
     }
                   ]
+                },"late_posted_transactions": {
+                  Row: {
+                    "affected_period_id": string,"amount_centavos": number,"attributed_period_id": string | null,"booking_on": string,"category": Database["public"]['Enums']["txn_category"],"direction": Database["public"]['Enums']["txn_direction"],"entered_at": string,"entered_by": string,"entered_by_profile": string | null,"id": string,"original_txn_date": string,"resolution_reason": string | null,"resolved_at": string | null,"resolved_by": string | null,"self_resolved": boolean | null,"status": string,"transaction_id": string,"txn_type": Database["public"]['Enums']["txn_type"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "affected_period_id": string,"amount_centavos": number,"attributed_period_id"?: string | null,"booking_on": string,"category": Database["public"]['Enums']["txn_category"],"direction": Database["public"]['Enums']["txn_direction"],"entered_at"?: string,"entered_by": string,"entered_by_profile"?: string | null,"id"?: string,"original_txn_date": string,"resolution_reason"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"self_resolved"?: never,"status"?: string,"transaction_id": string,"txn_type": Database["public"]['Enums']["txn_type"]
+                  }
+                  Update: {
+                    "affected_period_id"?: string,"amount_centavos"?: number,"attributed_period_id"?: string | null,"booking_on"?: string,"category"?: Database["public"]['Enums']["txn_category"],"direction"?: Database["public"]['Enums']["txn_direction"],"entered_at"?: string,"entered_by"?: string,"entered_by_profile"?: string | null,"id"?: string,"original_txn_date"?: string,"resolution_reason"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"self_resolved"?: never,"status"?: string,"transaction_id"?: string,"txn_type"?: Database["public"]['Enums']["txn_type"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "late_posted_transactions_affected_period_id_fkey"
+      columns: ["affected_period_id"]
+isOneToOne: false
+      referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_attributed_period_id_fkey"
+      columns: ["attributed_period_id"]
+isOneToOne: false
+      referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_entered_by_profile_fkey"
+      columns: ["entered_by_profile"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_resolved_by_fkey"
+      columns: ["resolved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    }
+                  ]
                 },"loan_applications": {
                   Row: {
                     "application_code": string,"id": string,"member_id": string,"purpose": string,"requested_amount_centavos": number,"requested_term_months": number,"submitted_at": string,"submitted_by": string,"submitted_by_admin": boolean
@@ -935,6 +991,76 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"profit_period_adjustments": {
+                  Row: {
+                    "adjustment_centavos": number | null,"adjustment_code": string,"approved_at": string | null,"approved_by": string | null,"id": string,"kind": string,"original_values": NonNullable<Json>,"period_id": string,"reason": string,"rejected_at": string | null,"rejected_by": string | null,"rejection_reason": string | null,"requested_at": string,"requested_by": string,"restated_values": NonNullable<Json>,"self_approved": boolean | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "adjustment_centavos"?: number | null,"adjustment_code"?: string,"approved_at"?: string | null,"approved_by"?: string | null,"id"?: string,"kind": string,"original_values": NonNullable<Json>,"period_id": string,"reason": string,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"requested_at"?: string,"requested_by": string,"restated_values": NonNullable<Json>,"self_approved"?: never,"status"?: string
+                  }
+                  Update: {
+                    "adjustment_centavos"?: number | null,"adjustment_code"?: string,"approved_at"?: string | null,"approved_by"?: string | null,"id"?: string,"kind"?: string,"original_values"?: NonNullable<Json>,"period_id"?: string,"reason"?: string,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"requested_at"?: string,"requested_by"?: string,"restated_values"?: NonNullable<Json>,"self_approved"?: never,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profit_period_adjustments_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_period_adjustments_period_id_fkey"
+      columns: ["period_id"]
+isOneToOne: false
+      referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_period_adjustments_rejected_by_fkey"
+      columns: ["rejected_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_period_adjustments_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profit_sharing_periods": {
+                  Row: {
+                    "approved_net_profit_centavos": number | null,"approved_reserve_centavos": number | null,"basis": Database["public"]['Enums']["profit_basis"],"calculation_date": string,"computed_net_profit_centavos": number | null,"created_at": string,"created_by": string,"cutoff_date": string,"distributable_profit_centavos": number | null,"eligibility_rules": NonNullable<Json>,"id": string,"name": string,"override_net_profit_centavos": number | null,"override_reason": string | null,"period_code": string,"period_end": string,"period_start": string,"profit_approved_at": string | null,"profit_approved_by": string | null,"reserve_approved_at": string | null,"reserve_approved_by": string | null,"reserve_mode": Database["public"]['Enums']["profit_reserve_mode"] | null,"reserve_value": string | null,"status": Database["public"]['Enums']["profit_period_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved_net_profit_centavos"?: number | null,"approved_reserve_centavos"?: number | null,"basis"?: Database["public"]['Enums']["profit_basis"],"calculation_date": string,"computed_net_profit_centavos"?: number | null,"created_at"?: string,"created_by": string,"cutoff_date": string,"distributable_profit_centavos"?: number | null,"eligibility_rules"?: NonNullable<Json>,"id"?: string,"name": string,"override_net_profit_centavos"?: number | null,"override_reason"?: string | null,"period_code": string,"period_end": string,"period_start": string,"profit_approved_at"?: string | null,"profit_approved_by"?: string | null,"reserve_approved_at"?: string | null,"reserve_approved_by"?: string | null,"reserve_mode"?: Database["public"]['Enums']["profit_reserve_mode"] | null,"reserve_value"?: string | null,"status"?: Database["public"]['Enums']["profit_period_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "approved_net_profit_centavos"?: number | null,"approved_reserve_centavos"?: number | null,"basis"?: Database["public"]['Enums']["profit_basis"],"calculation_date"?: string,"computed_net_profit_centavos"?: number | null,"created_at"?: string,"created_by"?: string,"cutoff_date"?: string,"distributable_profit_centavos"?: number | null,"eligibility_rules"?: NonNullable<Json>,"id"?: string,"name"?: string,"override_net_profit_centavos"?: number | null,"override_reason"?: string | null,"period_code"?: string,"period_end"?: string,"period_start"?: string,"profit_approved_at"?: string | null,"profit_approved_by"?: string | null,"reserve_approved_at"?: string | null,"reserve_approved_by"?: string | null,"reserve_mode"?: Database["public"]['Enums']["profit_reserve_mode"] | null,"reserve_value"?: string | null,"status"?: Database["public"]['Enums']["profit_period_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profit_sharing_periods_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_sharing_periods_profit_approved_by_fkey"
+      columns: ["profit_approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_sharing_periods_reserve_approved_by_fkey"
+      columns: ["reserve_approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"repayment_allocations": {
                   Row: {
                     "accrued_from": string,"accrued_to": string,"carry_den": number,"carry_num": number,"created_at": string,"days": number,"interest_paid_centavos": number,"interest_posted_centavos": number,"loan_id": string,"principal_after": number,"principal_paid_centavos": number,"repayment_id": string,"unpaid_interest_after": number
@@ -1256,6 +1382,50 @@ isOneToOne: true
       referencedColumns: ["reversed_by_transaction_id"]
     }
                   ]
+                },"late_posted_transaction_details": {
+                  Row: {
+                    "affected_period_code": string,"affected_period_id": string,"affected_period_status": Database["public"]['Enums']["profit_period_status"],"amount_centavos": number,"approval_status": Database["public"]['Enums']["approval_status"],"attributed_period_code": string | null,"attributed_period_id": string | null,"attributed_period_status": Database["public"]['Enums']["profit_period_status"] | null,"booking_on": string,"can_restate": boolean | null,"category": Database["public"]['Enums']["txn_category"],"direction": Database["public"]['Enums']["txn_direction"],"entered_at": string,"entered_by": string,"entered_by_name": string | null,"id": string,"original_txn_date": string,"resolution_reason": string | null,"resolved_at": string | null,"resolved_by": string | null,"self_resolved": boolean | null,"status": string,"transaction_id": string,"txn_code": string,"txn_type": Database["public"]['Enums']["txn_type"]
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "late_posted_transactions_affected_period_id_fkey"
+      columns: ["affected_period_id"]
+isOneToOne: false
+      referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_attributed_period_id_fkey"
+      columns: ["attributed_period_id"]
+isOneToOne: false
+      referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_resolved_by_fkey"
+      columns: ["resolved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "financial_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "late_posted_transactions_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "general_transactions"
+      referencedColumns: ["reversed_by_transaction_id"]
+    }
+                  ]
                 },"latest_reconciliations": {
                   Row: {
                     "account_id": string,"account_name": string,"account_type": Database["public"]['Enums']["account_type"],"as_of_date": string | null,"changed_since_reconciliation": boolean | null,"counted_balance_centavos": number | null,"current_balance_centavos": number | null,"is_active": boolean,"ledger_balance_centavos": number | null,"ledger_balance_now_centavos": number | null,"notes": string | null,"recon_code": string | null,"reconciliation_id": string | null,"recorded_at": string | null,"recorded_by": string | null,"recorded_by_name": string | null,"status": string | null,"supersedes_id": string | null,"variance_centavos": number | null
@@ -1412,17 +1582,39 @@ isOneToOne: false
 "approve_loan":
 { Args: { "p_loan_id": string,"p_monthly_rate_percent"?: string,"p_principal_centavos": number,"p_remarks"?: string,"p_term_months"?: number }; Returns: string
                            },
+"approve_net_profit":
+{ Args: { "p_override_centavos"?: number,"p_period_id": string,"p_reason"?: string }; Returns: number
+                           },
+"approve_period_adjustment":
+{ Args: { "p_adjustment_id": string }; Returns: undefined
+                           },
+"approve_reserve":
+{ Args: { "p_mode": Database["public"]['Enums']["profit_reserve_mode"],"p_period_id": string,"p_value": string }; Returns: number
+                           },
 "approve_transaction":
 { Args: { "p_transaction_id": string }; Returns: undefined
                            },
 "complete_password_change":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"compute_net_profit":
+{ Args: { "p_end": string,"p_start": string }; Returns: {
+              "amount_centavos": number,"category": string,"kind": string
+            }[]
+                           },
+"compute_unassigned_late_profit":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "amount_centavos": number,"category": string,"kind": string
+            }[]
+                           },
 "contributions_check_ledger_link":
 { Args: { "p_row": Omit<Database["public"]['Tables']["contributions"]['Row'], Database["public"]['Tables']["contributions"]['ComputedFields']> }; Returns: undefined
                            },
 "create_loan_application_record":
 { Args: { "p_amount_centavos": number,"p_by_admin": boolean,"p_member_id": string,"p_purpose": string,"p_submitted_by": string,"p_term_months": number }; Returns: string
+                           },
+"create_profit_period":
+{ Args: { "p_basis"?: Database["public"]['Enums']["profit_basis"],"p_calculation_date"?: string,"p_cutoff_date"?: string,"p_eligibility_rules"?: Json,"p_name"?: string,"p_period_code"?: string,"p_period_end"?: string,"p_period_start"?: string,"p_year"?: number }; Returns: string
                            },
 "current_member_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1452,6 +1644,12 @@ isOneToOne: false
                            },
 "is_self_loan":
 { Args: { "p_loan_id": string }; Returns: boolean
+                           },
+"late_posting_target":
+{ Args: { "p_booking": string }; Returns: string
+                           },
+"late_postings_assign":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "loan_interest_obligation":
 { Args: { "p_as_of": string,"p_loan_id": string }; Returns: number
@@ -1488,6 +1686,9 @@ isOneToOne: false
 "loans_compute_payment":
 { Args: { "p_accrued_from": string,"p_amount": number,"p_carry_den": number,"p_carry_num": number,"p_convention": string,"p_principal": number,"p_rate_percent": number,"p_to": string,"p_unpaid_interest": number }; Returns: Record<string, unknown>
                            },
+"manila_date":
+{ Args: { "p_at": string }; Returns: string
+                           },
 "member_savings_centavos":
 { Args: { "p_member_id": string }; Returns: number
                            },
@@ -1510,6 +1711,29 @@ isOneToOne: false
                            },
 "profile_is_borrower":
 { Args: { "p_member_id": string,"p_profile_id": string }; Returns: boolean
+                           },
+"profit_eligibility_rules_normalize":
+{ Args: { "p_rules": Json }; Returns: Json
+                           },
+"profit_eligibility_rules_valid":
+{ Args: { "p_rules": Json }; Returns: boolean
+                           },
+"profit_lines":
+{ Args: { "p_end": string,"p_start": string,"p_unassigned": boolean }; Returns: {
+              "amount_centavos": number,"category": string,"kind": string
+            }[]
+                           },
+"profit_period_has_shares":
+{ Args: { "p_period_id": string }; Returns: boolean
+                           },
+"profit_period_require_admin":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"profit_period_snapshot":
+{ Args: { "p": Json }; Returns: Json
+                           },
+"profit_reserve_amount":
+{ Args: { "p_mode": Database["public"]['Enums']["profit_reserve_mode"],"p_net": number,"p_value": string }; Returns: number
                            },
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
@@ -1544,11 +1768,23 @@ isOneToOne: false
 "reject_payment_submission":
 { Args: { "p_remarks": string,"p_submission_id": string }; Returns: undefined
                            },
+"reject_period_adjustment":
+{ Args: { "p_adjustment_id": string,"p_reason": string }; Returns: undefined
+                           },
 "reject_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: undefined
                            },
 "release_loan":
 { Args: { "p_account_id": string,"p_loan_id": string,"p_reference_no"?: string,"p_release_date"?: string,"p_remarks"?: string }; Returns: string
+                           },
+"request_period_adjustment":
+{ Args: { "p_kind": string,"p_net_profit_centavos"?: number,"p_period_id": string,"p_reason": string,"p_reserve_mode"?: Database["public"]['Enums']["profit_reserve_mode"],"p_reserve_value"?: string }; Returns: string
+                           },
+"resolve_late_posting_current_period":
+{ Args: { "p_id": string,"p_reason": string }; Returns: string
+                           },
+"resolve_late_posting_restate":
+{ Args: { "p_id": string,"p_reason": string }; Returns: string
                            },
 "reverse_contribution":
 { Args: { "p_contribution_id": string,"p_reason": string }; Returns: string
@@ -1585,6 +1821,9 @@ isOneToOne: false
 "submit_loan_repayment":
 { Args: { "p_account_hint"?: string,"p_amount_centavos": number,"p_loan_id": string,"p_member_note"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_path"?: string,"p_reference_no"?: string }; Returns: string
                            },
+"update_profit_period_draft":
+{ Args: { "p_basis"?: Database["public"]['Enums']["profit_basis"],"p_calculation_date"?: string,"p_cutoff_date"?: string,"p_eligibility_rules"?: Json,"p_name"?: string,"p_period_end"?: string,"p_period_id": string,"p_period_start"?: string }; Returns: undefined
+                           },
 "verify_loan_repayment_submission":
 { Args: { "p_account_id"?: string,"p_paid_on"?: string,"p_remarks"?: string,"p_submission_id": string }; Returns: string
                            },
@@ -1593,7 +1832,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","contribution_kind": "contribution"|"withdrawal","contribution_status": "pending"|"verified"|"rejected","loan_status": "pending"|"approved"|"released"|"active"|"partially_paid"|"fully_paid"|"overdue"|"rejected","member_status": "active"|"inactive"|"suspended","payment_method": "cash"|"bank_transfer"|"e_wallet"|"other","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
+            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","contribution_kind": "contribution"|"withdrawal","contribution_status": "pending"|"verified"|"rejected","loan_status": "pending"|"approved"|"released"|"active"|"partially_paid"|"fully_paid"|"overdue"|"rejected","member_status": "active"|"inactive"|"suspended","payment_method": "cash"|"bank_transfer"|"e_wallet"|"other","profit_basis": "savings_balance_at_cutoff"|"contributions_in_period"|"average_daily_balance","profit_period_status": "draft"|"profit_approved"|"reserve_approved"|"calculated"|"approved"|"posted"|"closed","profit_reserve_mode": "fixed"|"percent","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1713,7 +1952,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"contribution_kind": ["contribution", "withdrawal"],"contribution_status": ["pending", "verified", "rejected"],"loan_status": ["pending", "approved", "released", "active", "partially_paid", "fully_paid", "overdue", "rejected"],"member_status": ["active", "inactive", "suspended"],"payment_method": ["cash", "bank_transfer", "e_wallet", "other"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
+            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"contribution_kind": ["contribution", "withdrawal"],"contribution_status": ["pending", "verified", "rejected"],"loan_status": ["pending", "approved", "released", "active", "partially_paid", "fully_paid", "overdue", "rejected"],"member_status": ["active", "inactive", "suspended"],"payment_method": ["cash", "bank_transfer", "e_wallet", "other"],"profit_basis": ["savings_balance_at_cutoff", "contributions_in_period", "average_daily_balance"],"profit_period_status": ["draft", "profit_approved", "reserve_approved", "calculated", "approved", "posted", "closed"],"profit_reserve_mode": ["fixed", "percent"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
           }
         }
 } as const

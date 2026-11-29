@@ -28,6 +28,10 @@
 // refused); record_reconciliation / account_balance_as_of are admin-only; the admin reads the seed.
 // S30: admin_dashboard_metrics / admin_dashboard_series are admin-only (members 42501, anon
 // refused); the admin reads exact text figures.
+// S31: profit_sharing_periods / profit_period_adjustments are admin-only (members 0 rows, anon
+// refused, no API writes); compute_net_profit and every period/adjustment RPC are admin-only; the
+// admin reads the D6 breakdown as exact text. D22: late_posted_transactions / _details are
+// admin-only and resolve_late_posting_* RPCs refuse members.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -514,6 +518,21 @@ async function main() {
       // S30 · dashboard figures are admin-only.
       ['admin_dashboard_metrics', {}],
       ['admin_dashboard_series', { p_year: 2026 }],
+      // S31 · profit periods are admin-only.
+      ['compute_net_profit', { p_start: '2026-01-01', p_end: '2026-12-31' }],
+      ['create_profit_period', { p_year: 2031 }],
+      ['update_profit_period_draft', { p_period_id: ownLoanId, p_name: 'probe' }],
+      ['approve_net_profit', { p_period_id: ownLoanId }],
+      ['approve_reserve', { p_period_id: ownLoanId, p_mode: 'fixed', p_value: '0' }],
+      [
+        'request_period_adjustment',
+        { p_period_id: ownLoanId, p_kind: 'reopen', p_reason: 'probe' },
+      ],
+      ['approve_period_adjustment', { p_adjustment_id: ownLoanId }],
+      ['reject_period_adjustment', { p_adjustment_id: ownLoanId, p_reason: 'probe' }],
+      ['resolve_late_posting_current_period', { p_id: ownLoanId, p_reason: 'probe' }],
+      ['resolve_late_posting_restate', { p_id: ownLoanId, p_reason: 'probe' }],
+      ['compute_unassigned_late_profit', {}],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -549,6 +568,22 @@ async function main() {
       .from('account_reconciliations')
       .insert({ counted_balance_centavos: 0 })
     check(`${who}: account_reconciliations insert refused`, Boolean(rcWrite.error), 'inserted')
+    // S31 · profit periods and adjustments are admin-only: a member sees none and cannot write.
+    for (const table of [
+      'profit_sharing_periods',
+      'profit_period_adjustments',
+      'late_posted_transactions',
+      'late_posted_transaction_details',
+    ]) {
+      const r = await me.client.from(table).select('id')
+      check(
+        `${who}: ${table} → 0 rows`,
+        !r.error && r.data.length === 0,
+        r.error?.message ?? `${r.data?.length} rows`,
+      )
+    }
+    const ppWrite = await me.client.from('profit_sharing_periods').insert({ name: 'probe' })
+    check(`${who}: profit_sharing_periods insert refused`, Boolean(ppWrite.error), 'inserted')
     // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
     for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
       const own = await me.client.from(table).select('id, member_id, loan_id')
@@ -825,6 +860,24 @@ async function main() {
     !adminSeries.error && adminSeries.data?.monthly?.length === 12,
     adminSeries.error?.message ?? JSON.stringify(adminSeries.data),
   )
+  // S31 · the admin reads the D6 net-profit breakdown (exact integer text) and the periods.
+  const adminProfit = await admin.client
+    .rpc('compute_net_profit', { p_start: '2026-01-01', p_end: '2026-12-31' })
+    .select('category, kind, amount_centavos::text')
+  check(
+    'admin: compute_net_profit returns 7 categories + the net_profit total as integer text',
+    !adminProfit.error &&
+      adminProfit.data.length === 8 &&
+      adminProfit.data.every((r) => /^-?\d+$/.test(r.amount_centavos)) &&
+      adminProfit.data[7].category === 'net_profit',
+    adminProfit.error?.message ?? JSON.stringify(adminProfit.data),
+  )
+  const adminPeriods = await admin.client.from('profit_sharing_periods').select('id')
+  check(
+    'admin: profit_sharing_periods is readable',
+    !adminPeriods.error,
+    adminPeriods.error?.message ?? '',
+  )
   // S28 · the admin reads the seeded fund transfers with both fund-location names.
   const adminTransfers = await admin.client
     .from('fund_transfer_details')
@@ -883,6 +936,10 @@ async function main() {
     'fund_transfer_details',
     'account_reconciliations',
     'latest_reconciliations',
+    'profit_sharing_periods',
+    'profit_period_adjustments',
+    'late_posted_transactions',
+    'late_posted_transaction_details',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -909,6 +966,9 @@ async function main() {
   for (const [fn, args] of [
     ['admin_dashboard_metrics', {}],
     ['admin_dashboard_series', { p_year: 2026 }],
+    ['compute_net_profit', { p_start: '2026-01-01', p_end: '2026-12-31' }],
+    ['create_profit_period', { p_year: 2031 }],
+    ['approve_net_profit', { p_period_id: ownLoan }],
   ]) {
     const r = await anon.rpc(fn, args)
     check(`anon: cannot call ${fn}`, Boolean(r.error), JSON.stringify(r.data))

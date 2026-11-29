@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-28T14:56:45Z (build-loop: S29 done)
+Last run: 2026-11-29T00:03:02Z (build-loop: S30 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -16,11 +16,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S30 · attempt 1/3 · checkers: pending
+- S31 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S30 · Dashboard KPIs & charts on real data
+- S31 · Profit-sharing period setup (awaiting eligibility decision)
 
 ## Blocked
 
@@ -63,6 +63,7 @@ _none_
 - S27 · Receipts, disbursements, deposits, withdrawals · `1a2569b` · verified 2026-11-28 · pr/S27.md
 - S28 · Fund transfers · `15556d5` · verified 2026-11-28 · pr/S28.md
 - S29 · Reconciliation · `82e25c0` · verified 2026-11-28 · pr/S29.md
+- S30 · Dashboard KPIs & charts · `82ca4a5` · verified 2026-11-29 · pr/S30.md
 
 
 ## Escalated (human required)
@@ -92,6 +93,8 @@ _none_
 | D17 | Compounding | None — simple interest; unpaid accrued interest is carried as owed but never earns interest. | owner / 2026-11-28 |
 | D18 | Admin borrowing / self-approval | One Admin/Treasurer. The admin has a SEPARATE member account (separate login + email) for personal membership; both accounts link to the same member record. The admin may approve and release their own loan; such loans are flagged **Self-Approved Loan**, permanently audited (date/time, account used, action, affected record), included and easily identifiable in reports; audit/transaction history unalterable by admin. Optional org setting (default OFF) to require a different admin to approve/release loans belonging to an admin, for when more admins exist. A second admin must never be required by default. | owner (session Q&A) / 2026-11-28 |
 | D19 | Overdue rule | Monthly reminder schedule, 5-calendar-day grace, no fixed installment, no penalty. A loan is Overdue when a reminder date + 5 days has passed and verified payments have not covered the accrued-interest obligation for that period. Precise rule (orchestrator definition, owner to confirm): obligation(k) = interest accrued from release to reminder date k (exact, rounded half-up), given the actual principal path; covered if Σ interest_paid on postings with paid_on ≤ reminder_k + 5 days ≥ obligation(k); evaluated for the latest passed reminder. Re-evaluated after every verified payment and daily. Interest accrual continues regardless. Status changes, evaluations, payments audited. **Maturity (owner to confirm):** after the final reminder date + 5 days, any remaining balance is the obligation (setting `overdue_on_maturity_balance`, default on). | owner (session Q&A) / 2026-11-28 |
+| D20 | Profit-sharing policy | Contribution-weighted (never equal) is the official default: share = eligible contribution ÷ total eligible × distributable profit; Distributable = approved net profit − approved reserve (reserve fixed amount or %). Eligible contributions: verified/posted only, no pending, net of reversals, withdrawals and approved adjustments applied, no double counting, up to the cutoff date. Basis configurable per financial year — options: `savings_balance_at_cutoff` (**default, owner to confirm**), `contributions_in_period`, `average_daily_balance`. Eligibility configurable per year: active at cutoff (default), eligible amount > 0 (default), optional minimum contribution, optional joined-before date, admin include/exclude with reason; ineligible members listed with reason and excluded from the pool. Rounding: exact decimals, largest-remainder (D7) with a per-member rounding-adjustment column; Σ final shares = distributable exactly. Workflow: configure → approve net profit → approve reserve → calculate → preliminary report → review → approve final → post to members' records → audit. No automatic posting. Approved/posted years are permanent; corrections only via authorized adjustment with reason/approval/audit. Report columns per owner list (Member ID, name, eligible amount, total eligible, weight %, net profit, reserve, distributable, calculated share, rounding adjustment, final share, eligibility status). | owner (session Q&A) / 2026-11-29 |
+| D21 | Financial periods & reversals | Admin-configurable period (default Jan 1–Dec 31), cutoff date and calculation date set before calculating. Everything counts by booking date; reversals/corrections hit the period they are booked in, referencing the original; closed periods never silently restated. Restatement only via explicit authorized reopen/adjustment with reason, preserving original results, restated results, adjustment amount, timestamps, actor, approval and audit history. Net profit computed from posted transactions (D6; loan interest from allocations); admin override only with documented reason + audit. | owner (session Q&A) / 2026-11-29 |
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List

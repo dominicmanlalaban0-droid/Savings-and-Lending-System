@@ -1029,6 +1029,70 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"profit_share_lines": {
+                  Row: {
+                    "admin_override": string | null,"date_joined": string,"eligibility_status": string,"eligible_amount": number,"eligible_units": number,"final_share_centavos": number,"floor_share_centavos": number,"ineligibility_reason": string | null,"member_code": string,"member_id": string,"member_name": string,"override_reason": string | null,"raw_share": number,"rounding_adjustment_centavos": number,"run_id": string,"share_remainder": number,"status_at_cutoff": Database["public"]['Enums']["member_status"],"weight": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "admin_override"?: string | null,"date_joined": string,"eligibility_status": string,"eligible_amount": number,"eligible_units": number,"final_share_centavos": number,"floor_share_centavos": number,"ineligibility_reason"?: string | null,"member_code": string,"member_id": string,"member_name": string,"override_reason"?: string | null,"raw_share": number,"rounding_adjustment_centavos": number,"run_id": string,"share_remainder": number,"status_at_cutoff": Database["public"]['Enums']["member_status"],"weight": number
+                  }
+                  Update: {
+                    "admin_override"?: string | null,"date_joined"?: string,"eligibility_status"?: string,"eligible_amount"?: number,"eligible_units"?: number,"final_share_centavos"?: number,"floor_share_centavos"?: number,"ineligibility_reason"?: string | null,"member_code"?: string,"member_id"?: string,"member_name"?: string,"override_reason"?: string | null,"raw_share"?: number,"rounding_adjustment_centavos"?: number,"run_id"?: string,"share_remainder"?: number,"status_at_cutoff"?: Database["public"]['Enums']["member_status"],"weight"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profit_share_lines_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "profit_share_lines_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_lines_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "profit_share_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profit_share_runs": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"basis": Database["public"]['Enums']["profit_basis"],"basis_days": number,"calculated_at": string,"calculated_by": string,"distributable_centavos": number,"eligible_count": number,"id": string,"member_count": number,"net_profit_centavos": number,"notes": string | null,"period_id": string,"reserve_centavos": number,"rules": NonNullable<Json>,"run_no": number,"self_approved": boolean,"status": string,"superseded_at": string | null,"total_eligible": number,"total_eligible_units": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"basis": Database["public"]['Enums']["profit_basis"],"basis_days": number,"calculated_at"?: string,"calculated_by": string,"distributable_centavos": number,"eligible_count": number,"id"?: string,"member_count": number,"net_profit_centavos": number,"notes"?: string | null,"period_id": string,"reserve_centavos": number,"rules": NonNullable<Json>,"run_no": number,"self_approved"?: boolean,"status"?: string,"superseded_at"?: string | null,"total_eligible": number,"total_eligible_units": number
+                  }
+                  Update: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"basis"?: Database["public"]['Enums']["profit_basis"],"basis_days"?: number,"calculated_at"?: string,"calculated_by"?: string,"distributable_centavos"?: number,"eligible_count"?: number,"id"?: string,"member_count"?: number,"net_profit_centavos"?: number,"notes"?: string | null,"period_id"?: string,"reserve_centavos"?: number,"rules"?: NonNullable<Json>,"run_no"?: number,"self_approved"?: boolean,"status"?: string,"superseded_at"?: string | null,"total_eligible"?: number,"total_eligible_units"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profit_share_runs_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_runs_calculated_by_fkey"
+      columns: ["calculated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profit_share_runs_period_id_fkey"
+      columns: ["period_id"]
+isOneToOne: false
+      referencedRelation: "profit_sharing_periods"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profit_sharing_periods": {
                   Row: {
                     "approved_net_profit_centavos": number | null,"approved_reserve_centavos": number | null,"basis": Database["public"]['Enums']["profit_basis"],"calculation_date": string,"computed_net_profit_centavos": number | null,"created_at": string,"created_by": string,"cutoff_date": string,"distributable_profit_centavos": number | null,"eligibility_rules": NonNullable<Json>,"id": string,"name": string,"override_net_profit_centavos": number | null,"override_reason": string | null,"period_code": string,"period_end": string,"period_start": string,"profit_approved_at": string | null,"profit_approved_by": string | null,"reserve_approved_at": string | null,"reserve_approved_by": string | null,"reserve_mode": Database["public"]['Enums']["profit_reserve_mode"] | null,"reserve_value": string | null,"status": Database["public"]['Enums']["profit_period_status"],"updated_at": string
@@ -1588,11 +1652,17 @@ isOneToOne: false
 "approve_period_adjustment":
 { Args: { "p_adjustment_id": string }; Returns: undefined
                            },
+"approve_profit_share_run":
+{ Args: { "p_run": string }; Returns: boolean
+                           },
 "approve_reserve":
 { Args: { "p_mode": Database["public"]['Enums']["profit_reserve_mode"],"p_period_id": string,"p_value": string }; Returns: number
                            },
 "approve_transaction":
 { Args: { "p_transaction_id": string }; Returns: undefined
+                           },
+"calculate_profit_shares":
+{ Args: { "p_notes"?: string,"p_period": string }; Returns: string
                            },
 "complete_password_change":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -1618,6 +1688,9 @@ isOneToOne: false
                            },
 "current_member_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"eligible_contribution":
+{ Args: { "p_member": string,"p_period": string }; Returns: number
                            },
 "evaluate_loan_overdue":
 { Args: { "p_loan_id": string,"p_today"?: string }; Returns: Record<string, unknown>
@@ -1692,6 +1765,9 @@ isOneToOne: false
 "member_savings_centavos":
 { Args: { "p_member_id": string }; Returns: number
                            },
+"member_status_at":
+{ Args: { "p_date": string,"p_member": string }; Returns: Database["public"]['Enums']["member_status"]
+                           },
 "next_member_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1712,11 +1788,17 @@ isOneToOne: false
 "profile_is_borrower":
 { Args: { "p_member_id": string,"p_profile_id": string }; Returns: boolean
                            },
+"profit_basis_days":
+{ Args: { "p_basis": Database["public"]['Enums']["profit_basis"],"p_cutoff": string,"p_start": string }; Returns: number
+                           },
 "profit_eligibility_rules_normalize":
 { Args: { "p_rules": Json }; Returns: Json
                            },
 "profit_eligibility_rules_valid":
 { Args: { "p_rules": Json }; Returns: boolean
+                           },
+"profit_eligible_units":
+{ Args: { "p_basis": Database["public"]['Enums']["profit_basis"],"p_cutoff": string,"p_member": string,"p_start": string }; Returns: number
                            },
 "profit_lines":
 { Args: { "p_end": string,"p_start": string,"p_unassigned": boolean }; Returns: {
@@ -1732,8 +1814,57 @@ isOneToOne: false
 "profit_period_snapshot":
 { Args: { "p": Json }; Returns: Json
                            },
+"profit_ratio":
+{ Args: { "p_den": number,"p_num": number }; Returns: number
+                           },
 "profit_reserve_amount":
 { Args: { "p_mode": Database["public"]['Enums']["profit_reserve_mode"],"p_net": number,"p_value": string }; Returns: number
+                           },
+"profit_share_build":
+{ Args: { "p_actor": string,"p_notes": string,"p_overrides": Json,"p_period_id": string }; Returns: string
+                           },
+"profit_share_evaluate":
+{ Args: { "p_overrides": Json,"p_period_id": string }; Returns: Json
+                           },
+"profit_share_lock_period":
+{ Args: { "p_period_id": string }; Returns: {
+              "approved_net_profit_centavos": number | null,
+"approved_reserve_centavos": number | null,
+"basis": Database["public"]['Enums']["profit_basis"],
+"calculation_date": string,
+"computed_net_profit_centavos": number | null,
+"created_at": string,
+"created_by": string,
+"cutoff_date": string,
+"distributable_profit_centavos": number | null,
+"eligibility_rules": NonNullable<Json>,
+"id": string,
+"name": string,
+"override_net_profit_centavos": number | null,
+"override_reason": string | null,
+"period_code": string,
+"period_end": string,
+"period_start": string,
+"profit_approved_at": string | null,
+"profit_approved_by": string | null,
+"reserve_approved_at": string | null,
+"reserve_approved_by": string | null,
+"reserve_mode": Database["public"]['Enums']["profit_reserve_mode"] | null,
+"reserve_value": string | null,
+"status": Database["public"]['Enums']["profit_period_status"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "profit_sharing_periods"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"profit_share_run_is_current":
+{ Args: { "p_run": string }; Returns: boolean
+                           },
+"profit_share_self_approved":
+{ Args: { "p_actor": string,"p_run": string }; Returns: boolean
                            },
 "record_contribution":
 { Args: { "p_account_id": string,"p_amount_centavos": number,"p_kind"?: Database["public"]['Enums']["contribution_kind"],"p_member_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_remarks"?: string,"p_txn_date": string }; Returns: string
@@ -1811,6 +1942,9 @@ isOneToOne: false
                            },
 "set_member_notes":
 { Args: { "p_member_id": string,"p_notes": string }; Returns: string
+                           },
+"set_profit_share_override":
+{ Args: { "p_action": string,"p_member": string,"p_reason": string,"p_run": string }; Returns: string
                            },
 "submit_contribution_payment":
 { Args: { "p_account_hint"?: string,"p_amount_centavos": number,"p_member_note"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_path"?: string,"p_reference_no"?: string }; Returns: string

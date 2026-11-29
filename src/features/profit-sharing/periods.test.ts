@@ -9,6 +9,7 @@ import {
   periodConfigSchema,
   PERIOD_COLUMNS,
   previewReserve,
+  STATUS_LABELS,
   toBreakdown,
   toConfigArgs,
   toNetProfitArgs,
@@ -148,6 +149,9 @@ describe('rows and breakdown', () => {
     expect(currentStep('draft')).toBe(1)
     expect(currentStep('profit_approved')).toBe(3)
     expect(currentStep('reserve_approved')).toBe(4)
+    expect(currentStep('calculated')).toBe(5)
+    expect(currentStep('approved')).toBe(6)
+    expect(STATUS_LABELS.approved).toBe('Approved – Ready to Post')
   })
 })
 

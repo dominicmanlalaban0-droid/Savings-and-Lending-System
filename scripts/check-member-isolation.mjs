@@ -32,6 +32,9 @@
 // refused, no API writes); compute_net_profit and every period/adjustment RPC are admin-only; the
 // admin reads the D6 breakdown as exact text. D22: late_posted_transactions / _details are
 // admin-only and resolve_late_posting_* RPCs refuse members.
+// S32: profit_share_runs / profit_share_lines are admin-only (members 0 rows, anon refused, no API
+// writes); eligible_contribution / calculate / override / approve RPCs refuse members and anon;
+// the admin can read both tables.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -533,6 +536,14 @@ async function main() {
       ['resolve_late_posting_current_period', { p_id: ownLoanId, p_reason: 'probe' }],
       ['resolve_late_posting_restate', { p_id: ownLoanId, p_reason: 'probe' }],
       ['compute_unassigned_late_profit', {}],
+      // S32 · profit-share calculation / approval are admin-only.
+      ['eligible_contribution', { p_member: me.memberId, p_period: ownLoanId }],
+      ['calculate_profit_shares', { p_period: ownLoanId }],
+      [
+        'set_profit_share_override',
+        { p_run: ownLoanId, p_member: me.memberId, p_action: 'include', p_reason: 'probe' },
+      ],
+      ['approve_profit_share_run', { p_run: ownLoanId }],
     ]) {
       const r = await me.client.rpc(fn, args)
       check(`${who}: ${fn} refused`, r.error?.code === '42501', r.error?.code ?? 'succeeded')
@@ -584,6 +595,20 @@ async function main() {
     }
     const ppWrite = await me.client.from('profit_sharing_periods').insert({ name: 'probe' })
     check(`${who}: profit_sharing_periods insert refused`, Boolean(ppWrite.error), 'inserted')
+    // S32 · profit-share runs and lines are admin-only (a member's own line arrives in S33).
+    for (const [table, col] of [
+      ['profit_share_runs', 'id'],
+      ['profit_share_lines', 'member_id'],
+    ]) {
+      const r = await me.client.from(table).select(col)
+      check(
+        `${who}: ${table} → 0 rows`,
+        !r.error && r.data.length === 0,
+        r.error?.message ?? `${r.data?.length} rows`,
+      )
+      const w = await me.client.from(table).insert({ notes: 'probe' })
+      check(`${who}: ${table} insert refused`, Boolean(w.error), 'inserted')
+    }
     // S23 · repayments, allocations and repayment submissions: own rows only, no API writes.
     for (const table of ['loan_repayments', 'loan_repayment_submissions']) {
       const own = await me.client.from(table).select('id, member_id, loan_id')
@@ -878,6 +903,14 @@ async function main() {
     !adminPeriods.error,
     adminPeriods.error?.message ?? '',
   )
+  // S32 · the admin can read profit-share runs and lines.
+  for (const [table, col] of [
+    ['profit_share_runs', 'id'],
+    ['profit_share_lines', 'member_id'],
+  ]) {
+    const r = await admin.client.from(table).select(col)
+    check(`admin: ${table} is readable`, !r.error, r.error?.message ?? '')
+  }
   // S28 · the admin reads the seeded fund transfers with both fund-location names.
   const adminTransfers = await admin.client
     .from('fund_transfer_details')
@@ -940,6 +973,8 @@ async function main() {
     'profit_period_adjustments',
     'late_posted_transactions',
     'late_posted_transaction_details',
+    'profit_share_runs',
+    'profit_share_lines',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -969,6 +1004,9 @@ async function main() {
     ['compute_net_profit', { p_start: '2026-01-01', p_end: '2026-12-31' }],
     ['create_profit_period', { p_year: 2031 }],
     ['approve_net_profit', { p_period_id: ownLoan }],
+    ['eligible_contribution', { p_member: ownLoan, p_period: ownLoan }],
+    ['calculate_profit_shares', { p_period: ownLoan }],
+    ['approve_profit_share_run', { p_run: ownLoan }],
   ]) {
     const r = await anon.rpc(fn, args)
     check(`anon: cannot call ${fn}`, Boolean(r.error), JSON.stringify(r.data))

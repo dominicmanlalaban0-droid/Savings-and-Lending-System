@@ -5,7 +5,7 @@
  *       approve the net profit — optionally overridden with a documented reason,
  *   (3) approve the reserve (fixed amount or percent, half-up per D7) → distributable profit.
  * Approved stages are read-only (the database refuses changes; corrections go through an
- * authorized adjustment, listed at the bottom). Member shares are calculated in S32.
+ * authorized adjustment, listed at the bottom). (4)–(5) S32: calculate member shares, review the preliminary report, approve final (ProfitSharePanel).
  */
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -44,16 +44,18 @@ import {
   type PeriodConfigValues,
   type ProfitPeriod,
   type ReserveMode,
+  type Step,
 } from './periods'
 import { LatePostingsPanel } from './LatePostingsPanel'
+import { ProfitSharePanel } from './ProfitSharePanel'
 import { Field, PeriodConfigFields, PeriodStatusBadge, SELECT_CLASS } from './ProfitPeriodsPage'
 
 export const PERIOD_LOAD_FAILED = 'Could not load this profit-sharing period.'
 export const BREAKDOWN_LOAD_FAILED = 'Could not compute the net profit.'
 
-const STEPS = ['Configure', 'Net profit', 'Reserve'] as const
+const STEPS = ['Configure', 'Net profit', 'Reserve', 'Calculate', 'Approve final'] as const
 
-function Stepper({ step }: { step: 1 | 2 | 3 | 4 }) {
+function Stepper({ step }: { step: Step }) {
   return (
     <ol aria-label="Workflow steps" className="flex flex-wrap gap-2">
       {STEPS.map((label, i) => {
@@ -495,6 +497,7 @@ export function ProfitPeriodPage({ getClient = loadClient }: { getClient?: GetCl
           <NetProfitStep period={p} getClient={getClient} />
           <ReserveStep period={p} getClient={getClient} />
           <Adjustments periodId={p.id} getClient={getClient} />
+          <ProfitSharePanel period={p} getClient={getClient} />
           <LatePostingsPanel periodId={p.id} getClient={getClient} />
         </>
       ) : null}

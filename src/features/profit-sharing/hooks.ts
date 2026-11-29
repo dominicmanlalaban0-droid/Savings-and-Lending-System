@@ -23,6 +23,19 @@ import {
   type PeriodConfigArgs,
   type ReserveArgs,
 } from './periods'
+import {
+  approveRun,
+  calculateShares,
+  fetchLines,
+  fetchOwnMemberIds,
+  fetchRuns,
+  linesQueryKey,
+  ownMemberQueryKey,
+  runsQueryKey,
+  setOverride,
+  type CalculateArgs,
+  type OverrideArgs,
+} from './shares'
 
 export function useProfitPeriods(getClient: GetClient = loadClient) {
   return useQuery({
@@ -99,4 +112,48 @@ export function useLatePostings(periodId: string | null, getClient: GetClient = 
 
 export function useResolveLatePosting(getClient: GetClient = loadClient) {
   return useProfitMutation<ResolveLateArgs>(getClient, resolveLatePosting)
+}
+
+/* S32 · profit-share runs (calculation, preliminary report, overrides, final approval) */
+
+/** Runs of a period (newest first); only loaded once the reserve is approved. */
+export function useShareRuns(
+  periodId: string,
+  enabled: boolean,
+  getClient: GetClient = loadClient,
+) {
+  return useQuery({
+    queryKey: runsQueryKey(periodId),
+    queryFn: async () => fetchRuns(await getClient(), periodId),
+    enabled,
+  })
+}
+
+export function useShareLines(runId: string | null, getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: linesQueryKey(runId ?? ''),
+    queryFn: async () => fetchLines(await getClient(), runId!),
+    enabled: runId !== null,
+  })
+}
+
+/** D18: the signed-in admin's own member record ids (self-approval warning). */
+export function useOwnMemberIds(enabled: boolean, getClient: GetClient = loadClient) {
+  return useQuery({
+    queryKey: ownMemberQueryKey,
+    queryFn: async () => fetchOwnMemberIds(await getClient()),
+    enabled,
+  })
+}
+
+export function useCalculateShares(getClient: GetClient = loadClient) {
+  return useProfitMutation<CalculateArgs, string>(getClient, calculateShares)
+}
+
+export function useSetOverride(getClient: GetClient = loadClient) {
+  return useProfitMutation<OverrideArgs, string>(getClient, setOverride)
+}
+
+export function useApproveRun(getClient: GetClient = loadClient) {
+  return useProfitMutation<string, boolean>(getClient, approveRun)
 }

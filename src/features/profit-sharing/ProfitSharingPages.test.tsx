@@ -109,6 +109,9 @@ function fakeClient(
     if (table === 'profit_period_adjustments') return { select: adjustmentSelect }
     if (table === 'late_posted_transaction_details')
       return { select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }) }
+    // S32 · no profit-share run yet (the panel is covered by ProfitSharePanel.test.tsx).
+    if (table === 'profit_share_runs')
+      return { select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }) }
     throw new Error(`unexpected table ${table}`)
   })
   const netSelect = vi.fn(async () => ({ data: BREAKDOWN, error: null }))
@@ -382,6 +385,20 @@ describe('ProfitPeriodPage', () => {
     const history = await screen.findByRole('list', { name: 'Adjustment history' })
     expect(history).toHaveTextContent(
       'PA-000001 · restatement · approved · Δ -₱195.49 · self-approved',
+    )
+  })
+
+  it('step 4 on a reserve-approved period: Calculate shares calls calculate_profit_shares', async () => {
+    const fake = fakeClient({ period: RESERVE_APPROVED })
+    renderAt('/admin/profit-sharing/p-23', fake)
+    const steps = await screen.findByRole('list', { name: 'Workflow steps' })
+    expect(within(steps).getByText('4. Calculate').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Calculate shares' }))
+    await waitFor(() =>
+      expect(rpcCalls(fake.rpc, 'calculate_profit_shares')).toEqual([{ p_period: 'p-23' }]),
     )
   })
 

@@ -32,7 +32,8 @@ export const STATUS_LABELS: Record<PeriodStatus, string> = {
   profit_approved: 'Net profit approved',
   reserve_approved: 'Reserve approved',
   calculated: 'Calculated',
-  approved: 'Approved',
+  // D24: approval and posting are separate actions; posting is S33 ("Post Distribution").
+  approved: 'Approved – Ready to Post',
   posted: 'Posted',
   closed: 'Closed',
 }
@@ -153,11 +154,18 @@ export function toProfitPeriod(row: ProfitPeriodRow): ProfitPeriod {
   }
 }
 
-/** Stepper position: 1 configure, 2 net profit, 3 reserve, 4 done (distributable approved). */
-export function currentStep(status: PeriodStatus): 1 | 2 | 3 | 4 {
+export type Step = 1 | 2 | 3 | 4 | 5 | 6
+
+/**
+ * Stepper position: 1 configure, 2 net profit, 3 reserve, 4 calculate (reserve approved),
+ * 5 approve final (preliminary report), 6 done (approved – ready to post, or later).
+ */
+export function currentStep(status: PeriodStatus): Step {
   if (status === 'draft') return 1
   if (status === 'profit_approved') return 3
-  return 4
+  if (status === 'reserve_approved') return 4
+  if (status === 'calculated') return 5
+  return 6
 }
 
 export const NET_PROFIT_COLUMNS = 'category, kind, amount_centavos::text'

@@ -1,24 +1,6 @@
 {
-  "goal": "S37a: In-app notifications core & event alerts",
+  "goal": "S37b: Automatic reminders & member Reminders / Upcoming Payments",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": [
-    {
-      "iteration": 1,
-      "action": "build+verify",
-      "outcome": "failure",
-      "error": "finance-auditor REJECT: advance notice called partially-paid future item Paid in Advance"
-    },
-    {
-      "iteration": 2,
-      "action": "fix+verify",
-      "outcome": "failure",
-      "error": "finance-auditor REJECT: notice wording not from official schedule status for past-dated receipts"
-    },
-    {
-      "iteration": 3,
-      "action": "fix+verify",
-      "outcome": "success"
-    }
-  ]
+  "attempts": []
 }

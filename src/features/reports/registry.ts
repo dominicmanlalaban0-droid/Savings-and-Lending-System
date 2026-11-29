@@ -1,4 +1,15 @@
 import { defineReport, type AnyReportDefinition } from './framework'
+import {
+  activeLoansReport,
+  fullyPaidLoansReport,
+  loanApplicationsReport,
+  loansReleasedReport,
+  outstandingInterestReport,
+  outstandingPrincipalReport,
+  overdueLoansReport,
+  repaymentHistoryReport,
+  selfApprovedLoansReport,
+} from './loan-reports'
 import { memberDirectoryReport } from './member-directory'
 import {
   activeMembersReport,
@@ -35,6 +46,20 @@ export const REPORT_GROUPS: readonly { label: string; reports: readonly AnyRepor
         defineReport(annualContributionsReport),
         defineReport(pendingContributionsReport),
         defineReport(contributionScheduleStatusReport),
+      ],
+    },
+    {
+      label: 'Loans',
+      reports: [
+        defineReport(loanApplicationsReport),
+        defineReport(loansReleasedReport),
+        defineReport(activeLoansReport),
+        defineReport(fullyPaidLoansReport),
+        defineReport(overdueLoansReport),
+        defineReport(outstandingPrincipalReport),
+        defineReport(outstandingInterestReport),
+        defineReport(repaymentHistoryReport),
+        defineReport(selfApprovedLoansReport),
       ],
     },
   ]

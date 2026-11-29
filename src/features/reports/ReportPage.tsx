@@ -25,6 +25,7 @@ import {
   totalsCells,
   validateFilters,
   withPreset,
+  ReportUserError,
   type AnyReportDefinition,
   type DatePreset,
   type GetClient,
@@ -280,6 +281,17 @@ function FiltersBar({
               {schema.toggle.label}
             </label>
           ) : null}
+          {schema.loan ? (
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              {schema.loan.label ?? 'Loan ID'}
+              <Input
+                className="w-36"
+                placeholder="LN-000001"
+                value={filters.loanCode ?? ''}
+                onChange={(e) => onChange({ ...filters, loanCode: e.target.value || null })}
+              />
+            </label>
+          ) : null}
           <Button type="submit" disabled={running}>
             <Play aria-hidden="true" />
             Run
@@ -477,7 +489,7 @@ export function ReportPage({
         </p>
       ) : result.isError ? (
         <p role="alert" className="text-sm text-destructive">
-          {REPORT_LOAD_FAILED}
+          {result.error instanceof ReportUserError ? result.error.message : REPORT_LOAD_FAILED}
         </p>
       ) : (
         <section aria-label="Report results" className="flex flex-col gap-4">

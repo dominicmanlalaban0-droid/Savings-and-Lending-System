@@ -60,6 +60,8 @@ export type ReportFilterSchema = {
   status?: { label?: string; options: readonly StatusOption[] }
   /** One boolean option (e.g. "Per-member breakdown"). */
   toggle?: { label: string }
+  /** Optional single-loan filter by loan ID (e.g. "LN-000001"); empty = all loans. */
+  loan?: { label?: string }
 }
 
 export const memberRequired = (schema: ReportFilterSchema) =>
@@ -136,6 +138,8 @@ export type ReportFilters = {
   yearFrom?: number | null
   yearTo?: number | null
   toggle?: boolean
+  /** Loan ID filter as typed (trimmed / upper-cased by `normalizeLoanCode`); null = all. */
+  loanCode?: string | null
 }
 
 export const EMPTY_FILTERS: ReportFilters = {
@@ -156,8 +160,19 @@ export function initialFilters(schema: ReportFilterSchema, now: Date = new Date(
     ...(schema.year ? { year } : {}),
     ...(schema.yearRange ? { yearFrom: year, yearTo: year } : {}),
     ...(schema.toggle ? { toggle: false } : {}),
+    ...(schema.loan ? { loanCode: null } : {}),
   }
 }
+
+const LOAN_CODE = /^LN-\d{6}$/
+
+/** "ln-000001 " → "LN-000001"; empty → null. */
+export function normalizeLoanCode(input: string | null | undefined): string | null {
+  const code = (input ?? '').trim().toUpperCase()
+  return code === '' ? null : code
+}
+
+export const LOAN_CODE_INVALID = 'Enter a loan ID like LN-000001 (or leave it empty for all loans).'
 
 const isYear = (y: number | null | undefined): y is number =>
   typeof y === 'number' && Number.isInteger(y) && y >= 2000 && y <= 9999
@@ -209,6 +224,11 @@ export function withPreset(
   return { ...filters, preset, ...presetRange(preset, todayInManila(now)) }
 }
 
+/** A fetch error whose message is safe and useful to show as-is (e.g. an invalid as-of date). */
+export class ReportUserError extends Error {
+  override name = 'ReportUserError'
+}
+
 export const MEMBER_REQUIRED = 'Choose a member for this report.'
 
 export function validateFilters(
@@ -225,6 +245,10 @@ export function validateFilters(
       return 'The start year must be on or before the end year.'
   }
   if (memberRequired(schema) && !filters.memberId) return MEMBER_REQUIRED
+  if (schema.loan) {
+    const code = normalizeLoanCode(filters.loanCode)
+    if (code !== null && !LOAN_CODE.test(code)) return LOAN_CODE_INVALID
+  }
   return null
 }
 
@@ -280,6 +304,11 @@ export function filterSummary<Row>(def: ReportDefinition<Row>, filters: ReportFi
     lines.push(`${label}: ${chosen.length === 0 ? 'All' : chosen.map((o) => o.label).join(', ')}`)
   }
   if (schema.toggle) lines.push(`${schema.toggle.label}: ${filters.toggle ? 'Yes' : 'No'}`)
+  if (schema.loan) {
+    lines.push(
+      `${schema.loan.label ?? 'Loan ID'}: ${normalizeLoanCode(filters.loanCode) ?? 'All loans'}`,
+    )
+  }
   if (def.notice) lines.push(`Note: ${def.notice}`)
   return lines
 }

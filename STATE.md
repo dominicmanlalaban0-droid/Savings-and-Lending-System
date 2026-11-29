@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-29T11:56:09Z (build-loop: S33b done)
+Last run: 2026-11-29T12:18:12Z (build-loop: S34 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -18,11 +18,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S34 · attempt 2/3 · attempt 1: verifier FAIL (eslint-disable)
+- S35 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S34 · Report framework
+- S35 · Membership & savings reports
 
 ## Blocked
 
@@ -71,6 +71,7 @@ _none_
 - S33 · Profit-share posting & views · `6bbfe4d` · verified 2026-11-29 · pr/S33.md
 - S33a · Transaction date policy (D26) · `1f7affe` · verified 2026-11-29 · pr/S33a.md
 - S33b · Contribution schedules & advance payments · `4913ec5` · verified 2026-11-29 · pr/S33b.md
+- S34 · Report framework · `f3dcfcf` · verified 2026-11-29 · pr/S34.md
 
 
 ## Escalated (human required)

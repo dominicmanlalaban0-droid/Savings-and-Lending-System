@@ -1,13 +1,6 @@
 {
-  "goal": "S34: Report framework",
+  "goal": "S35: Membership & savings reports",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": [
-    {
-      "iteration": 1,
-      "action": "build+verify",
-      "outcome": "failure",
-      "error": "loop-verifier FAIL: eslint-disable added in reports/framework.ts"
-    }
-  ]
+  "attempts": []
 }

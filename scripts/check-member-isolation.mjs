@@ -39,6 +39,8 @@
 // only the caller's own credits; post / summary / reverse / supersede RPCs refuse members and
 // anon; anon reads no credits; the admin reads the credits table. D25: withdrawal_allocations are
 // own-rows-only and not writable; anon reads none.
+// S33a: set_config / manila_today_for are not callable over REST; manila_today() is the real
+// Manila date for API sessions (the test-only override needs session_user = postgres).
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -983,6 +985,29 @@ async function main() {
     !adminLatest.error && adminLatest.data.some((r) => r.recon_code !== null),
     adminLatest.error?.message ?? JSON.stringify(adminLatest.data),
   )
+  // S33a · D26 test-only clock: the API can neither set app.manila_today_override (no
+  // set_config RPC) nor reach the gate function; manila_today() is the real Manila date.
+  const setCfg = await admin.client.rpc('set_config', {
+    setting_name: 'app.manila_today_override',
+    new_value: '2031-01-01',
+    is_local: false,
+  })
+  check('admin: set_config is not callable through the API', Boolean(setCfg.error), 'called')
+  const gate = await admin.client.rpc('manila_today_for', { p_session_user: 'postgres' })
+  check('admin: manila_today_for is not callable through the API', Boolean(gate.error), 'called')
+  const manilaToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
+  const apiToday = await admin.client.rpc('manila_today')
+  check(
+    'admin: manila_today() over the API is the real Manila date (override never applies)',
+    !apiToday.error && apiToday.data === manilaToday,
+    apiToday.error?.message ?? `${apiToday.data} vs ${manilaToday}`,
+  )
+
   await admin.client.auth.signOut()
 
   console.log('# anon')

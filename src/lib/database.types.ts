@@ -1818,6 +1818,9 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_future_manila":
+{ Args: { "p_at"?: string,"p_date": string }; Returns: boolean
+                           },
 "is_self_loan":
 { Args: { "p_loan_id": string }; Returns: boolean
                            },
@@ -1864,6 +1867,12 @@ isOneToOne: false
                            },
 "manila_date":
 { Args: { "p_at": string }; Returns: string
+                           },
+"manila_today":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"manila_today_for":
+{ Args: { "p_session_user": unknown }; Returns: string
                            },
 "member_component_floor":
 { Args: { "p_date": string,"p_member_id": string }; Returns: Record<string, unknown>

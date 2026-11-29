@@ -2,12 +2,14 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_GRACE_DAYS,
+  FUTURE_TRANSACTION_MESSAGE,
   addDays,
   addMonths,
   daysBetween,
   daysInMonth,
   formatISODate,
   isAfterGrace,
+  isFutureManila,
   parseISODate,
   todayInManila,
 } from './dates'
@@ -154,5 +156,51 @@ describe('isAfterGrace (D4)', () => {
     expect(isAfterGrace('2025-01-10', '2025-01-10', 0)).toBe(false)
     expect(() => isAfterGrace('2025-01-10', '2025-01-11', -1)).toThrow(RangeError)
     expect(() => isAfterGrace('2025-01-10', '2025-01-11', 1.5)).toThrow(RangeError)
+  })
+})
+
+describe('isFutureManila (D26)', () => {
+  const beforeFlip = new Date('2026-03-10T15:59:59Z') // 23:59:59 on 2026-03-10 in Manila
+  const afterFlip = new Date('2026-03-10T16:00:00Z') // 00:00:00 on 2026-03-11 in Manila
+
+  it('is true only for dates after today in Manila', () => {
+    expect(isFutureManila('2026-03-11', beforeFlip)).toBe(true)
+    expect(isFutureManila('2026-03-10', beforeFlip)).toBe(false)
+    expect(isFutureManila('2025-03-10', beforeFlip)).toBe(false)
+  })
+
+  it('flips at 16:00 UTC (Manila midnight)', () => {
+    expect(isFutureManila('2026-03-11', afterFlip)).toBe(false)
+    expect(isFutureManila('2026-03-12', afterFlip)).toBe(true)
+    expect(isFutureManila('2026-01-01', new Date('2025-12-31T15:59:59Z'))).toBe(true)
+    expect(isFutureManila('2026-01-01', new Date('2025-12-31T16:00:00Z'))).toBe(false)
+  })
+
+  it('returns false for values that are not valid ISO dates (format rules report those)', () => {
+    expect(isFutureManila('', beforeFlip)).toBe(false)
+    expect(isFutureManila('2999-02-30', beforeFlip)).toBe(false)
+    expect(isFutureManila('tomorrow', beforeFlip)).toBe(false)
+  })
+
+  it('agrees with todayInManila for any instant', () => {
+    fc.assert(
+      fc.property(
+        fc.date({
+          min: new Date('2000-01-01T00:00:00Z'),
+          max: new Date('2099-12-31T00:00:00Z'),
+          noInvalidDate: true,
+        }),
+        fc.integer({ min: -400, max: 400 }),
+        (now, offset) => {
+          const day = addDays(todayInManila(now), offset)
+          expect(isFutureManila(day, now)).toBe(offset > 0)
+        },
+      ),
+      { numRuns: 500 },
+    )
+  })
+
+  it('exposes the D26 validation message', () => {
+    expect(FUTURE_TRANSACTION_MESSAGE).toBe('Actual transactions cannot be dated in the future')
   })
 })

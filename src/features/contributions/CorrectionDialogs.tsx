@@ -9,6 +9,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ConfirmDialog, FormModal } from '@/components/ui/dialogs'
 import { Input } from '@/components/ui/input'
+import { todayInManila } from '@/lib/dates'
 import { formatPHP, toPesosString } from '@/lib/money'
 import { useContributionFormOptions } from './hooks'
 import {
@@ -190,6 +191,7 @@ export function AdjustContributionModal({
           <Input
             id="adj-date"
             type="date"
+            max={todayInManila()}
             {...invalidProps('adj-date', errors.txn_date)}
             {...register('txn_date')}
           />

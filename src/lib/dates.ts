@@ -133,3 +133,20 @@ export function isAfterGrace(
   if (graceDays < 0) throw new RangeError('graceDays must not be negative')
   return daysBetween(dueDate, today) > graceDays
 }
+
+/** D26: the validation message for an actual transaction dated after today (Asia/Manila). */
+export const FUTURE_TRANSACTION_MESSAGE = 'Actual transactions cannot be dated in the future'
+
+/**
+ * D26: true when `iso` is after today's calendar date in Asia/Manila (`now` injectable for
+ * tests). The Manila day flips at 16:00 UTC. Returns false for a value that is not a valid
+ * `YYYY-MM-DD` date (format errors are reported by the field's own rule).
+ */
+export function isFutureManila(iso: ISODate, now: Date = new Date()): boolean {
+  try {
+    parseISODate(iso)
+  } catch {
+    return false
+  }
+  return daysBetween(todayInManila(now), iso) > 0
+}

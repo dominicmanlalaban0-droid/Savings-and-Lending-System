@@ -8,6 +8,8 @@
 -- posting function public.loan_post_repayment() (it takes "today" as a parameter, so the 2028
 -- dates of F2 work); F2's release is staged as the owner exactly like S22/S23's tests.
 begin;
+-- S33a (D26): test-only clock so the owner-staged 2028 golden fixture F2 is not "future".
+set local app.manila_today_override = '2030-12-31';
 
 select plan(59);
 

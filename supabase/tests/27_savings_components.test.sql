@@ -11,8 +11,13 @@
 --   V 2,000  X 50,000 (₱500)  Z 50,000  W 25,000.
 -- PP-2021 (approved, never posted): D = 254 → V 4  X 100  Z 100  W 50.
 begin;
+-- S33a (D26): withdrawals here are dated a few days after the credits' posting day (real Manila
+-- today); a test-only clock 10 days ahead keeps them "actual" (not future). Cleared below for
+-- the auditor's probe.
+select set_config('app.manila_today_override',
+                  ((now() at time zone 'Asia/Manila')::date + 10)::text, true);
 
-select plan(55);
+select plan(56);
 
 select has_table('public', 'withdrawal_allocations', 'withdrawal_allocations exists');
 select ok((select relrowsecurity from pg_class where oid = 'public.withdrawal_allocations'::regclass),
@@ -324,8 +329,14 @@ select ok(public.member_credit_balance_as_of(pg_temp.m('x'), '2021-12-31') = 0
   'X balances as of 2021-12-31: credit 0, eligible 950,000');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"54111111-1111-4111-8111-111111111111","role":"authenticated"}';
--- W: a future-dated withdrawal relies on W's credit; reversing the credit now would invalidate it.
-insert into _ids values ('w_fut', pg_temp.c('w', pg_temp.td(5), 10000, 'withdrawal'));
+-- S33a (D26): the auditor's probe — a withdrawal dated after the real Manila today — is now
+-- refused outright (real clock restored).
+select set_config('app.manila_today_override', '', true);
+select throws_like($$select pg_temp.c('w', pg_temp.td(5), 10000, 'withdrawal')$$,
+  'future-dated actual transactions are not allowed%',
+  'D26: a future-dated withdrawal is refused (the S33 auditor''s probe is impossible)');
+-- W: a withdrawal dated today relies on W's credit; reversing the credit now would invalidate it.
+insert into _ids values ('w_fut', pg_temp.c('w', pg_temp.td(0), 10000, 'withdrawal'));
 select is(pg_temp.alloc(pg_temp.p('w_fut')),
   row(10000::bigint, 0::bigint, 0::bigint, 15000::numeric, 500000::numeric, 515000::numeric)::text,
   'W''s later withdrawal is taken from the credit (15,000 credit left)');

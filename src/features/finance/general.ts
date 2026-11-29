@@ -12,6 +12,7 @@
  */
 import { z } from 'zod'
 import type { Database } from '@/lib/database.types'
+import { FUTURE_TRANSACTION_MESSAGE, isFutureManila } from '@/lib/dates'
 import { formatPHP, fromPesos, negate, type Centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 import {
@@ -300,7 +301,10 @@ export const newTransactionSchema = z
         const c = parsePesos(v)
         return c === null || c <= MAX_TRANSACTION_CENTAVOS
       }, 'The amount is too large.'),
-    txn_date: z.string().regex(ISO_DATE, 'Enter the transaction date.'),
+    txn_date: z
+      .string()
+      .regex(ISO_DATE, 'Enter the transaction date.')
+      .refine((v) => !isFutureManila(v), FUTURE_TRANSACTION_MESSAGE),
     account_id: z.string().min(1, 'Choose a fund location.'),
     reference_no: z.string().trim().max(REFERENCE_MAX, `Use at most ${REFERENCE_MAX} characters.`),
     description: z

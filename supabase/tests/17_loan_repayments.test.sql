@@ -8,6 +8,8 @@
 -- posting function public.loan_post_repayment(), which takes "today" as a parameter (the API
 -- entry points pass today in Asia/Manila); F2's release is staged as the owner like S22's tests.
 begin;
+-- S33a (D26): test-only clock so the owner-staged 2028 golden fixture F2 is not "future".
+set local app.manila_today_override = '2030-12-31';
 
 select plan(135);
 

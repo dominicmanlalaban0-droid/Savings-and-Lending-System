@@ -11,6 +11,7 @@
 import { z } from 'zod'
 import { MAX_TRANSACTION_CENTAVOS, parseCentavos } from '@/features/finance/ledger'
 import type { Database } from '@/lib/database.types'
+import { FUTURE_TRANSACTION_MESSAGE, isFutureManila } from '@/lib/dates'
 import type { Centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 import { RECEIPT_BUCKET, type PaymentMethod, type SubmissionStatus } from './payments'
@@ -129,7 +130,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export const verifySchema = z.object({
   account_id: z.string().min(1, 'Choose the fund location that received the payment.'),
-  txn_date: z.string().regex(ISO_DATE, 'Enter the transaction date.'),
+  txn_date: z
+    .string()
+    .regex(ISO_DATE, 'Enter the transaction date.')
+    .refine((v) => !isFutureManila(v), FUTURE_TRANSACTION_MESSAGE),
   remarks: z
     .string()
     .trim()

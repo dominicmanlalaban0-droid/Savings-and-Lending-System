@@ -12,6 +12,7 @@
  */
 import { z } from 'zod'
 import type { Database } from '@/lib/database.types'
+import { FUTURE_TRANSACTION_MESSAGE, isFutureManila } from '@/lib/dates'
 import { fromPesos, type Centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 import { DESCRIPTION_MAX, parsePesos, REFERENCE_MAX } from './general'
@@ -131,7 +132,10 @@ export const transferSchema = z
         const c = parsePesos(v)
         return c === null || c <= MAX_TRANSACTION_CENTAVOS
       }, 'The amount is too large.'),
-    transfer_date: z.string().regex(ISO_DATE, 'Enter the transfer date.'),
+    transfer_date: z
+      .string()
+      .regex(ISO_DATE, 'Enter the transfer date.')
+      .refine((v) => !isFutureManila(v), FUTURE_TRANSACTION_MESSAGE),
     reference_no: z.string().trim().max(REFERENCE_MAX, `Use at most ${REFERENCE_MAX} characters.`),
     description: z
       .string()

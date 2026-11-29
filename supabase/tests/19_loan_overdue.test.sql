@@ -14,6 +14,8 @@
 --   e  (term 3, member Y) — interest paid on the last grace day → not overdue;
 --   f2 (term 5) — golden fixture F2's path (released 2028-01-31, staged like S23/S24).
 begin;
+-- S33a (D26): test-only clock so the owner-staged 2028 golden fixture F2 is not "future".
+set local app.manila_today_override = '2030-12-31';
 
 select plan(92);
 

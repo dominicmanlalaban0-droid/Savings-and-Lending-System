@@ -9,6 +9,7 @@
 import { z } from 'zod'
 import { parseCentavos, MAX_TRANSACTION_CENTAVOS } from '@/features/finance/ledger'
 import type { Database } from '@/lib/database.types'
+import { FUTURE_TRANSACTION_MESSAGE, isFutureManila } from '@/lib/dates'
 import { fromPesos, negate, type Centavos } from '@/lib/money'
 import type { TypedSupabaseClient } from '@/lib/supabase'
 
@@ -248,7 +249,10 @@ export function parsePesos(input: string): Centavos | null {
 
 export const recordContributionSchema = z.object({
   member_id: z.string().min(1, 'Choose a member.'),
-  txn_date: z.string().regex(ISO_DATE, 'Enter the transaction date.'),
+  txn_date: z
+    .string()
+    .regex(ISO_DATE, 'Enter the transaction date.')
+    .refine((v) => !isFutureManila(v), FUTURE_TRANSACTION_MESSAGE),
   amount: z
     .string()
     .trim()
@@ -308,7 +312,10 @@ export type ReverseContributionValues = z.infer<typeof reverseContributionSchema
 export const adjustContributionSchema = z.object({
   amount: recordContributionSchema.shape.amount,
   account_id: z.string().min(1, 'Choose a fund location.'),
-  txn_date: z.string().regex(ISO_DATE, 'Enter the transaction date.'),
+  txn_date: z
+    .string()
+    .regex(ISO_DATE, 'Enter the transaction date.')
+    .refine((v) => !isFutureManila(v), FUTURE_TRANSACTION_MESSAGE),
   reason: reasonField,
 })
 export type AdjustContributionValues = z.infer<typeof adjustContributionSchema>

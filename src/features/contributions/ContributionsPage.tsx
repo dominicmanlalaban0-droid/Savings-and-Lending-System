@@ -185,6 +185,7 @@ function RecordContributionModal({
           <Input
             id="rc-date"
             type="date"
+            max={todayInManila()}
             {...invalidProps('rc-date', errors.txn_date)}
             {...register('txn_date')}
           />

@@ -8,6 +8,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table'
 import { ConfirmDialog, FormModal } from '@/components/ui/dialogs'
 import { Input } from '@/components/ui/input'
 import { StatusBadge, statusLabel } from '@/components/ui/status-badge'
+import { todayInManila } from '@/lib/dates'
 import { formatPHP } from '@/lib/money'
 import {
   useFundLocations,
@@ -223,6 +224,7 @@ function VerifyModal({
             <Input
               id="vq-date"
               type="date"
+              max={todayInManila()}
               {...invalidProps('vq-date', errors.txn_date)}
               {...register('txn_date')}
             />

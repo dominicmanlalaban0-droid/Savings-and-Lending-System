@@ -9,6 +9,8 @@ loop-pause-all: false
 
 ## High Priority (loop is acting or waiting on human)
 
+- **New session? Read `docs/HANDOFF.md` first** (context continuity: stack, env quirks, status, schema, open items, procedure).
+
 - **S32-FIX done** — profit-share RPCs fixed via API; `npm run test:api-flows` added to the standard chain.
 
 - **Profit-sharing split:** BACKLOG S32 = calculation + preliminary report + final approval; S33 = posting Profit-Sharing Credits (D23) (manual posting only, D24) + savings integration + optional payout + admin/member profit-share views (absorbs BACKLOG S33).
@@ -20,11 +22,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S37a · attempt 1/3 · checkers: pending
+- S37a · In-app notifications core & event alerts · GOAL.md committed (c6ad6f0) · builder worktree from previous session NOT committed — restart from GOAL.md in a new session
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S37a · In-app notifications & admin alerts (awaiting event confirmation)
+- S37a (in flight) → then S37b, S37c, S37d, S38, S39, S40; S41 human-only
 
 ## Blocked
 

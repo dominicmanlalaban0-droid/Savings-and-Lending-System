@@ -33,6 +33,8 @@ import { ProfitPeriodPage } from '@/features/profit-sharing/ProfitPeriodPage'
 import { ProfitPeriodsPage } from '@/features/profit-sharing/ProfitPeriodsPage'
 import { ProfitShareSummaryPage } from '@/features/profit-sharing/PostingViews'
 import { LatePostingsPanel } from '@/features/profit-sharing/LatePostingsPanel'
+import { ReportRoutePage } from '@/features/reports/ReportPage'
+import { ReportsIndexPage } from '@/features/reports/ReportsIndexPage'
 import { ContributionScheduleSettings } from '@/features/settings/ContributionScheduleSettings'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
@@ -112,6 +114,8 @@ export function AppRoutes() {
             <Route path="profit-sharing" element={<ProfitPeriodsPage />} />
             <Route path="profit-sharing/:id" element={<ProfitPeriodPage />} />
             <Route path="profit-sharing/:id/distribution" element={<ProfitShareSummaryPage />} />
+            <Route path="reports" element={<ReportsIndexPage />} />
+            <Route path="reports/:reportId" element={<ReportRoutePage />} />
             <Route
               path="settings"
               element={

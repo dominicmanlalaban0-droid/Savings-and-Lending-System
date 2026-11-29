@@ -110,3 +110,63 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+/* S34 · Report printing (spec M8). Screen hides the print-only full table; print hides the app
+   chrome (sidebar, top bar), filters and buttons, and shows the report header + all rows. */
+.report-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  body:has([data-report-page]) aside,
+  body:has([data-report-page]) header,
+  [data-report-page] [data-print='hide'] {
+    display: none !important;
+  }
+  body:has([data-report-page]) .md\:pl-64 {
+    padding-left: 0 !important;
+  }
+  body:has([data-report-page]) main {
+    max-width: none;
+    padding: 0;
+  }
+  body:has([data-report-page]) {
+    background: #fff;
+    color: #000;
+  }
+  .report-header {
+    display: flex !important;
+    margin-bottom: 8px;
+  }
+  .report-print-only {
+    display: block;
+  }
+  .report-print-group + .report-print-group {
+    break-before: page;
+  }
+  .report-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+  .report-print-table th,
+  .report-print-table td {
+    border: 1px solid #999;
+    padding: 2px 4px;
+  }
+  /* Repeat the column headers on every printed page. */
+  .report-print-table thead {
+    display: table-header-group;
+  }
+  .report-print-table tfoot {
+    display: table-row-group;
+    font-weight: 600;
+  }
+  .report-print-table tr {
+    break-inside: avoid;
+  }
+}

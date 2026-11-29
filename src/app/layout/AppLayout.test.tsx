@@ -150,6 +150,24 @@ describe('AppLayout', () => {
     )
   })
 
+  it('/admin/reports lists reports and opens the Member Directory under Reports (S34)', () => {
+    renderAt('/admin/reports', 'admin')
+    expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Member Directory' }))
+    expect(screen.getByTestId('path')).toHaveTextContent('/admin/reports/member-directory')
+    expect(screen.getByRole('heading', { level: 1, name: 'Member Directory' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run' })).toBeInTheDocument()
+    expect(within(sidebar()).getByRole('link', { name: 'Reports' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('an unknown report id shows "Report not found"', () => {
+    renderAt('/admin/reports/nope', 'admin')
+    expect(screen.getByRole('heading', { level: 1, name: 'Report not found' })).toBeInTheDocument()
+  })
+
   it('unknown paths inside an area keep the shell and show not found', () => {
     renderAt('/admin/nope', 'admin')
     expect(sidebar()).toBeInTheDocument()

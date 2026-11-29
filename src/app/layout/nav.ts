@@ -38,7 +38,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: 'Loan Payments', to: '/admin/loan-payments', icon: BadgeCheck, implemented: true },
   { label: 'Finance', to: '/admin/finance', icon: ArrowLeftRight, implemented: true },
   { label: 'Profit Sharing', to: '/admin/profit-sharing', icon: Wallet, implemented: true },
-  { label: 'Reports', to: '/admin/reports', icon: BarChart3 },
+  { label: 'Reports', to: '/admin/reports', icon: BarChart3, implemented: true },
   { label: 'Audit Log', to: '/admin/audit-log', icon: ScrollText },
   { label: 'Settings', to: '/admin/settings', icon: Settings, implemented: true },
 ]

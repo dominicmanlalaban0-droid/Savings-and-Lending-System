@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-29T05:28:51Z (build-loop: S32 done)
+Last run: 2026-11-29T06:37:28Z (build-loop: S33 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -18,11 +18,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S33 · attempt 3/3 · attempt 2: auditor REJECT (backdated withdrawal used future credits) · attempt 1: verifier APPROVE, auditor ESCALATE (withdrawals vs credits) → owner D25 (credits withdrawn first)
+- S33a · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S33 · Profit-share posting & views (D23/D24)
+- S33a · Transaction date policy enforcement (D26)
 
 ## Blocked
 
@@ -68,6 +68,7 @@ _none_
 - S30 · Dashboard KPIs & charts · `82ca4a5` · verified 2026-11-29 · pr/S30.md
 - S31 · Financial periods & profit determination · `099df5d` · verified 2026-11-29 · pr/S31.md
 - S32 · Profit-sharing calculation & approval · `248c51a` · verified 2026-11-29 · pr/S32.md
+- S33 · Profit-share posting & views · `6bbfe4d` · verified 2026-11-29 · pr/S33.md
 
 
 ## Escalated (human required)

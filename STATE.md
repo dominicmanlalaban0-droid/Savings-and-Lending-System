@@ -18,7 +18,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S32 · attempt 1/3 · checkers: pending
+- S32 · attempt 2/3 · attempt 1: auditor REJECT (stale run approvable); verifier APPROVE
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

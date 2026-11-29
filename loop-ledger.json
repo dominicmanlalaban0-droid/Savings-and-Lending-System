@@ -2,5 +2,12 @@
   "goal": "S32: Profit-sharing calculation & approval",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "failure",
+      "error": "finance-auditor REJECT: stale preliminary run approvable after books change (no recompute at approval)"
+    }
+  ]
 }

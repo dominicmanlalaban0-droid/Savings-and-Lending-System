@@ -237,6 +237,14 @@
 ### S36 · Loan reports · deps: S34, S26 · tags: ui, money
 ### S37 · Financial & profit-sharing reports (incl. annual financial report) · deps: S34, S30, S33 · tags: money
 
+### S37a · In-app notifications & admin alerts (D28) — added by owner 2026-11-29
+- deps: S37 · tags: security, migration, ui
+- AC: notifications table (recipient, type, title, body, link, read_at, created_at; RLS own-only; immutable except read flag; audited); notification bell + inbox (unread count, mark read/all read) for admin and members; admin alerts raised by DB events (new membership application, payment confirmation submitted, loan application submitted, repayment confirmation submitted, late-posted transaction flagged, overdue loan/contribution); member notifications (payment verified/rejected, loan approved/rejected/released, repayment verified, profit share posted). Event list confirmed with owner at scoping.
+
+### S37b · Automatic reminders (D28) — added by owner 2026-11-29
+- deps: S37a, S33b · tags: migration, ui
+- AC: daily pg_cron job (Manila) creates idempotent reminder notifications: upcoming contribution due dates and loan reminder dates (lead days configurable in settings), entering/leaving grace, overdue contributions and loans; admin digest of overdue items; settings to enable/disable each reminder type; no duplicates on re-run; pgTAP + component tests.
+
 ## Phase 7 — Hardening & release
 
 ### S38 · Security test sweep

@@ -1,6 +1,1 @@
-{
-  "goal": "S33b: Contribution schedules & advance payments",
-  "pattern": "pr-babysitter",
-  "level": "L2",
-  "attempts": []
-}
+{ "goal": "S34: Report framework", "pattern": "pr-babysitter", "level": "L2", "attempts": [] }

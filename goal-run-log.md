@@ -40,3 +40,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-29: S32 Profit-sharing calculation & approval — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`248c51a`)
 - 2026-11-29: S33 Profit-share posting & views — built, loop-verifier APPROVE, finance-auditor ESCALATE, goal-verifier PASS → Done (`6bbfe4d`)
 - 2026-11-29: S33a Transaction date policy (D26) — built, loop-verifier PASS, finance-auditor ESCALATE, goal-verifier PASS → Done (`1f7affe`)
+- 2026-11-29: S33b Contribution schedules & advance payments — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`4913ec5`)

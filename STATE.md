@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-29T11:06:21Z (build-loop: S33a done)
+Last run: 2026-11-29T11:56:09Z (build-loop: S33b done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -18,11 +18,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S33b · attempt 1/3 · checkers: pending
+- S34 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S33b · Contribution schedules & advance payments (D26 §1)
+- S34 · Report framework
 
 ## Blocked
 
@@ -70,10 +70,12 @@ _none_
 - S32 · Profit-sharing calculation & approval · `248c51a` · verified 2026-11-29 · pr/S32.md
 - S33 · Profit-share posting & views · `6bbfe4d` · verified 2026-11-29 · pr/S33.md
 - S33a · Transaction date policy (D26) · `1f7affe` · verified 2026-11-29 · pr/S33a.md
+- S33b · Contribution schedules & advance payments · `4913ec5` · verified 2026-11-29 · pr/S33b.md
 
 
 ## Escalated (human required)
 
+- **S33b (non-blocking question)** · Should contribution schedule items stop being generated (or be excluded from overdue counts) while a member is inactive/suspended? Today they keep accruing as Overdue.
 - **S21 (non-blocking, owner to accept)** · D18 residual: the admin's first link to their personal member record is trusted by the DB. Recommend: set it once at setup and review it in the audit log.
 - **S06 (non-blocking question)** · The first-login forced password change is enforced client-side + by an RPC that cannot prove the password changed. Should the server enforce it (e.g. compare `auth.users` password-change time, or block data access while `must_change_password` is true)? Loop continues; a follow-up slice can be added on your answer.
 

@@ -148,4 +148,38 @@ export function buildWorkbookModel(doc: ReportDocument): WorkbookModel {
   }
 }
 
+/**
+ * The workbook's sheets: one sheet normally; with `sheetPerGroup` (multi-section reports) one
+ * sheet per group, each with the full title block and named after its section (unique, ≤ 31
+ * chars). The totals row (if any) goes on the last sheet only.
+ */
+export function buildWorkbookSheets(doc: ReportDocument): WorkbookModel[] {
+  if (!doc.sheetPerGroup || doc.groups.length === 0) return [buildWorkbookModel(doc)]
+  const used = new Set<string>()
+  return doc.groups.map((group, i) => {
+    const last = i === doc.groups.length - 1
+    const model = buildWorkbookModel({
+      ...doc,
+      groups: [{ label: null, rows: group.rows }],
+      totals: last ? doc.totals : null,
+    })
+    const base = sheetName(group.label ?? `Section ${i + 1}`)
+    let name = base
+    for (let n = 2; used.has(name.toLowerCase()); n++) {
+      const suffix = ` (${n})`
+      name = `${base.slice(0, 31 - suffix.length)}${suffix}`
+    }
+    used.add(name.toLowerCase())
+    return {
+      ...model,
+      sheetName: name,
+      headerRows: [
+        ...model.headerRows.slice(0, 2),
+        group.label ?? '',
+        ...model.headerRows.slice(2),
+      ],
+    }
+  })
+}
+
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

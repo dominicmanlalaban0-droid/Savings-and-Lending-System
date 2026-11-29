@@ -751,11 +751,20 @@ export const selfApprovedLoansReport: ReportDefinition<SelfLoanRow> = {
       value: (r) => r.loan.applicationCode,
     },
     { id: 'status', header: 'Status', type: 'text', value: (r) => statusLabel(r.loan.status) },
+    // S37 fix: approved principal and requested amount are separate columns with separate
+    // totals (a rejected loan has no principal; it is never mixed into the principal total).
     {
-      id: 'amount',
-      header: 'Principal / requested',
+      id: 'requested',
+      header: 'Requested amount',
       type: 'money',
-      value: (r) => r.loan.principal ?? r.loan.requestedAmount,
+      value: (r) => r.loan.requestedAmount,
+      total: true,
+    },
+    {
+      id: 'principal',
+      header: 'Approved principal',
+      type: 'money',
+      value: (r) => r.loan.principal,
       total: true,
     },
     { id: 'submitted', header: 'Submitted', type: 'date', value: (r) => r.loan.submittedOn },

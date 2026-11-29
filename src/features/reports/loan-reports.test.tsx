@@ -375,7 +375,12 @@ describe('Self-Approved Loans (D18)', () => {
     expect(columnOf(pdf, 'Reviewed')).toEqual(['Feb 27, 2026', 'Mar 3, 2026'])
     expect(columnOf(pdf, 'Released')).toEqual(['Mar 1, 2026', '—'])
     expect(columnOf(pdf, 'Released by')).toEqual(['Fake Dina Admin (M-000004)', '—'])
-    expect(footOf(pdf, 'Principal / requested (PHP)')).toBe('5,000.00')
+    // S37 fix: requested amounts and approved principal are separate columns and totals.
+    expect(columnOf(pdf, 'Requested amount (PHP)')).toEqual(['2,000.00', '3,000.00'])
+    expect(columnOf(pdf, 'Approved principal (PHP)')).toEqual(['2,000.00', '—'])
+    expect(footOf(pdf, 'Requested amount (PHP)')).toBe('5,000.00')
+    expect(footOf(pdf, 'Approved principal (PHP)')).toBe('2,000.00')
+    expect(pdf.head).not.toContain('Principal / requested (PHP)')
     expect(pdf.headerLines.some((l) => l.startsWith('Note: D18'))).toBe(true)
   })
 })

@@ -8,6 +8,7 @@ import {
   XLSX_MIME,
   buildPdfModel,
   buildWorkbookModel,
+  buildWorkbookSheets,
   exactNumberCell,
   pageLabel,
   sheetName,
@@ -151,6 +152,38 @@ describe('generators (lazy libraries)', () => {
     })()
     expect(moneyCell?.numFmt).toBe(MONEY_FORMAT)
   }, 20000)
+
+  it('a multi-section report (sheetPerGroup) gets one sheet per section (S37)', async () => {
+    const sections = doc({ ...withDate, groupBy: (r) => `Branch ${r.branch}`, sheetPerGroup: true })
+    const models = buildWorkbookSheets(sections)
+    expect(models.map((m) => m.sheetName)).toEqual(['Branch A', 'Branch B'])
+    expect(models[0]?.totals).toBeNull()
+    expect(models[1]?.totals?.[1]).toMatchObject({ kind: 'number', value: 1234568.19 })
+    const { exportExcel } = await import('./excel')
+    const ExcelJS = (await import('exceljs')).default
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(await (await exportExcel(sections)).arrayBuffer())
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Branch A', 'Branch B'])
+    // Without the flag a grouped report stays on one sheet.
+    expect(buildWorkbookSheets(doc({ ...withDate, groupBy: (r) => r.branch }))).toHaveLength(1)
+  }, 20000)
+
+  it('section sheet names are unique and at most 31 characters', () => {
+    const long = 'A very long section name that exceeds the limit'
+    const models = buildWorkbookSheets({
+      ...doc(),
+      sheetPerGroup: true,
+      groups: [
+        { label: long, rows: [] },
+        { label: long, rows: [] },
+      ],
+    })
+    expect(models.map((m) => m.sheetName)).toEqual([
+      'A very long section name that e',
+      'A very long section name th (2)',
+    ])
+    expect(models.every((m) => m.sheetName.length <= 31)).toBe(true)
+  })
 })
 
 describe('code splitting', () => {

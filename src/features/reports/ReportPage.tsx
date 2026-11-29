@@ -27,11 +27,13 @@ import {
   withPreset,
   ReportUserError,
   type AnyReportDefinition,
+  type ChoiceFilter,
   type DatePreset,
   type GetClient,
   type ReportColumn,
   type ReportDocument,
   type ReportFilters,
+  type StatusOption,
 } from './framework'
 import { findReport } from './registry'
 
@@ -134,6 +136,52 @@ function MemberPicker({
           </option>
         ))}
       </select>
+    </label>
+  )
+}
+
+/** Single-choice drop-down; options are static or loaded once with the report's client. */
+function ChoicePicker({
+  reportId,
+  choice,
+  getClient,
+  value,
+  onChange,
+}: {
+  reportId: string
+  choice: ChoiceFilter
+  getClient: GetClient
+  value: StatusOption | null
+  onChange: (option: StatusOption | null) => void
+}) {
+  const loaded = useQuery({
+    queryKey: ['reports', 'choices', reportId, choice.id],
+    queryFn: () => (choice.loadOptions as NonNullable<ChoiceFilter['loadOptions']>)(getClient),
+    enabled: choice.loadOptions !== undefined,
+  })
+  const options = choice.options ?? loaded.data ?? []
+  return (
+    <label className="flex flex-col gap-1 text-sm font-medium">
+      {choice.label}
+      <select
+        className={SELECT_CLASS}
+        value={value?.value ?? ''}
+        onChange={(e) => onChange(options.find((o) => o.value === e.target.value) ?? null)}
+      >
+        <option value="">
+          {choice.required ? `Choose a ${choice.label.toLowerCase()}` : (choice.allLabel ?? 'All')}
+        </option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {loaded.isError ? (
+        <span role="alert" className="text-xs text-destructive">
+          Could not load the options.
+        </span>
+      ) : null}
     </label>
   )
 }
@@ -292,6 +340,18 @@ function FiltersBar({
               />
             </label>
           ) : null}
+          {(schema.choices ?? []).map((choice) => (
+            <ChoicePicker
+              key={choice.id}
+              reportId={definition.id}
+              choice={choice}
+              getClient={getClient}
+              value={filters.choices?.[choice.id] ?? null}
+              onChange={(option) =>
+                onChange({ ...filters, choices: { ...filters.choices, [choice.id]: option } })
+              }
+            />
+          ))}
           <Button type="submit" disabled={running}>
             <Play aria-hidden="true" />
             Run

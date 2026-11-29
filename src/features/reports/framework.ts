@@ -44,6 +44,21 @@ export type ReportColumn<Row> = {
 
 export type StatusOption = { value: string; label: string }
 
+/**
+ * A single-choice drop-down filter (e.g. transaction type, fund location, profit period).
+ * Options are static or loaded with the report's client; no selection means "all" unless
+ * `required`.
+ */
+export type ChoiceFilter = {
+  id: string
+  label: string
+  options?: readonly StatusOption[]
+  loadOptions?: (getClient: GetClient) => Promise<StatusOption[]>
+  required?: boolean
+  /** Label of the empty choice (default "All"). */
+  allLabel?: string
+}
+
 /** Which filters a report offers. */
 export type ReportFilterSchema = {
   /** Date range filter; `label` names the date being filtered (e.g. "Date joined"). */
@@ -62,6 +77,8 @@ export type ReportFilterSchema = {
   toggle?: { label: string }
   /** Optional single-loan filter by loan ID (e.g. "LN-000001"); empty = all loans. */
   loan?: { label?: string }
+  /** Extra single-choice drop-downs (S37). */
+  choices?: readonly ChoiceFilter[]
 }
 
 export const memberRequired = (schema: ReportFilterSchema) =>
@@ -85,6 +102,8 @@ export type ReportDefinition<Row> = {
   groupBy?: (row: Row) => string
   /** Prominent note shown in the header and every export (e.g. "not counted in totals"). */
   notice?: string
+  /** Multi-section report: Excel writes one sheet per group (S37 Annual Financial Report). */
+  sheetPerGroup?: boolean
 }
 
 /** Type-erased definition for registries / pages (rows are opaque `unknown`). */
@@ -140,7 +159,13 @@ export type ReportFilters = {
   toggle?: boolean
   /** Loan ID filter as typed (trimmed / upper-cased by `normalizeLoanCode`); null = all. */
   loanCode?: string | null
+  /** Chosen option per `ChoiceFilter.id` (value + display label); null/absent = all. */
+  choices?: Readonly<Record<string, StatusOption | null>>
 }
+
+/** The chosen value of a choice filter, or null for "all". */
+export const choiceValue = (filters: ReportFilters, id: string): string | null =>
+  filters.choices?.[id]?.value ?? null
 
 export const EMPTY_FILTERS: ReportFilters = {
   preset: 'all',
@@ -161,6 +186,9 @@ export function initialFilters(schema: ReportFilterSchema, now: Date = new Date(
     ...(schema.yearRange ? { yearFrom: year, yearTo: year } : {}),
     ...(schema.toggle ? { toggle: false } : {}),
     ...(schema.loan ? { loanCode: null } : {}),
+    ...(schema.choices
+      ? { choices: Object.fromEntries(schema.choices.map((c) => [c.id, null] as const)) }
+      : {}),
   }
 }
 
@@ -249,6 +277,11 @@ export function validateFilters(
     const code = normalizeLoanCode(filters.loanCode)
     if (code !== null && !LOAN_CODE.test(code)) return LOAN_CODE_INVALID
   }
+  for (const choice of schema.choices ?? []) {
+    if (choice.required && !choiceValue(filters, choice.id)) {
+      return `Choose a ${choice.label.toLowerCase()} for this report.`
+    }
+  }
   return null
 }
 
@@ -307,6 +340,11 @@ export function filterSummary<Row>(def: ReportDefinition<Row>, filters: ReportFi
   if (schema.loan) {
     lines.push(
       `${schema.loan.label ?? 'Loan ID'}: ${normalizeLoanCode(filters.loanCode) ?? 'All loans'}`,
+    )
+  }
+  for (const choice of schema.choices ?? []) {
+    lines.push(
+      `${choice.label}: ${filters.choices?.[choice.id]?.label ?? choice.allLabel ?? 'All'}`,
     )
   }
   if (def.notice) lines.push(`Note: ${def.notice}`)
@@ -446,6 +484,8 @@ export type ReportDocument = {
   columns: { id: string; header: string; type: ReportColumnType }[]
   groups: { label: string | null; rows: ExportCell[][] }[]
   totals: ExportCell[] | null
+  /** Excel: one sheet per group. */
+  sheetPerGroup?: boolean
 }
 
 export function buildReportDocument<Row>(
@@ -476,6 +516,7 @@ export function buildReportDocument<Row>(
     columns: def.columns.map((c) => ({ id: c.id, header: c.header, type: c.type })),
     groups,
     totals: totalsCells(def, rows),
+    ...(def.sheetPerGroup ? { sheetPerGroup: true } : {}),
   }
 }
 

@@ -1,3 +1,11 @@
+import { annualFinancialReport } from './annual-report'
+import {
+  cashPositionReport,
+  collectionSummaryReport,
+  financialTransactionsReport,
+  fundLocationSummaryReport,
+  incomeExpensesReport,
+} from './finance-reports'
 import { defineReport, type AnyReportDefinition } from './framework'
 import {
   activeLoansReport,
@@ -12,6 +20,11 @@ import {
 } from './loan-reports'
 import { memberDirectoryReport } from './member-directory'
 import {
+  annualProfitSummaryReport,
+  memberProfitDistributionReport,
+  reserveAllocationReport,
+} from './profit-reports'
+import {
   activeMembersReport,
   inactiveMembersReport,
   membershipApplicationsReport,
@@ -25,7 +38,7 @@ import {
   totalContributionsReport,
 } from './savings-reports'
 
-/** Report groups shown on /admin/reports (spec M8). S36–S37 append their reports here. */
+/** Report groups shown on /admin/reports (spec M8). */
 export const REPORT_GROUPS: readonly { label: string; reports: readonly AnyReportDefinition[] }[] =
   [
     {
@@ -60,6 +73,25 @@ export const REPORT_GROUPS: readonly { label: string; reports: readonly AnyRepor
         defineReport(outstandingInterestReport),
         defineReport(repaymentHistoryReport),
         defineReport(selfApprovedLoansReport),
+      ],
+    },
+    {
+      label: 'Financial',
+      reports: [
+        defineReport(cashPositionReport),
+        defineReport(fundLocationSummaryReport),
+        defineReport(financialTransactionsReport),
+        defineReport(incomeExpensesReport),
+        defineReport(collectionSummaryReport),
+      ],
+    },
+    {
+      label: 'Profit Sharing',
+      reports: [
+        defineReport(annualProfitSummaryReport),
+        defineReport(memberProfitDistributionReport),
+        defineReport(reserveAllocationReport),
+        defineReport(annualFinancialReport),
       ],
     },
   ]

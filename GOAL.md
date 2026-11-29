@@ -1,42 +1,41 @@
-# Goal: S32 · Profit-sharing calculation, preliminary report & approval
+# Goal: S33 · Profit-share posting (D23/D24) & profit-share views
 
 **Status:** IN_PROGRESS
-**Slice:** S32
+**Slice:** S33
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-29
 
 ## Objective
-For a period whose distributable profit is approved (S31), evaluate member eligibility per the period's rules, compute each member's eligible contribution per the configured basis, weights, and exact shares (largest-remainder, D7/D20) so Σ shares = distributable profit to the centavo, produce the preliminary profit-sharing report with every owner-required column, let the admin review/adjust eligibility with reasons, and approve the final distribution — immutable afterwards. Posting is S33.
+Post an approved profit-sharing batch only after the admin explicitly clicks "Post Distribution" and confirms (D24), creating one Profit-Sharing Credit per eligible member in their savings (D23), atomically and idempotently; integrate credits into savings balances/statements/reports with separate totals; allow later payout via normal withdrawals; and provide the admin summary and member "my profit share" views.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_profit_calculation.sql` (no edits to earlier migrations):
-  - `eligible_contribution(p_member, p_period) → numeric` per basis (D20): `savings_balance_at_cutoff` (default) = verified regular contributions − withdrawals (net of reversals/adjustments) with txn_date ≤ cutoff, **excluding Profit-Sharing Credits** (D23; none exist yet, but code the exclusion against the S33 kind/table name to be introduced — define the kind/enum value now if needed); `contributions_in_period` = verified regular contributions (net of reversals) with period_start ≤ date ≤ cutoff; `average_daily_balance` = Σ over each day d in [period_start, cutoff] of savings balance at end of d ÷ number of days (exact rational, kept as numeric with enough scale; weights use exact values). Late-posted handling: contributions count by their txn_date (balances, not profit) — document; pending never.
-  - `profit_share_runs(id, period_id unique per non-superseded run, run_no, status ('preliminary','approved','superseded'), basis, rules snapshot jsonb, distributable_centavos, total_eligible numeric, calculated_by/at, approved_by/at, self_approved, notes)` and `profit_share_lines(run_id, member_id, eligibility_status ('eligible','ineligible'), ineligibility_reason, eligible_amount numeric, weight numeric (exact ratio stored with high scale) , raw_share numeric (exact), floor_share_centavos bigint, rounding_adjustment_centavos bigint (0/1 per largest remainder), final_share_centavos bigint, admin_override ('include','exclude') null, override_reason)`; immutable once approved; superseded runs kept.
-  - `calculate_profit_shares(p_period)` admin-only: requires period status reserve_approved (or calculated with no approved run); evaluates eligibility (require_active at cutoff using status history from audit or current status — document choice; min_eligible; joined_before), applies admin overrides from the previous preliminary run if re-run, computes shares with largest remainder (ties → lowest member code, deterministic), writes a new preliminary run (previous preliminary → superseded), sets period status `calculated`. Total eligible = 0 → error "no eligible members".
-  - `set_profit_share_override(p_run, p_member, p_action, p_reason)` (preliminary only; reason required) then re-calculate; `approve_profit_share_run(p_run)` → run approved, period status `approved`, D18 self-approval flag if the approving admin's linked member has a line > 0.
-  - Equal distribution must never be used as default (test).
-  - RLS admin-only for runs/lines (member view of own line comes in S33); audited.
-- [ ] pgTAP: for each basis, hand-computed fixture (3–4 members incl. one inactive, one below minimum, one with a reversal and a withdrawal, one late-joined) → exact eligible amounts, weights, shares; Σ final = distributable exactly; rounding adjustments are 0/1 and Σ adjustments = distributable − Σ floors; deterministic tie-break; overrides with reason; re-run supersedes; approve once; immutability incl. owner; period status transitions; member/anon denied; audit rows. Property-style pgTAP or Vitest: random weights → Σ exact.
-- [ ] TS: `src/features/profit-sharing/calc.ts` mirroring the allocation for preview/cross-check (uses `allocate()` from money.ts) + Vitest cross-check against the pgTAP fixture numbers.
-- [ ] UI on the period page: step (4) Calculate → preliminary report DataTable with all owner columns (Member ID, name, eligible amount, total eligible, weight %, net profit, reserve, distributable, calculated share, rounding adjustment, final share, eligibility status/reason), per-member breakdown drawer, include/exclude override with reason, re-calculate, Approve final (ConfirmDialog; self-approval warning). Totals row reconciles. Component tests.
+- [ ] New migration `<ts>_profit_share_posting.sql` (no edits to earlier migrations; override views/functions via create or replace):
+  - Table `profit_share_credits(id uuid pk, credit_code 'PSC-000001', run_id, period_id, member_id, amount_centavos bigint > 0, posted_on date, posted_by, posted_at, unique (run_id, member_id), reverses_credit_id null unique, reason null)`; immutable; RLS member-own / admin-all; audited. Not a ledger cash movement (no `financial_transactions` row — the profit was already earned in the funds; document) **unless** the builder finds the ledger model requires a liability/equity entry — then explain; default: no cash ledger row.
+  - `public.post_profit_share_distribution(p_run_id, p_confirm_code text)` admin-only SECURITY DEFINER (`search_path=''`): requires run `approved` (period status approved), requires `p_confirm_code` = the run's period_code (explicit confirmation), re-checks `profit_share_run_is_current` (books unchanged) and that Σ lines = distributable; in ONE transaction inserts one credit per eligible line with final share > 0, sets run/period status `posted`, posted_by/at; idempotent: a second call returns the existing result without duplicating (unique constraint + status check); any failure rolls back everything. D18 self flag carried to the posting record if the posting admin's linked member receives a credit.
+  - `public.profit_share_posting_summary(p_run_id)` (admin, read-only): financial year/period, total distributable profit, number of eligible members, total distribution amount, reserve allocation, total amount to be credited, already_posted flag — for the confirmation dialog.
+  - Savings integration (D23): `member_contribution_totals` (create or replace, same existing columns plus `total_profit_share_credits_centavos`, `total_adjustments_centavos` if applicable) and `member_savings_centavos()`: current savings = contributions − withdrawals + profit-share credits (net of credit reversals); **eligible contribution bases (S32 functions) keep excluding credits** — add a pgTAP proof; withdrawals (S14/D9 limit) may draw on credits. Monthly/portal history shows credits as their own type.
+  - Corrections: `reverse_profit_share_credit(p_credit_id, p_reason)` admin-only (reason required, D18 flag, audited; D9: cannot push savings below zero) — no edits/deletes ever; posted batch immutable.
+  - Dashboard (S30) Total Savings includes credits (update RPC via create or replace + its test expectation in a NEW test file if S30's file asserts old value — do not edit old tests; if an old test breaks, report).
+- [ ] pgTAP: post requires approved run + correct confirm code; approval alone never posts; posting creates exactly one credit per eligible member with exact final shares, Σ = distributable; second post is a no-op (no duplicates); forced failure mid-post rolls back all; stale books refuse posting; posted batch/credits immutable incl. owner; credit increases savings and appears in totals; eligible bases exclude credits (next-period calculation unaffected); withdrawal can use credit; reversal path; member sees own credits only; anon none; audit rows.
+- [ ] UI: period page step (5) "Post Distribution" button (enabled only when "Approved – Ready to Post") → confirmation dialog showing the D24 summary fields + warning "Posting cannot be casually undone" + type-the-period-code confirm → status "Posted". Admin profit-share summary page (per period: totals, members, credits). Member portal "Profit Share" page: own credits per year with amount, period, weight %, and the breakdown line (D20 transparency); portal savings history shows credits. Component tests.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Posting credits, savings integration, payouts, member view (S33). Reports/export (S37).
+- Reports/export (S37). Scheduled/automatic posting (D24: never).
 
 ## Allowed Paths
-- `supabase/migrations/*_profit_calculation.sql`, `supabase/tests/**` (new file), `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/profit-sharing/**`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_profit_share_posting.sql`, `supabase/tests/**` (new file), `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/profit-sharing/**`, `src/features/portal/**`, `src/features/contributions/**` (savings totals display), `src/features/dashboard/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
 money, migration
 
 ## Context
-- Spec: docs/SPEC.md §4 M7
-- Decisions: D7, D9, D13, D18, **D20, D21, D22, D23**
-- Prior: pr/S14–S18 (contributions/reversals), S31 (periods)
+- Spec: docs/SPEC.md §4 M7, §5 (View annual profit share)
+- Decisions: D9, D13, D18, D20, **D23, D24**
+- Prior: pr/S14–S18, S30, S31, S32
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

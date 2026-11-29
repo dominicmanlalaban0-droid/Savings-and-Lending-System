@@ -2,5 +2,12 @@
   "goal": "S31: Financial periods & profit determination",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "failure",
+      "error": "finance-auditor ESCALATE: back-dated postings change approved periods silently; resolved by D22 period lock"
+    }
+  ]
 }

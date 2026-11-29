@@ -1,40 +1,42 @@
-# Goal: S31 · Financial periods & profit determination (D20/D21)
+# Goal: S32 · Profit-sharing calculation, preliminary report & approval
 
 **Status:** IN_PROGRESS
-**Slice:** S31
+**Slice:** S32
 **Owner:** build-loop (slice-builder → loop-verifier + finance-auditor)
 **Target Date:** 2026-11-29
 
 ## Objective
-Let the admin configure a financial/profit-sharing period, see the computed net profit for it (by booking date, D6/D21: loan interest from allocations + penalty + fee + other income − expenses; transfers excluded), optionally override it with a documented reason, then approve the net profit and the reserve allocation, yielding an approved distributable profit — all audited, with approved stages immutable and corrections only via an explicit authorized adjustment. (Member calculation/approval/posting is S32.)
+For a period whose distributable profit is approved (S31), evaluate member eligibility per the period's rules, compute each member's eligible contribution per the configured basis, weights, and exact shares (largest-remainder, D7/D20) so Σ shares = distributable profit to the centavo, produce the preliminary profit-sharing report with every owner-required column, let the admin review/adjust eligibility with reasons, and approve the final distribution — immutable afterwards. Posting is S33.
 
 ## Acceptance Criteria
-- [ ] New migration `<ts>_profit_periods.sql` (no edits to earlier migrations):
-  - `profit_sharing_periods(id uuid pk, period_code 'PP-2026', name, period_start date, period_end date (> start), cutoff_date date (start ≤ cutoff ≤ end), calculation_date date, status ('draft','profit_approved','reserve_approved','calculated','approved','posted','closed'), computed_net_profit_centavos numeric (snapshot at approval), override_net_profit_centavos numeric null, override_reason text null, approved_net_profit_centavos numeric null, reserve_mode ('fixed','percent'), reserve_value text (centavos or percent string), approved_reserve_centavos numeric null, distributable_profit_centavos numeric null (= approved net − reserve, ≥ 0), basis ('savings_balance_at_cutoff' default, 'contributions_in_period', 'average_daily_balance'), eligibility_rules jsonb (require_active default true, min_eligible_centavos default 1, joined_before date null), approved_by/at per stage, created_by, created_at)`. Periods must not overlap. Defaults: Jan 1–Dec 31 of a given year.
-  - `public.compute_net_profit(p_start date, p_end date) → table(category, amount)` + total: loan interest (Σ `repayment_allocations.interest_paid` with paid_on in period, net of any interest reversals if they exist), receipts by income category (fee, penalty, other_income), disbursements by expense category — approved only, reversals by their own booking date (D21), transfers/deposits/withdrawals/contributions/loan release excluded. Exact numeric.
-  - Admin-only SECURITY DEFINER (`search_path=''`) RPCs: `create_profit_period(...)`, `update_profit_period_draft(...)` (draft only), `approve_net_profit(p_period, p_override_centavos default null, p_reason default null)` (snapshots computed profit; override requires non-whitespace reason; status → profit_approved), `approve_reserve(p_period, p_mode, p_value)` (fixed ≤ net profit; percent 0–100 with half-up rounding per D7; distributable = net − reserve ≥ 0; status → reserve_approved). Stage fields immutable once their stage is approved (trigger, all roles incl. owner); no DELETE/TRUNCATE ever.
-  - `profit_period_adjustments(id, period_id, kind ('reopen','restatement'), reason not null, original_values jsonb, restated_values jsonb, adjustment_centavos numeric, requested_by/at, approved_by/at)` + `request_period_adjustment` / `approve_period_adjustment` (admin; D18 single-admin: approval may be the same admin but is flagged `self_approved`) — the only path to change a non-draft period; preserves original values. (Minimal: restatement of net profit/reserve for periods not yet `approved`; post-approval corrections deferred to S32 adjustment transactions — document.)
-  - RLS admin-only (members will see their own share in S33); audited.
-- [ ] pgTAP: compute_net_profit over a fixture (interest allocations in/out of period, fee/penalty/other receipts, expenses, a reversal booked in a later period affects that later period only, transfers/deposits/contributions excluded, pending/rejected excluded); stage workflow order enforced; override reason required; reserve fixed/percent math and bounds; distributable non-negative; stage immutability incl. owner; overlap rejected; adjustment path preserves originals and is audited; member/anon denied.
-- [ ] UI `/admin/profit-sharing`: periods list + "New period" (defaults to calendar year), period page with stepper: (1) configure dates/basis/eligibility, (2) review computed income/expense/interest breakdown and approve net profit (optional override + reason), (3) reserve (fixed/percent) → distributable. Component tests.
+- [ ] New migration `<ts>_profit_calculation.sql` (no edits to earlier migrations):
+  - `eligible_contribution(p_member, p_period) → numeric` per basis (D20): `savings_balance_at_cutoff` (default) = verified regular contributions − withdrawals (net of reversals/adjustments) with txn_date ≤ cutoff, **excluding Profit-Sharing Credits** (D23; none exist yet, but code the exclusion against the S33 kind/table name to be introduced — define the kind/enum value now if needed); `contributions_in_period` = verified regular contributions (net of reversals) with period_start ≤ date ≤ cutoff; `average_daily_balance` = Σ over each day d in [period_start, cutoff] of savings balance at end of d ÷ number of days (exact rational, kept as numeric with enough scale; weights use exact values). Late-posted handling: contributions count by their txn_date (balances, not profit) — document; pending never.
+  - `profit_share_runs(id, period_id unique per non-superseded run, run_no, status ('preliminary','approved','superseded'), basis, rules snapshot jsonb, distributable_centavos, total_eligible numeric, calculated_by/at, approved_by/at, self_approved, notes)` and `profit_share_lines(run_id, member_id, eligibility_status ('eligible','ineligible'), ineligibility_reason, eligible_amount numeric, weight numeric (exact ratio stored with high scale) , raw_share numeric (exact), floor_share_centavos bigint, rounding_adjustment_centavos bigint (0/1 per largest remainder), final_share_centavos bigint, admin_override ('include','exclude') null, override_reason)`; immutable once approved; superseded runs kept.
+  - `calculate_profit_shares(p_period)` admin-only: requires period status reserve_approved (or calculated with no approved run); evaluates eligibility (require_active at cutoff using status history from audit or current status — document choice; min_eligible; joined_before), applies admin overrides from the previous preliminary run if re-run, computes shares with largest remainder (ties → lowest member code, deterministic), writes a new preliminary run (previous preliminary → superseded), sets period status `calculated`. Total eligible = 0 → error "no eligible members".
+  - `set_profit_share_override(p_run, p_member, p_action, p_reason)` (preliminary only; reason required) then re-calculate; `approve_profit_share_run(p_run)` → run approved, period status `approved`, D18 self-approval flag if the approving admin's linked member has a line > 0.
+  - Equal distribution must never be used as default (test).
+  - RLS admin-only for runs/lines (member view of own line comes in S33); audited.
+- [ ] pgTAP: for each basis, hand-computed fixture (3–4 members incl. one inactive, one below minimum, one with a reversal and a withdrawal, one late-joined) → exact eligible amounts, weights, shares; Σ final = distributable exactly; rounding adjustments are 0/1 and Σ adjustments = distributable − Σ floors; deterministic tie-break; overrides with reason; re-run supersedes; approve once; immutability incl. owner; period status transitions; member/anon denied; audit rows. Property-style pgTAP or Vitest: random weights → Σ exact.
+- [ ] TS: `src/features/profit-sharing/calc.ts` mirroring the allocation for preview/cross-check (uses `allocate()` from money.ts) + Vitest cross-check against the pgTAP fixture numbers.
+- [ ] UI on the period page: step (4) Calculate → preliminary report DataTable with all owner columns (Member ID, name, eligible amount, total eligible, weight %, net profit, reserve, distributable, calculated share, rounding adjustment, final share, eligibility status/reason), per-member breakdown drawer, include/exclude override with reason, re-calculate, Approve final (ConfirmDialog; self-approval warning). Totals row reconciles. Component tests.
 - [ ] `database.types.ts` regenerated. `npm run lint && npm run typecheck && npm test && npm run build && npm run test:db && npm run test:isolation` pass. Changed files ≤ 20.
 - [ ] Verified by `loop-verifier` and `finance-auditor`
 - [ ] Verified by `goal-verifier` → `VERIFIER: PASS`
 
 ## Out of Scope
-- Eligibility evaluation, weights, shares, report, final approval and posting (S32); member views (S33).
+- Posting credits, savings integration, payouts, member view (S33). Reports/export (S37).
 
 ## Allowed Paths
-- `supabase/migrations/*_profit_periods.sql`, `supabase/tests/**` (new file), `supabase/seed.sql`, `src/lib/database.types.ts`
-- `src/features/profit-sharing/**`, `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
+- `supabase/migrations/*_profit_calculation.sql`, `supabase/tests/**` (new file), `supabase/seed.sql`, `src/lib/database.types.ts`
+- `src/features/profit-sharing/**`, `src/app/**/*.test.tsx`, `scripts/check-member-isolation.mjs`
 
 ## Tags
 money, migration
 
 ## Context
 - Spec: docs/SPEC.md §4 M7
-- Decisions: D6, D7, D9, D18, **D20, D21**
-- Prior: pr/S23 (interest income in allocations), S27 (income_expense_summary; reversal-period note), S30
+- Decisions: D7, D9, D13, D18, **D20, D21, D22, D23**
+- Prior: pr/S14–S18 (contributions/reversals), S31 (periods)
 
 ---
 *Previous goals are archived in goals/<slice-id>.md*

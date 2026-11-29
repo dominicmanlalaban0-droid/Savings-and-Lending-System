@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-29T00:03:02Z (build-loop: S30 done)
+Last run: 2026-11-29T04:01:55Z (build-loop: S31 done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -9,6 +9,8 @@ loop-pause-all: false
 
 ## High Priority (loop is acting or waiting on human)
 
+- **Profit-sharing split:** BACKLOG S32 = calculation + preliminary report + final approval; S33 = posting Profit-Sharing Credits (D23) + savings integration + optional payout + admin/member profit-share views (absorbs BACKLOG S33).
+
 - **D2 revised (daily accrual, interest-first):** BACKLOG S19/S21/S22/S24/S25 acceptance criteria that mention flat/diminishing schedules or "schedule rows sum to total interest" are superseded by D2/D3/D14–D17; goals are scoped from the decisions. Golden fixtures: `docs/fixtures/loan-golden.json` (reference: `docs/fixtures/loan-golden-reference.py`) — **owner to confirm the numbers**.
 
 - **Merge-gate adaptation (owner decision 2026-11-27):** slices are stacked as one commit each on branch `claude/savings-lending-loop-n7kuj1`, with `pr/<slice-id>.md` as the PR description. A slice that passes all checkers (loop-verifier, finance-auditor for money/security, goal-verifier) counts as *Done* for dependency purposes. The human reviews and merges the branch. No auto-merge.
@@ -16,11 +18,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S31 · attempt 3/3 · attempt 2: auditor REJECT (pending rows flagged at insert date) · attempt 1: auditor ESCALATE (back-dated entries into approved periods) → owner D22 (revised: flag late-posted, default current-period adjustment)
+- S32 · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-- S31 · Profit-sharing period setup (awaiting eligibility decision)
+- S32 · Profit-sharing calculation, approval & posting (awaiting posting decision)
 
 ## Blocked
 
@@ -64,6 +66,7 @@ _none_
 - S28 · Fund transfers · `15556d5` · verified 2026-11-28 · pr/S28.md
 - S29 · Reconciliation · `82e25c0` · verified 2026-11-28 · pr/S29.md
 - S30 · Dashboard KPIs & charts · `82ca4a5` · verified 2026-11-29 · pr/S30.md
+- S31 · Financial periods & profit determination · `099df5d` · verified 2026-11-29 · pr/S31.md
 
 
 ## Escalated (human required)
@@ -96,6 +99,7 @@ _none_
 | D20 | Profit-sharing policy | Contribution-weighted (never equal) is the official default: share = eligible contribution ÷ total eligible × distributable profit; Distributable = approved net profit − approved reserve (reserve fixed amount or %). Eligible contributions: verified/posted only, no pending, net of reversals, withdrawals and approved adjustments applied, no double counting, up to the cutoff date. Basis configurable per financial year — options: `savings_balance_at_cutoff` (**default, owner to confirm**), `contributions_in_period`, `average_daily_balance`. Eligibility configurable per year: active at cutoff (default), eligible amount > 0 (default), optional minimum contribution, optional joined-before date, admin include/exclude with reason; ineligible members listed with reason and excluded from the pool. Rounding: exact decimals, largest-remainder (D7) with a per-member rounding-adjustment column; Σ final shares = distributable exactly. Workflow: configure → approve net profit → approve reserve → calculate → preliminary report → review → approve final → post to members' records → audit. No automatic posting. Approved/posted years are permanent; corrections only via authorized adjustment with reason/approval/audit. Report columns per owner list (Member ID, name, eligible amount, total eligible, weight %, net profit, reserve, distributable, calculated share, rounding adjustment, final share, eligibility status). | owner (session Q&A) / 2026-11-29 |
 | D21 | Financial periods & reversals | Admin-configurable period (default Jan 1–Dec 31), cutoff date and calculation date set before calculating. Everything counts by booking date; reversals/corrections hit the period they are booked in, referencing the original; closed periods never silently restated. Restatement only via explicit authorized reopen/adjustment with reason, preserving original results, restated results, adjustment amount, timestamps, actor, approval and audit history. Net profit computed from posted transactions (D6; loan interest from allocations); admin override only with documented reason + audit. | owner (session Q&A) / 2026-11-29 |
 | D22 | Late-posted / backdated transactions (**revised 2026-11-29**, replaces the earlier hard lock) | Approved/closed periods' net profit, reserve, distributable and member shares are locked and never silently change. A transaction entered now but dated inside a locked period is ACCEPTED and flagged **Late-Posted Transaction** (keeps its actual txn date, entry timestamp, entering user, link to the affected period, flagged for review). Resolution (authorized, audited): **Option A (default) current-period adjustment** — its profit impact counts in the current open period, original date + prior-period reference preserved; **Option B reopen & restate** — documented reason + confirmation, recalculates the prior period as a revised version while the original approved version is preserved permanently. Audit records: original date, entry date, amount, type, affected period, resolution method, reason, entering user, approving user, approval time, original/revised results. Approved/distributed profit shares never change automatically; any change needs a formal adjustment with approval + audit. No transaction may be left unallocated to a period. | owner (session Q&A) / 2026-11-29 |
+| D23 | Posting profit shares | Each approved share is posted (only after final approval) as a separate **Profit-Sharing Credit** to the member's savings: not a contribution, not a loan transaction; linked to financial year + batch/reference; records date, amount, member, year, batch, approval details; appears in savings ledger, statement, history, reports; increases savings and overall balances. Excluded from future eligible-contribution bases by default. Separate totals: regular contributions, profit-sharing credits, withdrawals, adjustments, current savings. Posting atomic + idempotent (no duplicate per member/batch); never silently edited/deleted — corrections via authorized reversal/adjustment with audit. Admin can configure per batch whether credits are retained in savings (default) or subsequently withdrawn (payout), without changing the calculation/history. | owner (session Q&A) / 2026-11-29 |
 | D10 | GitHub repo URL & hosting target | Repo: github.com/dominicmanlalaban0-droid/Savings-and-Lending-System. CI on GitHub Actions. Hosting decided later (S41, human). | owner (session Q&A) / 2026-11-27 |
 
 ## Watch List

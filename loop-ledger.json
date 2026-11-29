@@ -1,6 +1,12 @@
 {
-  "goal": "S33a: Transaction date policy enforcement",
+  "goal": "S33a: Transaction date policy (D26)",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "success"
+    }
+  ]
 }

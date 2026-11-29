@@ -18,7 +18,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S34 · attempt 1/3 · checkers: pending
+- S34 · attempt 2/3 · attempt 1: verifier FAIL (eslint-disable)
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

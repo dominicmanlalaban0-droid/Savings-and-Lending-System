@@ -9,6 +9,7 @@ loop-pause-all: false
 
 ## High Priority (loop is acting or waiting on human)
 
+- **Owner long-term goal 2026-11-30 (planning only, NOT authorised):** possible pure-Google target (Apps Script backend + Sheets DB + Drive + Google auth + Calendar + Docs/Slides + triggers). Owner order: finish S37d → S38 → S39 → S40 first, THEN deliver a full feasibility assessment comparing A (current Supabase), B (pure Google), C (hybrid) with 10/50/100/250/500/1,000-member estimates, reuse/rewrite analysis, maintainability, mobile, and a phased migration plan only if B is technically viable. Builds on docs/HOSTING-ASSESSMENT.md and docs/GOOGLE-INTEGRATION-PLAN.md. No migration/rewrite without explicit approval.
 - **Owner direction 2026-11-30 (long-term, NOT authorised for implementation):** integrate Google services where beneficial (Drive backups/reports, Sheets reporting, Google Sign-In for existing accounts, Calendar reminders, selective Apps Script). Current architecture stays; no migration/rewrite. Proposals: `docs/HOSTING-ASSESSMENT.md`, `docs/GOOGLE-INTEGRATION-PLAN.md` — awaiting owner decisions. No automatic member emails without explicit approval.
 - **New session? Read `docs/HANDOFF.md` first** (context continuity: stack, env quirks, status, schema, open items, procedure).
 

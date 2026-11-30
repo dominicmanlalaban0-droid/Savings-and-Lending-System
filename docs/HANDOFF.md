@@ -11,6 +11,50 @@
 > and must not start without owner approval. Builder agents: commit WIP early — container restarts and usage limits
 > have interrupted runs; Docker must be restarted after each container restart (§2).
 
+## 0. CURRENT STATUS — development STOPPED by owner (2026-11-30 ~04:40 UTC)
+
+**Do not resume until the owner explicitly says so.**
+
+### Completed this session (all verified by loop-verifier + finance-auditor, committed, pushed)
+
+| Slice | Squashed commit | What it adds |
+|---|---|---|
+| S37a | `cc75832` | In-app notifications: bell, inbox, D29 events; D33 correction notice |
+| S37b | `bf52543` | Daily reminders job and member dashboard reminders (D30, D35) |
+| S37c | `025e61d` | Member withdrawal requests, reservations, safeguards, sidebar (D32, D36–D38) |
+
+- Docs (assessment only, no app changes): `docs/HOSTING-ASSESSMENT.md`, `docs/GOOGLE-INTEGRATION-PLAN.md`.
+- Owner decisions D30–D38 are recorded in STATE.md.
+- BACKLOG.md has a "Future phases — Google ecosystem" section: G0 and S42–S45, not authorised.
+
+### In progress when stopped: S37d · Financial & system alerts
+- `GOAL.md` is scoped and committed (`ae51e5a`).
+- The builder had committed its work in WIP form and was running the final lint/typecheck/unit/build when stopped. **No checker has reviewed it.**
+- The WIP is saved on the branch as **`docs/wip/S37d-wip.patch`** (git format-patch, 4 commits, 16 files, +3,957 lines, based on `ae51e5a`):
+  - new migration `supabase/migrations/20261130150000_financial_alerts.sql`
+  - new test `supabase/tests/34_financial_alerts.test.sql`
+  - `scripts/check-admin-flows.mjs`, `scripts/check-member-isolation.mjs`
+  - `src/features/alerts/*` (AlertsPage, alerts.ts, client-errors.ts, tests)
+  - `src/features/finance/LowBalanceThresholds.tsx`, `src/features/settings/DuplicateWindowSettings.tsx`
+  - `src/lib/supabase.ts` (error-report hook), `src/lib/database.types.ts`
+  - `src/app/router.tsx`, `src/app/layout/nav.ts`, `src/app/alerts-routes.test.tsx`
+  - `src/app/layout/AppLayout.test.tsx`: one added nav label, allowed by the GOAL under the owner's D38-style approval; still to be confirmed by the verifier.
+- Known state: last check results unknown, and the full chain has not been confirmed green.
+
+### Outstanding bugs/errors
+- None known in committed code. Pre-existing items are in §7.
+
+### Exact next steps to resume (only when the owner says so)
+1. Start Docker and the stack (§2).
+2. `git worktree add .claude/worktrees/s37d ae51e5a && cd .claude/worktrees/s37d && git am ../../../docs/wip/S37d-wip.patch` (or spawn a slice-builder told to do this).
+3. The builder squashes the WIP (`git reset --soft ae51e5a`), runs the full chain (§2) and gate, fixes failures, and commits `[S37d] Financial & system alerts`.
+4. Run loop-verifier + finance-auditor (§8), cherry-pick, `scripts/loop-record.py`, delete `docs/wip/S37d-wip.patch`, and push.
+5. Then S38 → S39 → S40 (owner priority). Then stop for the owner: G0 assessment / S41 / S42–S45 need approval.
+
+### Open owner questions (non-blocking)
+- D36 follow-up: should deposit reversals/reductions be blocked by withdrawal reservations? (STATE → Escalated)
+- Hosting and Google decisions: HOSTING-ASSESSMENT §9, GOOGLE-INTEGRATION-PLAN §7 (after S40).
+
 ## 1. What this is
 Web system for a Philippine savings & lending organisation (spec: `docs/SPEC.md`): admin/treasurer dashboard + member portal.
 Built by a **maker/checker build loop** (see `LOOP.md`, `.claude/skills/build-loop/SKILL.md`): orchestrator scopes a slice into

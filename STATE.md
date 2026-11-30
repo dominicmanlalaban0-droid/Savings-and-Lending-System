@@ -1,7 +1,7 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-30T04:13:36Z (build-loop: S37c done)
-Loop status: **RUNNING** (build loop, stacked-branch mode)
+Last run: 2026-11-30T04:40Z (STOPPED by owner — S37d in progress, WIP saved)
+Loop status: **STOPPED by owner 2026-11-30** — resume only on explicit owner instruction (see docs/HANDOFF.md §0)
 loop-pause-all: false
 
 > Read by every loop at the start of every run; written at the end. Slice definitions live in `BACKLOG.md`.
@@ -23,7 +23,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S37d · attempt 1/3 · checkers: pending
+- S37d · Financial & system alerts · STOPPED mid-build (builder was running final lint/typecheck/unit/build). Unverified WIP saved as `docs/wip/S37d-wip.patch` (16 files, +3,957 lines; applies on `ae51e5a`). Not reviewed by any checker. Last full test run of the WIP: not completed.
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
@@ -88,6 +88,8 @@ _none_
 
 ## Escalated (human required)
 
+- **S37c (non-blocking, owner)** · D36 guards withdrawals only; reversing or reducing a deposit can still bring savings below approved-but-unreleased reservations (release re-checks savings, so no overdraft). Should deposit corrections also be blocked by reservations?
+- **Hosting / Google (after S40)** · Decisions listed in docs/HOSTING-ASSESSMENT.md §9 and docs/GOOGLE-INTEGRATION-PLAN.md §7.
 - **S21 (non-blocking, owner to accept)** · D18 residual: the admin's first link to their personal member record is trusted by the DB. Recommend: set it once at setup and review it in the audit log.
 - **S06 (non-blocking question)** · The first-login forced password change is enforced client-side + by an RPC that cannot prove the password changed. Should the server enforce it (e.g. compare `auth.users` password-change time, or block data access while `must_change_password` is true)? Loop continues; a follow-up slice can be added on your answer.
 

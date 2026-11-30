@@ -7,7 +7,12 @@
       "iteration": 1,
       "action": "build+D35+verify",
       "outcome": "failure",
-      "error": "loop-verifier REJECT: D35(4) dashboard windows (31 days ahead / 30 days after grace) lack boundary tests; finance-auditor APPROVE"
+      "error": "loop-verifier REJECT: missing D35(4) boundary tests"
+    },
+    {
+      "iteration": 2,
+      "action": "fix+verify",
+      "outcome": "success"
     }
   ]
 }

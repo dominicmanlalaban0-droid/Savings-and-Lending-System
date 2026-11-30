@@ -9,6 +9,7 @@ loop-pause-all: false
 
 ## High Priority (loop is acting or waiting on human)
 
+- **Owner direction 2026-11-30 (long-term, NOT authorised for implementation):** integrate Google services where beneficial (Drive backups/reports, Sheets reporting, Google Sign-In for existing accounts, Calendar reminders, selective Apps Script). Current architecture stays; no migration/rewrite. Proposals: `docs/HOSTING-ASSESSMENT.md`, `docs/GOOGLE-INTEGRATION-PLAN.md` — awaiting owner decisions. No automatic member emails without explicit approval.
 - **New session? Read `docs/HANDOFF.md` first** (context continuity: stack, env quirks, status, schema, open items, procedure).
 
 - **S32-FIX done** — profit-share RPCs fixed via API; `npm run test:api-flows` added to the standard chain.

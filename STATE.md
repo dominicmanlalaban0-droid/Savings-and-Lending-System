@@ -22,7 +22,7 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-_none_
+- S37c · attempt 1/3 · checkers: pending
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 

@@ -1,18 +1,6 @@
 {
-  "goal": "S37b: Automatic reminders & member Reminders / Upcoming Payments",
+  "goal": "S37c: Member withdrawal requests",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": [
-    {
-      "iteration": 1,
-      "action": "build+D35+verify",
-      "outcome": "failure",
-      "error": "loop-verifier REJECT: missing D35(4) boundary tests"
-    },
-    {
-      "iteration": 2,
-      "action": "fix+verify",
-      "outcome": "success"
-    }
-  ]
+  "attempts": []
 }

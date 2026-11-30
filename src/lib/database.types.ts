@@ -1479,6 +1479,80 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"withdrawal_requests": {
+                  Row: {
+                    "approval_version": number,"approved_amount_centavos": number | null,"approved_at": string | null,"approved_by": string | null,"cancelled_at": string | null,"code": string,"created_at": string,"decision_reason": string | null,"id": string,"info_request": string | null,"info_requested_at": string | null,"info_requested_by": string | null,"info_round": number,"member_id": string,"member_reason": string | null,"member_response": string | null,"rejected_at": string | null,"rejected_by": string | null,"rejection_reason": string | null,"released_amount_centavos": number | null,"released_at": string | null,"released_by": string | null,"released_contribution_id": string | null,"released_on": string | null,"requested_amount_centavos": number,"requested_by": string,"requested_release_date": string | null,"responded_at": string | null,"self_approved": boolean,"status": Database["public"]['Enums']["withdrawal_request_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approval_version"?: number,"approved_amount_centavos"?: number | null,"approved_at"?: string | null,"approved_by"?: string | null,"cancelled_at"?: string | null,"code"?: string,"created_at"?: string,"decision_reason"?: string | null,"id"?: string,"info_request"?: string | null,"info_requested_at"?: string | null,"info_requested_by"?: string | null,"info_round"?: number,"member_id": string,"member_reason"?: string | null,"member_response"?: string | null,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"released_amount_centavos"?: number | null,"released_at"?: string | null,"released_by"?: string | null,"released_contribution_id"?: string | null,"released_on"?: string | null,"requested_amount_centavos": number,"requested_by": string,"requested_release_date"?: string | null,"responded_at"?: string | null,"self_approved"?: boolean,"status"?: Database["public"]['Enums']["withdrawal_request_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "approval_version"?: number,"approved_amount_centavos"?: number | null,"approved_at"?: string | null,"approved_by"?: string | null,"cancelled_at"?: string | null,"code"?: string,"created_at"?: string,"decision_reason"?: string | null,"id"?: string,"info_request"?: string | null,"info_requested_at"?: string | null,"info_requested_by"?: string | null,"info_round"?: number,"member_id"?: string,"member_reason"?: string | null,"member_response"?: string | null,"rejected_at"?: string | null,"rejected_by"?: string | null,"rejection_reason"?: string | null,"released_amount_centavos"?: number | null,"released_at"?: string | null,"released_by"?: string | null,"released_contribution_id"?: string | null,"released_on"?: string | null,"requested_amount_centavos"?: number,"requested_by"?: string,"requested_release_date"?: string | null,"responded_at"?: string | null,"self_approved"?: boolean,"status"?: Database["public"]['Enums']["withdrawal_request_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "withdrawal_requests_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_requests_info_requested_by_fkey"
+      columns: ["info_requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_requests_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "withdrawal_requests_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_requests_rejected_by_fkey"
+      columns: ["rejected_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_requests_released_by_fkey"
+      columns: ["released_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_requests_released_contribution_id_fkey"
+      columns: ["released_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_allocation_summary"
+      referencedColumns: ["contribution_id"]
+    },{
+      foreignKeyName: "withdrawal_requests_released_contribution_id_fkey"
+      columns: ["released_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contribution_details"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_requests_released_contribution_id_fkey"
+      columns: ["released_contribution_id"]
+isOneToOne: true
+      referencedRelation: "contributions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "withdrawal_requests_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -2012,8 +2086,14 @@ isOneToOne: false
 "approve_transaction":
 { Args: { "p_transaction_id": string }; Returns: undefined
                            },
+"approve_withdrawal_request":
+{ Args: { "p_approved_amount_centavos": number,"p_id": string,"p_reason"?: string }; Returns: undefined
+                           },
 "calculate_profit_shares":
 { Args: { "p_notes"?: string,"p_period": string }; Returns: string
+                           },
+"cancel_withdrawal_request":
+{ Args: { "p_id": string }; Returns: undefined
                            },
 "complete_password_change":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -2207,6 +2287,9 @@ isOneToOne: false
 "member_status_at":
 { Args: { "p_date": string,"p_member": string }; Returns: Database["public"]['Enums']["member_status"]
                            },
+"modify_approved_withdrawal":
+{ Args: { "p_id": string,"p_new_approved_amount_centavos": number,"p_reason": string }; Returns: undefined
+                           },
 "my_profit_share_credits":
 { Args: Record<PropertyKey, never>; Returns: {
               "amount_centavos": string,"basis": Database["public"]['Enums']["profit_basis"],"credit_code": string,"credit_id": string,"cutoff_date": string,"distributable_centavos": string,"eligible_amount": string,"final_share_centavos": string,"net_profit_centavos": string,"period_code": string,"period_end": string,"period_name": string,"period_start": string,"posted_on": string,"raw_share": string,"reason": string,"reserve_centavos": string,"reverses_credit_id": string,"rounding_adjustment_centavos": string,"total_eligible": string,"weight": string
@@ -2396,8 +2479,14 @@ isOneToOne: false
 "reject_transaction":
 { Args: { "p_reason": string,"p_transaction_id": string }; Returns: undefined
                            },
+"reject_withdrawal_request":
+{ Args: { "p_id": string,"p_reason": string }; Returns: undefined
+                           },
 "release_loan":
 { Args: { "p_account_id": string,"p_loan_id": string,"p_reference_no"?: string,"p_release_date"?: string,"p_remarks"?: string }; Returns: string
+                           },
+"release_withdrawal_request":
+{ Args: { "p_account_id": string,"p_id": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_reference_no"?: string,"p_release_date": string,"p_released_amount_centavos": number }; Returns: string
                            },
 "reminder_days":
 { Args: { "p_n": number }; Returns: string
@@ -2413,11 +2502,17 @@ isOneToOne: false
 "request_period_adjustment":
 { Args: { "p_kind": string,"p_net_profit_centavos"?: number,"p_period_id": string,"p_reason": string,"p_reserve_mode"?: Database["public"]['Enums']["profit_reserve_mode"],"p_reserve_value"?: string }; Returns: string
                            },
+"request_withdrawal_info":
+{ Args: { "p_id": string,"p_message": string }; Returns: undefined
+                           },
 "resolve_late_posting_current_period":
 { Args: { "p_id": string,"p_reason": string }; Returns: string
                            },
 "resolve_late_posting_restate":
 { Args: { "p_id": string,"p_reason": string }; Returns: string
+                           },
+"respond_withdrawal_request":
+{ Args: { "p_id": string,"p_response": string }; Returns: undefined
                            },
 "reverse_contribution":
 { Args: { "p_contribution_id": string,"p_reason": string }; Returns: string
@@ -2465,6 +2560,9 @@ isOneToOne: false
 "submit_loan_repayment":
 { Args: { "p_account_hint"?: string,"p_amount_centavos": number,"p_loan_id": string,"p_member_note"?: string,"p_paid_on": string,"p_payment_method": Database["public"]['Enums']["payment_method"],"p_receipt_path"?: string,"p_reference_no"?: string }; Returns: string
                            },
+"submit_withdrawal_request":
+{ Args: { "p_amount_centavos": number,"p_reason"?: string,"p_requested_release_date"?: string }; Returns: string
+                           },
 "supersede_approved_profit_share_run":
 { Args: { "p_reason": string,"p_run_id": string }; Returns: boolean
                            },
@@ -2476,10 +2574,116 @@ isOneToOne: false
                            },
 "verify_payment_submission":
 { Args: { "p_account_id": string,"p_remarks"?: string,"p_submission_id": string,"p_txn_date"?: string }; Returns: string
+                           },
+"withdrawal_request_available_centavos":
+{ Args: { "p_exclude_request"?: string,"p_member_id": string }; Returns: number
+                           },
+"withdrawal_request_check_amount":
+{ Args: { "p_amount": number,"p_what": string }; Returns: undefined
+                           },
+"withdrawal_request_check_available":
+{ Args: { "p_action": string,"p_amount": number,"p_r": Omit<Database["public"]['Tables']["withdrawal_requests"]['Row'], Database["public"]['Tables']["withdrawal_requests"]['ComputedFields']> }; Returns: undefined
+                           },
+"withdrawal_request_check_text":
+{ Args: { "p_required": boolean,"p_text": string,"p_what": string }; Returns: string
+                           },
+"withdrawal_request_lock_admin":
+{ Args: { "p_id": string }; Returns: {
+              "approval_version": number,
+"approved_amount_centavos": number | null,
+"approved_at": string | null,
+"approved_by": string | null,
+"cancelled_at": string | null,
+"code": string,
+"created_at": string,
+"decision_reason": string | null,
+"id": string,
+"info_request": string | null,
+"info_requested_at": string | null,
+"info_requested_by": string | null,
+"info_round": number,
+"member_id": string,
+"member_reason": string | null,
+"member_response": string | null,
+"rejected_at": string | null,
+"rejected_by": string | null,
+"rejection_reason": string | null,
+"released_amount_centavos": number | null,
+"released_at": string | null,
+"released_by": string | null,
+"released_contribution_id": string | null,
+"released_on": string | null,
+"requested_amount_centavos": number,
+"requested_by": string,
+"requested_release_date": string | null,
+"responded_at": string | null,
+"self_approved": boolean,
+"status": Database["public"]['Enums']["withdrawal_request_status"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "withdrawal_requests"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"withdrawal_request_lock_member":
+{ Args: { "p_member_id": string }; Returns: undefined
+                           },
+"withdrawal_request_lock_own":
+{ Args: { "p_id": string }; Returns: {
+              "approval_version": number,
+"approved_amount_centavos": number | null,
+"approved_at": string | null,
+"approved_by": string | null,
+"cancelled_at": string | null,
+"code": string,
+"created_at": string,
+"decision_reason": string | null,
+"id": string,
+"info_request": string | null,
+"info_requested_at": string | null,
+"info_requested_by": string | null,
+"info_round": number,
+"member_id": string,
+"member_reason": string | null,
+"member_response": string | null,
+"rejected_at": string | null,
+"rejected_by": string | null,
+"rejection_reason": string | null,
+"released_amount_centavos": number | null,
+"released_at": string | null,
+"released_by": string | null,
+"released_contribution_id": string | null,
+"released_on": string | null,
+"requested_amount_centavos": number,
+"requested_by": string,
+"requested_release_date": string | null,
+"responded_at": string | null,
+"self_approved": boolean,
+"status": Database["public"]['Enums']["withdrawal_request_status"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "withdrawal_requests"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"withdrawal_request_notify_approved":
+{ Args: { "p_id": string,"p_previous": number }; Returns: undefined
+                           },
+"withdrawal_request_queue":
+{ Args: { "p_member_id"?: string,"p_status"?: Database["public"]['Enums']["withdrawal_request_status"] }; Returns: {
+              "approval_version": number,"approved_amount_centavos": string,"approved_at": string,"approved_by": string,"available_centavos": string,"code": string,"created_at": string,"decision_reason": string,"exceeds_available": boolean,"id": string,"info_request": string,"member_code": string,"member_id": string,"member_name": string,"member_reason": string,"member_response": string,"member_status": Database["public"]['Enums']["member_status"],"rejection_reason": string,"released_amount_centavos": string,"released_at": string,"released_contribution_code": string,"released_contribution_id": string,"released_on": string,"released_reference_no": string,"requested_amount_centavos": string,"requested_by": string,"requested_release_date": string,"reserved_by_others_centavos": string,"savings_centavos": string,"self_approved": boolean,"status": Database["public"]['Enums']["withdrawal_request_status"],"updated_at": string
+            }[]
+                           },
+"withdrawal_reservation_guard":
+{ Args: { "p_amount_centavos": number,"p_member_id": string }; Returns: undefined
                            }
           }
           Enums: {
-            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","contribution_kind": "contribution"|"withdrawal","contribution_status": "pending"|"verified"|"rejected","loan_status": "pending"|"approved"|"released"|"active"|"partially_paid"|"fully_paid"|"overdue"|"rejected","member_status": "active"|"inactive"|"suspended","notification_category": "membership"|"contributions"|"loans"|"withdrawals"|"profit_sharing"|"schedules"|"financial"|"system"|"account","notification_severity": "critical"|"action"|"info","payment_method": "cash"|"bank_transfer"|"e_wallet"|"other","profit_basis": "savings_balance_at_cutoff"|"contributions_in_period"|"average_daily_balance","profit_period_status": "draft"|"profit_approved"|"reserve_approved"|"calculated"|"approved"|"posted"|"closed","profit_reserve_mode": "fixed"|"percent","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal"
+            "account_type": "cash"|"bank"|"e_wallet"|"other","app_role": "admin"|"member","application_status": "pending"|"approved"|"rejected","approval_status": "pending"|"approved"|"rejected","contribution_kind": "contribution"|"withdrawal","contribution_status": "pending"|"verified"|"rejected","loan_status": "pending"|"approved"|"released"|"active"|"partially_paid"|"fully_paid"|"overdue"|"rejected","member_status": "active"|"inactive"|"suspended","notification_category": "membership"|"contributions"|"loans"|"withdrawals"|"profit_sharing"|"schedules"|"financial"|"system"|"account","notification_severity": "critical"|"action"|"info","payment_method": "cash"|"bank_transfer"|"e_wallet"|"other","profit_basis": "savings_balance_at_cutoff"|"contributions_in_period"|"average_daily_balance","profit_period_status": "draft"|"profit_approved"|"reserve_approved"|"calculated"|"approved"|"posted"|"closed","profit_reserve_mode": "fixed"|"percent","txn_category": "loan_interest"|"penalty"|"fee"|"other_income"|"operating"|"bank_charge"|"other_expense"|"none","txn_direction": "in"|"out","txn_type": "receipt"|"disbursement"|"deposit"|"withdrawal"|"transfer"|"contribution"|"loan_release"|"loan_repayment"|"adjustment"|"reversal","withdrawal_request_status": "pending"|"needs_info"|"approved"|"rejected"|"released"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2599,7 +2803,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"contribution_kind": ["contribution", "withdrawal"],"contribution_status": ["pending", "verified", "rejected"],"loan_status": ["pending", "approved", "released", "active", "partially_paid", "fully_paid", "overdue", "rejected"],"member_status": ["active", "inactive", "suspended"],"notification_category": ["membership", "contributions", "loans", "withdrawals", "profit_sharing", "schedules", "financial", "system", "account"],"notification_severity": ["critical", "action", "info"],"payment_method": ["cash", "bank_transfer", "e_wallet", "other"],"profit_basis": ["savings_balance_at_cutoff", "contributions_in_period", "average_daily_balance"],"profit_period_status": ["draft", "profit_approved", "reserve_approved", "calculated", "approved", "posted", "closed"],"profit_reserve_mode": ["fixed", "percent"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"]
+            "account_type": ["cash", "bank", "e_wallet", "other"],"app_role": ["admin", "member"],"application_status": ["pending", "approved", "rejected"],"approval_status": ["pending", "approved", "rejected"],"contribution_kind": ["contribution", "withdrawal"],"contribution_status": ["pending", "verified", "rejected"],"loan_status": ["pending", "approved", "released", "active", "partially_paid", "fully_paid", "overdue", "rejected"],"member_status": ["active", "inactive", "suspended"],"notification_category": ["membership", "contributions", "loans", "withdrawals", "profit_sharing", "schedules", "financial", "system", "account"],"notification_severity": ["critical", "action", "info"],"payment_method": ["cash", "bank_transfer", "e_wallet", "other"],"profit_basis": ["savings_balance_at_cutoff", "contributions_in_period", "average_daily_balance"],"profit_period_status": ["draft", "profit_approved", "reserve_approved", "calculated", "approved", "posted", "closed"],"profit_reserve_mode": ["fixed", "percent"],"txn_category": ["loan_interest", "penalty", "fee", "other_income", "operating", "bank_charge", "other_expense", "none"],"txn_direction": ["in", "out"],"txn_type": ["receipt", "disbursement", "deposit", "withdrawal", "transfer", "contribution", "loan_release", "loan_repayment", "adjustment", "reversal"],"withdrawal_request_status": ["pending", "needs_info", "approved", "rejected", "released", "cancelled"]
           }
         }
 } as const

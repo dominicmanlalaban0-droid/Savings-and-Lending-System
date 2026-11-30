@@ -12,6 +12,9 @@
 // It also checks a member JWT is still refused (42501) by the admin-only RPCs, and (S37a) that
 // the D29 notifications of these flows reach the right admin / member inboxes through RLS, that
 // only the read RPCs can write, and that a GoTrue password change raises an account notice.
+// S37c: member withdrawal request → admin asks for information → member responds → admin
+// approves a lower amount → a release above the approved amount is refused (D32) → release of
+// the approved amount posts one savings withdrawal; notifications reach admin and member.
 // Exits non-zero on any failure.
 //
 // Re-runnable: each run picks a fresh two-day profit period after every existing one and uses
@@ -563,6 +566,134 @@ async function reminders(admin, member) {
   }
 }
 
+// S37c · D32 withdrawal request workflow through PostgREST (member and admin JWTs).
+async function withdrawalRequests(admin, member, today, tag) {
+  console.log('# withdrawal requests')
+  // Any amount may be requested (D32) — far above the member's savings.
+  const id = await step(member, 'member requests a withdrawal', 'submit_withdrawal_request', {
+    p_amount_centavos: 99999999,
+    p_reason: `API flow check ${tag}`,
+  })
+  if (!id) return
+  const own = await selectOne(
+    member,
+    'own request',
+    'withdrawal_requests',
+    'id, status, requested_amount_centavos::text',
+    'id',
+    id,
+  )
+  check('new request is pending', own?.status === 'pending', own?.status)
+  const tooMuch = await admin.rpc('approve_withdrawal_request', {
+    p_id: id,
+    p_approved_amount_centavos: 99999999,
+    p_reason: 'full',
+  })
+  check('approval above available savings refused', !!tooMuch.error, 'approved')
+  await step(admin, 'admin requests more information', 'request_withdrawal_info', {
+    p_id: id,
+    p_message: 'What is the withdrawal for?',
+  })
+  await step(member, 'member responds', 'respond_withdrawal_request', {
+    p_id: id,
+    p_response: 'Emergency repairs',
+  })
+  await step(admin, 'admin approves a lower amount', 'approve_withdrawal_request', {
+    p_id: id,
+    p_approved_amount_centavos: 3000,
+    p_reason: 'Approved part of the request',
+  })
+  const over = await admin.rpc('release_withdrawal_request', {
+    p_id: id,
+    p_released_amount_centavos: 3001,
+    p_release_date: today,
+    p_payment_method: 'cash',
+    p_account_id: CASH,
+    p_reference_no: `API-WR-X-${tag}`,
+  })
+  check(
+    'release above the approved amount refused (23514)',
+    over.error?.code === '23514',
+    over.error ? errText(over.error) : 'released',
+  )
+  const direct = await admin
+    .from('withdrawal_requests')
+    .update({ approved_amount_centavos: 99999999 })
+    .eq('id', id)
+    .select('id')
+  check(
+    'direct UPDATE of a request refused for the admin',
+    !!direct.error || (direct.data ?? []).length === 0,
+    JSON.stringify(direct.data),
+  )
+  const contributionId = await step(
+    admin,
+    'release the approved amount',
+    'release_withdrawal_request',
+    {
+      p_id: id,
+      p_released_amount_centavos: 3000,
+      p_release_date: today,
+      p_payment_method: 'cash',
+      p_account_id: CASH,
+      p_reference_no: `API-WR-${tag}`,
+    },
+  )
+  const released = await selectOne(
+    member,
+    'released request',
+    'withdrawal_requests',
+    'status, requested_amount_centavos::text, approved_amount_centavos::text, released_amount_centavos::text, released_contribution_id',
+    'id',
+    id,
+  )
+  check(
+    'request released with requested / approved / released amounts',
+    released?.status === 'released' &&
+      released.requested_amount_centavos === '99999999' &&
+      released.approved_amount_centavos === '3000' &&
+      released.released_amount_centavos === '3000' &&
+      released.released_contribution_id === contributionId,
+    JSON.stringify(released),
+  )
+  const posted = await selectOne(
+    admin,
+    'posted withdrawal',
+    'contributions',
+    'kind, status, amount_centavos::text',
+    'id',
+    contributionId,
+  )
+  check(
+    'one verified savings withdrawal of the released amount',
+    posted?.kind === 'withdrawal' &&
+      posted.status === 'verified' &&
+      posted.amount_centavos === '3000',
+    JSON.stringify(posted),
+  )
+  await expectNotification(admin, 'admin', `withdrawal_request_submitted:${id}`, {
+    category: 'withdrawals',
+    severity: 'action',
+    link_path: '/admin/withdrawal-requests',
+  })
+  await expectNotification(admin, 'admin', `withdrawal_request_responded:${id}.1`, {
+    severity: 'action',
+  })
+  await expectNotification(admin, 'admin', `withdrawal_approved:${id}.1`, { severity: 'action' })
+  for (const key of [
+    `withdrawal_request_submitted:${id}`,
+    `withdrawal_info_requested:${id}.1`,
+    `withdrawal_approved:${id}.1`,
+    `withdrawal_released:${id}`,
+  ]) {
+    await expectNotification(member, 'member', key, {
+      audience: 'member',
+      category: 'withdrawals',
+      link_path: '/portal/withdrawals',
+    })
+  }
+}
+
 async function main() {
   const admin = await signIn(ADMIN)
   const member = await signIn(MEMBER)
@@ -576,6 +707,7 @@ async function main() {
   await notifications(admin, member, { runId, contributionId, reversedId, ...loan }, today, tag)
   await memberRefused(member)
   await reminders(admin, member)
+  await withdrawalRequests(admin, member, today, tag)
 
   console.log(failures === 0 ? '\nAll admin API flows passed.' : `\n${failures} check(s) FAILED`)
   process.exit(failures === 0 ? 0 : 1)

@@ -12,6 +12,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  WalletCards,
   type LucideIcon,
 } from 'lucide-react'
 import type { AppRole } from '@/app/auth/auth-context'
@@ -34,6 +35,12 @@ export const ADMIN_NAV: readonly NavItem[] = [
   { label: 'Applications', to: '/admin/applications', icon: ClipboardCheck, implemented: true },
   { label: 'Contributions', to: '/admin/contributions', icon: PiggyBank, implemented: true },
   { label: 'Payments', to: '/admin/payments', icon: Receipt, implemented: true },
+  {
+    label: 'Withdrawal Requests',
+    to: '/admin/withdrawal-requests',
+    icon: WalletCards,
+    implemented: true,
+  },
   { label: 'Loans', to: '/admin/loans', icon: HandCoins, implemented: true },
   { label: 'Loan Payments', to: '/admin/loan-payments', icon: BadgeCheck, implemented: true },
   { label: 'Finance', to: '/admin/finance', icon: ArrowLeftRight, implemented: true },
@@ -47,6 +54,7 @@ export const MEMBER_NAV: readonly NavItem[] = [
   { label: 'Dashboard', to: '/portal', icon: LayoutDashboard, implemented: true },
   { label: 'Contributions', to: '/portal/contributions', icon: PiggyBank, implemented: true },
   { label: 'Payments', to: '/portal/payments', icon: Receipt, implemented: true },
+  { label: 'Withdrawals', to: '/portal/withdrawals', icon: WalletCards, implemented: true },
   { label: 'Loans', to: '/portal/loans', icon: HandCoins, implemented: true },
   { label: 'Profit Share', to: '/portal/profit-share', icon: Wallet, implemented: true },
   { label: 'Profile', to: '/portal/profile', icon: UserRound, implemented: true },

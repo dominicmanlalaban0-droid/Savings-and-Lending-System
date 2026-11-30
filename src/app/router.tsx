@@ -37,6 +37,11 @@ import { ProfitShareSummaryPage } from '@/features/profit-sharing/PostingViews'
 import { LatePostingsPanel } from '@/features/profit-sharing/LatePostingsPanel'
 import { ReportRoutePage } from '@/features/reports/ReportPage'
 import { ReportsIndexPage } from '@/features/reports/ReportsIndexPage'
+import { MyWithdrawalsPage, OpenWithdrawalsSummary } from '@/features/withdrawals/MyWithdrawalsPage'
+import {
+  WithdrawalRequestsEntry,
+  WithdrawalRequestsPage,
+} from '@/features/withdrawals/WithdrawalRequestsPage'
 import { ContributionScheduleSettings } from '@/features/settings/ContributionScheduleSettings'
 import { ReminderSettings } from '@/features/settings/ReminderSettings'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -93,7 +98,13 @@ export function AppRoutes() {
             <Route path="applications" element={<ApplicationsPage />} />
             <Route
               path="contributions"
-              element={<ContributionsPage previewAllocation={previewContributionAllocation} />}
+              element={
+                <div className="flex flex-col gap-6">
+                  <ContributionsPage previewAllocation={previewContributionAllocation} />
+                  {/* S37c · entry to the member withdrawal request queue. */}
+                  <WithdrawalRequestsEntry />
+                </div>
+              }
             />
             <Route
               path="payments"
@@ -103,6 +114,8 @@ export function AppRoutes() {
             <Route path="loans/:id" element={<LoanDetailPage />} />
             <Route path="loans/:id/review" element={<LoanDetailPage />} />
             <Route path="loan-payments" element={<LoanPaymentsQueuePage />} />
+            {/* S37c · D32 member withdrawal requests (review, approve, release). */}
+            <Route path="withdrawal-requests" element={<WithdrawalRequestsPage />} />
             <Route
               path="finance"
               element={
@@ -139,7 +152,20 @@ export function AppRoutes() {
         <Route element={<RequireRole role="member" />}>
           <Route path="/portal" element={<AppLayout area="member" />}>
             {/* S37b · D29/D30 Reminders / Upcoming Payments on the member dashboard. */}
-            <Route index element={<PortalDashboardPage reminders={<RemindersSection />} />} />
+            <Route
+              index
+              element={
+                <PortalDashboardPage
+                  reminders={
+                    <>
+                      <RemindersSection />
+                      {/* S37c · open withdrawal requests summary. */}
+                      <OpenWithdrawalsSummary />
+                    </>
+                  }
+                />
+              }
+            />
             <Route path="profile" element={<MyProfilePage />} />
             <Route
               path="contributions"
@@ -148,6 +174,8 @@ export function AppRoutes() {
                   <MyContributionsPage />
                   {/* S33b · D27 own schedule with status badges. */}
                   <MyContributionSchedulePanel />
+                  {/* S37c · open withdrawal requests + link to the Withdrawals page. */}
+                  <OpenWithdrawalsSummary />
                 </div>
               }
             />
@@ -161,6 +189,7 @@ export function AppRoutes() {
             <Route path="loans/:id" element={<MyLoanDetailPage />} />
             <Route path="loans/:id/pay" element={<PayLoanPage />} />
             <Route path="profit-share" element={<MyProfitSharePage />} />
+            <Route path="withdrawals" element={<MyWithdrawalsPage />} />
             <Route path="notifications" element={<NotificationsPage area="member" />} />
             {comingSoonRoutes(MEMBER_NAV)}
             <Route path="*" element={<AreaNotFound home="/portal" />} />

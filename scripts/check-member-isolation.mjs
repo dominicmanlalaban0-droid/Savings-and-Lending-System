@@ -43,6 +43,9 @@
 // Manila date for API sessions (the test-only override needs session_user = postgres).
 // S33b: schedule items / allocations / plans are own-rows-only and not writable; the schedule
 // and preview RPCs refuse another member; overdue counts and plan approval are admin-only.
+// S37c: withdrawal_requests are own-rows-only and not writable; each member submits a request and
+// the other can neither see, answer nor cancel it; the review / release RPCs and the admin queue
+// refuse members; anon can neither read nor submit; the admin queue lists both members' requests.
 //
 // Usage: npm run test:isolation   (needs `npm run db:start` and `npm run db:reset`)
 // The URL and anon key come from `npx supabase status -o env`; override with
@@ -96,6 +99,97 @@ async function signIn(email) {
   const { data, error } = await client.auth.signInWithPassword({ email, password: PASSWORD })
   if (error || !data.user) throw new Error(`sign-in failed for ${email}: ${error?.message}`)
   return { email, client, userId: data.user.id }
+}
+
+// S37c · withdrawal requests (D32): own rows only, no direct writes, admin RPCs refused.
+async function withdrawalRequestIsolation(sessions) {
+  console.log('# withdrawal requests')
+  for (const s of sessions) {
+    const who = s.email.split('@')[0]
+    const { data, error } = await s.client.rpc('submit_withdrawal_request', {
+      p_amount_centavos: 100,
+      p_reason: 'Isolation check',
+    })
+    check(`${who}: submits an own withdrawal request`, !error && Boolean(data), error?.message)
+    s.withdrawalRequestId = data ?? null
+  }
+  for (const [i, me] of sessions.entries()) {
+    const other = sessions[1 - i]
+    const who = me.email.split('@')[0]
+    const own = await me.client.from('withdrawal_requests').select('id, member_id')
+    check(
+      `${who}: withdrawal_requests → only own rows (incl. the new one)`,
+      !own.error &&
+        own.data.length > 0 &&
+        own.data.every((r) => r.member_id === me.memberId) &&
+        own.data.some((r) => r.id === me.withdrawalRequestId),
+      own.error?.message ?? JSON.stringify(own.data?.map((r) => r.member_id)),
+    )
+    const foreign = await me.client
+      .from('withdrawal_requests')
+      .select('id')
+      .eq('id', other.withdrawalRequestId)
+    check(
+      `${who}: cannot read the other member's request`,
+      !foreign.error && foreign.data.length === 0,
+      foreign.error?.message ?? `${foreign.data?.length} rows`,
+    )
+    for (const [fn, args] of [
+      ['respond_withdrawal_request', { p_id: other.withdrawalRequestId, p_response: 'probe' }],
+      ['cancel_withdrawal_request', { p_id: other.withdrawalRequestId }],
+      [
+        'approve_withdrawal_request',
+        { p_id: me.withdrawalRequestId, p_approved_amount_centavos: 100 },
+      ],
+      ['request_withdrawal_info', { p_id: me.withdrawalRequestId, p_message: 'probe' }],
+      ['reject_withdrawal_request', { p_id: me.withdrawalRequestId, p_reason: 'probe' }],
+      [
+        'modify_approved_withdrawal',
+        { p_id: me.withdrawalRequestId, p_new_approved_amount_centavos: 50, p_reason: 'probe' },
+      ],
+      [
+        'release_withdrawal_request',
+        {
+          p_id: me.withdrawalRequestId,
+          p_released_amount_centavos: 100,
+          p_release_date: '2026-01-01',
+          p_payment_method: 'cash',
+          p_account_id: me.memberId,
+        },
+      ],
+      ['withdrawal_request_queue', {}],
+    ]) {
+      const r = await me.client.rpc(fn, args)
+      check(`${who}: ${fn} refused (42501)`, r.error?.code === '42501', r.error?.code ?? 'called')
+    }
+    const insert = await me.client
+      .from('withdrawal_requests')
+      .insert({ member_id: me.memberId, requested_by: me.userId, requested_amount_centavos: 1 })
+    check(`${who}: withdrawal_requests insert refused`, Boolean(insert.error), 'inserted')
+    const update = await me.client
+      .from('withdrawal_requests')
+      .update({ status: 'cancelled' })
+      .eq('id', me.withdrawalRequestId)
+      .select('id')
+    check(
+      `${who}: withdrawal_requests update refused`,
+      Boolean(update.error) || update.data.length === 0,
+      JSON.stringify(update.data),
+    )
+  }
+  const admin = await signIn(ADMIN)
+  const queue = await admin.client.rpc('withdrawal_request_queue', { p_status: 'pending' })
+  check(
+    "admin: withdrawal_request_queue lists both members' requests",
+    !queue.error && sessions.every((s) => queue.data.some((r) => r.id === s.withdrawalRequestId)),
+    queue.error?.message ?? `${queue.data?.length} rows`,
+  )
+  await admin.client.auth.signOut()
+  for (const s of sessions) {
+    const who = s.email.split('@')[0]
+    const r = await s.client.rpc('cancel_withdrawal_request', { p_id: s.withdrawalRequestId })
+    check(`${who}: cancels own request`, !r.error, r.error?.message)
+  }
 }
 
 async function main() {
@@ -863,6 +957,8 @@ async function main() {
     Boolean(sessions[0].memberId) && sessions[0].memberId !== sessions[1].memberId,
   )
 
+  await withdrawalRequestIsolation(sessions)
+
   console.log('# admin (control)')
   const admin = await signIn(ADMIN)
   const adminNotes = await admin.client
@@ -1132,6 +1228,7 @@ async function main() {
     'contribution_schedule_items',
     'contribution_schedule_allocations',
     'member_contribution_plans',
+    'withdrawal_requests',
   ]) {
     const r = await anon.from(table).select('*')
     check(
@@ -1175,6 +1272,9 @@ async function main() {
     ['my_reminders', {}],
     ['member_reminders', { p_member_id: ownLoan }],
     ['run_daily_reminders', {}],
+    ['submit_withdrawal_request', { p_amount_centavos: 100 }],
+    ['withdrawal_request_queue', {}],
+    ['approve_withdrawal_request', { p_id: ownLoan, p_approved_amount_centavos: 100 }],
   ]) {
     const r = await anon.rpc(fn, args)
     check(`anon: cannot call ${fn}`, Boolean(r.error), JSON.stringify(r.data))

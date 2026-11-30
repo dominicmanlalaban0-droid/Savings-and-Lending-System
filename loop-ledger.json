@@ -2,5 +2,12 @@
   "goal": "S37b: Automatic reminders & member Reminders / Upcoming Payments",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+D35+verify",
+      "outcome": "failure",
+      "error": "loop-verifier REJECT: D35(4) dashboard windows (31 days ahead / 30 days after grace) lack boundary tests; finance-auditor APPROVE"
+    }
+  ]
 }

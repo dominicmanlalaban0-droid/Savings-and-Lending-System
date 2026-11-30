@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Receipt } from 'lucide-react'
 import { PageHeader } from '@/app/pages'
 import { Card, StatCard } from '@/components/ui/cards'
@@ -70,8 +71,11 @@ export function PortalDashboardPage({
   getClient = loadClient,
   summary = PLACEHOLDER_PORTAL_SUMMARY,
   today,
+  reminders,
 }: {
   getClient?: GetClient
+  /** S37b · the "Reminders / Upcoming Payments" section (rendered after the summary cards). */
+  reminders?: ReactNode
   /** Recent transactions are a placeholder until S33. */
   summary?: PortalSummary
   /** Asia/Manila calendar date; injectable for deterministic tests. */
@@ -159,6 +163,8 @@ export function PortalDashboardPage({
           />
         </div>
       </section>
+
+      {reminders}
 
       <Card className="flex flex-col gap-3 p-4" aria-labelledby="recent-transactions">
         <div>

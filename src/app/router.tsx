@@ -21,6 +21,7 @@ import { ApplyPage } from '@/features/membership/ApplyPage'
 import { MemberProfilePage } from '@/features/members/MemberProfilePage'
 import { MembersPage } from '@/features/members/MembersPage'
 import { NotificationsPage } from '@/features/notifications/NotificationsPage'
+import { RemindersSection } from '@/features/notifications/RemindersSection'
 import { NewPaymentPage } from '@/features/payments/NewPaymentPage'
 import { PaymentsPage } from '@/features/payments/PaymentsPage'
 import { VerificationQueuePage } from '@/features/payments/VerificationQueuePage'
@@ -37,6 +38,7 @@ import { LatePostingsPanel } from '@/features/profit-sharing/LatePostingsPanel'
 import { ReportRoutePage } from '@/features/reports/ReportPage'
 import { ReportsIndexPage } from '@/features/reports/ReportsIndexPage'
 import { ContributionScheduleSettings } from '@/features/settings/ContributionScheduleSettings'
+import { ReminderSettings } from '@/features/settings/ReminderSettings'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { RequireAuth, RequireRole, RoleHomeRedirect } from './auth/guards'
 import { AppLayout } from './layout/AppLayout'
@@ -124,6 +126,8 @@ export function AppRoutes() {
                   <SettingsPage />
                   {/* S33b · D27 default contribution schedule. */}
                   <ContributionScheduleSettings />
+                  {/* S37b · D29 reminder switches and lead days. */}
+                  <ReminderSettings />
                 </div>
               }
             />
@@ -134,7 +138,8 @@ export function AppRoutes() {
         </Route>
         <Route element={<RequireRole role="member" />}>
           <Route path="/portal" element={<AppLayout area="member" />}>
-            <Route index element={<PortalDashboardPage />} />
+            {/* S37b · D29/D30 Reminders / Upcoming Payments on the member dashboard. */}
+            <Route index element={<PortalDashboardPage reminders={<RemindersSection />} />} />
             <Route path="profile" element={<MyProfilePage />} />
             <Route
               path="contributions"

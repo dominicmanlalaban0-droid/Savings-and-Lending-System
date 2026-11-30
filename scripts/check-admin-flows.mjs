@@ -537,6 +537,32 @@ async function memberRefused(member) {
   check('internal helper profit_ratio is not callable', !!helper.error, 'helper callable')
 }
 
+// S37b · reminders: the admin reads a member's reminders (same source as my_reminders); the
+// daily runner and its source are internal (pg_cron only) — not even an admin can call them.
+async function reminders(admin, member) {
+  console.log('# reminders')
+  const mine = await member.rpc('my_reminders')
+  check('member reads own reminders', !mine.error, errText(mine.error))
+  const memberId = mine.data?.[0]?.member_id
+  if (memberId) {
+    const viaAdmin = await admin.rpc('member_reminders', { p_member_id: memberId })
+    check(
+      "admin member_reminders = the member's my_reminders",
+      !viaAdmin.error &&
+        JSON.stringify(viaAdmin.data.map((r) => [r.kind, r.entity_id, r.due_date])) ===
+          JSON.stringify(mine.data.map((r) => [r.kind, r.entity_id, r.due_date])),
+      errText(viaAdmin.error),
+    )
+  }
+  for (const [fn, args] of [
+    ['run_daily_reminders', {}],
+    ['reminder_items', { p_today: manilaToday() }],
+  ]) {
+    const r = await admin.rpc(fn, args)
+    check(`admin cannot call ${fn} via REST`, !!r.error, 'callable')
+  }
+}
+
 async function main() {
   const admin = await signIn(ADMIN)
   const member = await signIn(MEMBER)
@@ -549,6 +575,7 @@ async function main() {
   await treasury(admin, today, tag)
   await notifications(admin, member, { runId, contributionId, reversedId, ...loan }, today, tag)
   await memberRefused(member)
+  await reminders(admin, member)
 
   console.log(failures === 0 ? '\nAll admin API flows passed.' : `\n${failures} check(s) FAILED`)
   process.exit(failures === 0 ? 0 : 1)

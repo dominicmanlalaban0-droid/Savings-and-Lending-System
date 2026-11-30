@@ -1057,6 +1057,32 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"member_reactivations": {
+                  Row: {
+                    "id": number,"member_id": string,"previous_status": Database["public"]['Enums']["member_status"],"reactivated_on": string,"recorded_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"member_id": string,"previous_status": Database["public"]['Enums']["member_status"],"reactivated_on": string,"recorded_at"?: string
+                  }
+                  Update: {
+                    "id"?: never,"member_id"?: string,"previous_status"?: Database["public"]['Enums']["member_status"],"reactivated_on"?: string,"recorded_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_reactivations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "member_contribution_totals"
+      referencedColumns: ["member_id"]
+    },{
+      foreignKeyName: "member_reactivations_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "members"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"members": {
                   Row: {
                     "contact_number": string | null,"created_at": string,"date_joined": string,"email": string | null,"full_name": string,"id": string,"member_code": string,"status": Database["public"]['Enums']["member_status"],"updated_at": string
@@ -1397,14 +1423,14 @@ isOneToOne: true
                   ]
                 },"system_settings": {
                   Row: {
-                    "allocation_order": (string)[],"contribution_schedule_amount_centavos": number,"contribution_schedule_due_days": (number)[],"contribution_schedule_grace_days": number,"contribution_schedule_start": string | null,"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"overdue_on_maturity_balance": boolean,"penalty_enabled": boolean,"penalty_rate_monthly": number,"require_second_admin_for_admin_loans": boolean,"reserve_percent": number,"updated_at": string,"updated_by": string | null
+                    "admin_schedule_digest_enabled": boolean,"allocation_order": (string)[],"contribution_lead_days": number,"contribution_reminders_enabled": boolean,"contribution_schedule_amount_centavos": number,"contribution_schedule_due_days": (number)[],"contribution_schedule_grace_days": number,"contribution_schedule_start": string | null,"currency": string,"day_count_convention": string,"default_interest_method": string,"default_interest_rate_monthly": number,"grace_period_days": number,"id": boolean,"interest_compounding": boolean,"loan_lead_days": number,"loan_reminders_enabled": boolean,"locale": string,"member_code_digits": number,"member_code_prefix": string,"member_interest_rate_monthly": number,"nonmember_interest_rate_monthly": number,"org_name": string,"overdue_on_maturity_balance": boolean,"penalty_enabled": boolean,"penalty_rate_monthly": number,"reminder_timezone": string,"reminders_enabled": boolean,"require_second_admin_for_admin_loans": boolean,"reserve_percent": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allocation_order"?: (string)[],"contribution_schedule_amount_centavos"?: number,"contribution_schedule_due_days"?: (number)[],"contribution_schedule_grace_days"?: number,"contribution_schedule_start"?: string | null,"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "admin_schedule_digest_enabled"?: boolean,"allocation_order"?: (string)[],"contribution_lead_days"?: number,"contribution_reminders_enabled"?: boolean,"contribution_schedule_amount_centavos"?: number,"contribution_schedule_due_days"?: (number)[],"contribution_schedule_grace_days"?: number,"contribution_schedule_start"?: string | null,"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"loan_lead_days"?: number,"loan_reminders_enabled"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name": string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reminder_timezone"?: string,"reminders_enabled"?: boolean,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "allocation_order"?: (string)[],"contribution_schedule_amount_centavos"?: number,"contribution_schedule_due_days"?: (number)[],"contribution_schedule_grace_days"?: number,"contribution_schedule_start"?: string | null,"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "admin_schedule_digest_enabled"?: boolean,"allocation_order"?: (string)[],"contribution_lead_days"?: number,"contribution_reminders_enabled"?: boolean,"contribution_schedule_amount_centavos"?: number,"contribution_schedule_due_days"?: (number)[],"contribution_schedule_grace_days"?: number,"contribution_schedule_start"?: string | null,"currency"?: string,"day_count_convention"?: string,"default_interest_method"?: string,"default_interest_rate_monthly"?: number,"grace_period_days"?: number,"id"?: boolean,"interest_compounding"?: boolean,"loan_lead_days"?: number,"loan_reminders_enabled"?: boolean,"locale"?: string,"member_code_digits"?: number,"member_code_prefix"?: string,"member_interest_rate_monthly"?: number,"nonmember_interest_rate_monthly"?: number,"org_name"?: string,"overdue_on_maturity_balance"?: boolean,"penalty_enabled"?: boolean,"penalty_rate_monthly"?: number,"reminder_timezone"?: string,"reminders_enabled"?: boolean,"require_second_admin_for_admin_loans"?: boolean,"reserve_percent"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     
@@ -2170,6 +2196,11 @@ isOneToOne: false
 "member_profit_share_credits_centavos":
 { Args: { "p_member_id": string }; Returns: number
                            },
+"member_reminders":
+{ Args: { "p_member_id": string }; Returns: {
+              "accrued_interest_centavos": number,"amount_due_centavos": number,"amount_paid_centavos": number,"days_left_in_grace": number,"days_to_due": number,"due_date": string,"entity_id": string,"entity_ref": string,"grace_until": string,"installment_no": number,"kind": string,"link_path": string,"member_id": string,"official_status": string,"principal_outstanding_centavos": number,"reminder_status": string,"scheduled_amount_centavos": number,"stage": string,"total_outstanding_centavos": number
+            }[]
+                           },
 "member_savings_centavos":
 { Args: { "p_member_id": string }; Returns: number
                            },
@@ -2179,6 +2210,11 @@ isOneToOne: false
 "my_profit_share_credits":
 { Args: Record<PropertyKey, never>; Returns: {
               "amount_centavos": string,"basis": Database["public"]['Enums']["profit_basis"],"credit_code": string,"credit_id": string,"cutoff_date": string,"distributable_centavos": string,"eligible_amount": string,"final_share_centavos": string,"net_profit_centavos": string,"period_code": string,"period_end": string,"period_name": string,"period_start": string,"posted_on": string,"raw_share": string,"reason": string,"reserve_centavos": string,"reverses_credit_id": string,"rounding_adjustment_centavos": string,"total_eligible": string,"weight": string
+            }[]
+                           },
+"my_reminders":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "accrued_interest_centavos": number,"amount_due_centavos": number,"amount_paid_centavos": number,"days_left_in_grace": number,"days_to_due": number,"due_date": string,"entity_id": string,"entity_ref": string,"grace_until": string,"installment_no": number,"kind": string,"link_path": string,"member_id": string,"official_status": string,"principal_outstanding_centavos": number,"reminder_status": string,"scheduled_amount_centavos": number,"stage": string,"total_outstanding_centavos": number
             }[]
                            },
 "next_member_code":
@@ -2363,6 +2399,17 @@ isOneToOne: false
 "release_loan":
 { Args: { "p_account_id": string,"p_loan_id": string,"p_reference_no"?: string,"p_release_date"?: string,"p_remarks"?: string }; Returns: string
                            },
+"reminder_days":
+{ Args: { "p_n": number }; Returns: string
+                           },
+"reminder_items":
+{ Args: { "p_member_id"?: string,"p_today": string }; Returns: {
+              "accrued_interest_centavos": number,"amount_due_centavos": number,"amount_paid_centavos": number,"days_left_in_grace": number,"days_to_due": number,"due_date": string,"entity_id": string,"entity_ref": string,"grace_until": string,"installment_no": number,"kind": string,"link_path": string,"member_id": string,"official_status": string,"principal_outstanding_centavos": number,"reminder_status": string,"scheduled_amount_centavos": number,"stage": string,"total_outstanding_centavos": number
+            }[]
+                           },
+"reminder_status_label":
+{ Args: { "p_status": string }; Returns: string
+                           },
 "request_period_adjustment":
 { Args: { "p_kind": string,"p_net_profit_centavos"?: number,"p_period_id": string,"p_reason": string,"p_reserve_mode"?: Database["public"]['Enums']["profit_reserve_mode"],"p_reserve_value"?: string }; Returns: string
                            },
@@ -2389,6 +2436,11 @@ isOneToOne: false
                            },
 "round_half_up":
 { Args: { "p_den": number,"p_num": number }; Returns: number
+                           },
+"run_daily_reminders":
+{ Args: { "p_today"?: string }; Returns: {
+              "admin_notifications": number,"as_of": string,"member_notifications": number
+            }[]
                            },
 "run_overdue_evaluation":
 { Args: { "p_today"?: string }; Returns: {

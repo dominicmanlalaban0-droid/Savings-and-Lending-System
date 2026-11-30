@@ -684,6 +684,30 @@ async function main() {
         ownSchedule.data.every((r) => r.member_id === me.memberId),
       ownSchedule.error?.message,
     )
+    // S37b · reminders (D29/D30): own rows only — the same source as the daily reminder job.
+    const ownReminders = await me.client.rpc('my_reminders')
+    check(
+      `${who}: my_reminders → only own rows`,
+      !ownReminders.error &&
+        ownReminders.data.every((r) => r.member_id === me.memberId) &&
+        // member.one has unpaid schedule items and an open loan, so the check is not vacuous.
+        (me.email !== MEMBERS[0] || ownReminders.data.length > 0),
+      ownReminders.error?.message ?? JSON.stringify(ownReminders.data?.map((r) => r.member_id)),
+    )
+    for (const [fn, args] of [
+      ['run_daily_reminders', {}],
+      ['reminder_items', { p_today: '2026-01-01' }],
+    ]) {
+      const r = await me.client.rpc(fn, args)
+      check(`${who}: ${fn} not callable via REST`, Boolean(r.error), JSON.stringify(r.data))
+    }
+    // D35(1): reactivation history is internal (no API privileges at all).
+    const reactivations = await me.client.from('member_reactivations').select('id')
+    check(
+      `${who}: member_reactivations not readable via REST`,
+      Boolean(reactivations.error),
+      JSON.stringify(reactivations.data),
+    )
     for (const [fn, args] of [
       ['member_contribution_schedule', { p_member: other.memberId }],
       [
@@ -691,6 +715,7 @@ async function main() {
         { p_member: other.memberId, p_amount_centavos: 50000, p_receipt_date: '2026-03-01' },
       ],
       ['contribution_overdue_counts', {}],
+      ['member_reminders', { p_member_id: other.memberId }],
       ['ensure_contribution_schedule', { p_member: me.memberId, p_through: '2027-12-31' }],
       [
         'create_member_contribution_plan',
@@ -1147,6 +1172,9 @@ async function main() {
     ['member_contribution_schedule', {}],
     ['preview_contribution_allocation', { p_amount_centavos: 100, p_receipt_date: '2026-01-01' }],
     ['contribution_overdue_counts', {}],
+    ['my_reminders', {}],
+    ['member_reminders', { p_member_id: ownLoan }],
+    ['run_daily_reminders', {}],
   ]) {
     const r = await anon.rpc(fn, args)
     check(`anon: cannot call ${fn}`, Boolean(r.error), JSON.stringify(r.data))

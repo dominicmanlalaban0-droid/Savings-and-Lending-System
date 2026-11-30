@@ -2,5 +2,16 @@
   "goal": "S37c: Member withdrawal requests",
   "pattern": "pr-babysitter",
   "level": "L2",
-  "attempts": []
+  "attempts": [
+    {
+      "iteration": 1,
+      "action": "build+verify",
+      "outcome": "success"
+    },
+    {
+      "iteration": 2,
+      "action": "owner decisions D36-D38 + verify",
+      "outcome": "success"
+    }
+  ]
 }

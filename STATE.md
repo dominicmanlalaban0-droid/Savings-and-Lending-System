@@ -1,6 +1,6 @@
 # Loop State — Savings & Lending Management System
 
-Last run: 2026-11-30T01:14:46Z (build-loop: S37b done)
+Last run: 2026-11-30T04:13:36Z (build-loop: S37c done)
 Loop status: **RUNNING** (build loop, stacked-branch mode)
 loop-pause-all: false
 
@@ -22,11 +22,11 @@ loop-pause-all: false
 
 ## In Flight (max 1 slice at a time in week one)
 
-- S37c · attempt 1/3 · checkers: pending
+_none_
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-S37c → S37d, S38, S39, S40; S41 human-only
+S37d → S38, S39, S40; S41 human-only
 
 ## Blocked
 
@@ -82,6 +82,7 @@ _none_
 - S32-FIX · Definer trigger fix + API flow checks · `f0654dc` · verified 2026-11-29 · pr/S32-FIX.md
 - S37a · In-app notifications core & event alerts · `cc75832` · verified 2026-11-29 · pr/S37a.md
 - S37b · Automatic reminders & member Reminders / Upcoming Payments · `bf52543` · verified 2026-11-30 · pr/S37b.md
+- S37c · Member withdrawal requests · `025e61d` · verified 2026-11-30 · pr/S37c.md
 
 
 ## Escalated (human required)

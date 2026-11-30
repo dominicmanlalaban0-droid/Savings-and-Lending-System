@@ -48,3 +48,4 @@ Append a short entry here whenever you start or resume work on a goal.
 - 2026-11-29: S32-FIX Definer trigger fix + API flow checks — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`f0654dc`)
 - 2026-11-29: S37a In-app notifications core & event alerts — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`cc75832`)
 - 2026-11-30: S37b Automatic reminders & member Reminders / Upcoming Payments — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`bf52543`)
+- 2026-11-30: S37c Member withdrawal requests — built, loop-verifier APPROVE, finance-auditor APPROVE, goal-verifier PASS → Done (`025e61d`)

@@ -4,6 +4,13 @@
 > `BACKLOG.md` (slice definitions), `LOOP.md` / `AGENTS.md` (process + rules).
 > Written 2026-11-29 at the end of a long build session. Facts below were taken from the repo, not memory.
 
+
+> **Update 2026-11-30:** S37a, S37b, S37c are Done (see STATE.md). S37d in flight. Owner decisions D30–D38 added.
+> Owner priority: finish S37d → S38 → S39 → S40 on the current architecture; Google ecosystem work (G0, S41, S42–S45)
+> is documented in BACKLOG.md "Future phases" and `docs/HOSTING-ASSESSMENT.md` / `docs/GOOGLE-INTEGRATION-PLAN.md`,
+> and must not start without owner approval. Builder agents: commit WIP early — container restarts and usage limits
+> have interrupted runs; Docker must be restarted after each container restart (§2).
+
 ## 1. What this is
 Web system for a Philippine savings & lending organisation (spec: `docs/SPEC.md`): admin/treasurer dashboard + member portal.
 Built by a **maker/checker build loop** (see `LOOP.md`, `.claude/skills/build-loop/SKILL.md`): orchestrator scopes a slice into

@@ -9,8 +9,7 @@ loop-pause-all: false
 
 ## High Priority (loop is acting or waiting on human)
 
-- **Owner long-term goal 2026-11-30 (planning only, NOT authorised):** possible pure-Google target (Apps Script backend + Sheets DB + Drive + Google auth + Calendar + Docs/Slides + triggers). Owner order: finish S37d → S38 → S39 → S40 first, THEN deliver a full feasibility assessment comparing A (current Supabase), B (pure Google), C (hybrid) with 10/50/100/250/500/1,000-member estimates, reuse/rewrite analysis, maintainability, mobile, and a phased migration plan only if B is technically viable. Builds on docs/HOSTING-ASSESSMENT.md and docs/GOOGLE-INTEGRATION-PLAN.md. No migration/rewrite without explicit approval.
-- **Owner direction 2026-11-30 (long-term, NOT authorised for implementation):** integrate Google services where beneficial (Drive backups/reports, Sheets reporting, Google Sign-In for existing accounts, Calendar reminders, selective Apps Script). Current architecture stays; no migration/rewrite. Proposals: `docs/HOSTING-ASSESSMENT.md`, `docs/GOOGLE-INTEGRATION-PLAN.md` — awaiting owner decisions. No automatic member emails without explicit approval.
+- **Owner priority (2026-11-30, authoritative):** finish S37d → S38 → S39 → S40 on the CURRENT Supabase architecture via slice-builder → loop-verifier → finance-auditor, without pausing for hosting/migration decisions. Google ecosystem work (G0 assessment, S41, S42–S45) is documented in BACKLOG.md → "Future phases" and must NOT start until all four slices are Done and the owner approves. No migration, rewrite or Google-driven architecture change.
 - **New session? Read `docs/HANDOFF.md` first** (context continuity: stack, env quirks, status, schema, open items, procedure).
 
 - **S32-FIX done** — profit-share RPCs fixed via API; `npm run test:api-flows` added to the standard chain.
@@ -28,7 +27,7 @@ loop-pause-all: false
 
 ## Ready Next (deps DONE + decisions answered — recomputed every run)
 
-S37d → S38, S39, S40; S41 human-only
+S37d (in flight) → S38 → S39 → S40. Then STOP for owner: G0 assessment, S41 (human), S42–S45 (proposals) need approval.
 
 ## Blocked
 

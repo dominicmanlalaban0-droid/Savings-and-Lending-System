@@ -275,6 +275,26 @@
 
 ---
 
+## Future phases — Google ecosystem (owner direction 2026-11-30; NOT scheduled, not authorised)
+
+> Start only after S37d, S38, S39 and S40 are Done, and only with explicit owner approval. Until then the loop must not build any of these. References: `docs/HOSTING-ASSESSMENT.md`, `docs/GOOGLE-INTEGRATION-PLAN.md`.
+
+### G0 · Pure-Google feasibility assessment & migration blueprint — owner request
+- deps: S40 · tags: docs
+- AC: compare A (current Supabase), B (Apps Script + Sheets + Drive + Google auth + Calendar + Docs/Slides + triggers), C (hybrid with a proper database) on financial integrity (atomicity, duplicates, ledger, audit), interest/allocation/withdrawal/profit-sharing rules, auth & roles, quotas, performance at 10/50/100/250/500/1,000 members, mobile/desktop, security, cost, maintainability by the owner, code reuse vs rewrite; phased migration plan only if B is technically viable. Docs only.
+
+### S42 · Reports to Google Drive / Sheets (proposal, plan Phase 2)
+- deps: S41, owner approval · tags: ui, security
+
+### S43 · Google Sign-In for existing approved accounts (proposal, plan Phase 3)
+- deps: S41, owner approval · tags: security
+
+### S44 · "Add to Google Calendar" reminder links; optional admin calendar (proposal, plan Phase 4)
+- deps: S37b, owner approval · tags: ui
+
+### S45 · Apps Script admin helpers: Drive retention, backup-health summary; optional admin-only email alerts (proposal, plan Phase 5)
+- deps: S41, owner approval · tags: infra
+
 ## Decisions (IDs referenced above; answers live in STATE.md)
 
 | ID | Question |
